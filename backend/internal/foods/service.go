@@ -47,13 +47,24 @@ func NewService(repo *Repository, providers ...ExternalLookup) *Service {
 	return &Service{repo: repo, providers: providers}
 }
 
+// noUser is a placeholder caller ID that sees shared foods only. Used by
+// call sites not yet threaded with a user (removed in Tasks 5 and 7).
+const noUser = 0
+
 func (s *Service) Search(ctx context.Context, query string) ([]nutrition.Food, error) {
-	normalized := strings.TrimSpace(query)
-	return s.repo.Search(ctx, normalized)
+	scored, err := s.repo.SearchWithScore(ctx, noUser, strings.TrimSpace(query))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]nutrition.Food, len(scored))
+	for i, sf := range scored {
+		out[i] = sf.Food
+	}
+	return out, nil
 }
 
 func (s *Service) List(ctx context.Context) ([]nutrition.Food, error) {
-	return s.repo.List(ctx)
+	return s.repo.List(ctx, noUser)
 }
 
 func (s *Service) GetByID(ctx context.Context, id int) (nutrition.Food, error) {
@@ -87,7 +98,7 @@ const createDuplicateThreshold = 0.75
 // non-deterministic LLM naming.
 func (s *Service) Create(ctx context.Context, f nutrition.Food) (nutrition.Food, error) {
 	if f.Brand != nil && *f.Brand != "" {
-		candidates, err := s.repo.SearchBranded(ctx, *f.Brand, f.Name)
+		candidates, err := s.repo.SearchBranded(ctx, noUser, *f.Brand, f.Name)
 		if err != nil {
 			return nutrition.Food{}, err
 		}
@@ -95,12 +106,12 @@ func (s *Service) Create(ctx context.Context, f nutrition.Food) (nutrition.Food,
 			return candidates[0].Food, nil
 		}
 	}
-	return s.repo.Insert(ctx, f)
+	return s.repo.InsertShared(ctx, f)
 }
 
 func (s *Service) SearchWithScore(ctx context.Context, query string) ([]ScoredFood, error) {
 	normalized := strings.TrimSpace(query)
-	return s.repo.SearchWithScore(ctx, normalized)
+	return s.repo.SearchWithScore(ctx, noUser, normalized)
 }
 
 // FetchExternal tries each configured external food database in order and
@@ -177,5 +188,5 @@ func (s *Service) Resolve(ctx context.Context, query string) ([]ScoredFood, erro
 // LLM-verification logic — see repository.SearchBranded's doc comment for
 // why that decision doesn't belong here.
 func (s *Service) ResolveBranded(ctx context.Context, brand, productName string) ([]ScoredFood, error) {
-	return s.repo.SearchBranded(ctx, strings.TrimSpace(brand), strings.TrimSpace(productName))
+	return s.repo.SearchBranded(ctx, noUser, strings.TrimSpace(brand), strings.TrimSpace(productName))
 }

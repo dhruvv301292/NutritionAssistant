@@ -11,6 +11,10 @@ import (
 
 var ErrNotFound = errors.New("food not found")
 
+// ErrNotOwned is returned when a user tries to change a food that isn't
+// theirs.
+var ErrNotOwned = errors.New("food is not owned by this user")
+
 // similarityThreshold is the minimum pg_trgm score a food name needs to
 // count as a candidate match. 0.2 (an earlier value) was too permissive:
 // generic multi-word queries like "chicken wings" would trigram-match an
@@ -43,54 +47,42 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{pool: pool}
 }
 
-func (r *Repository) List(ctx context.Context) ([]nutrition.Food, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT id, name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit
-		FROM foods
-	`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+// foodColumns is the SELECT list every query scans with scanFood.
+const foodColumns = `f.id, f.name, f.brand, f.calories, f.protein, f.carbs, f.fat, f.fiber, f.sodium,
+	f.form, f.unit, f.unit_quantity, f.serving_size, f.piece_size, f.source, f.owner_user_id, f.based_on_food_id`
 
-	var result = []nutrition.Food{}
-	for rows.Next() {
-		var f nutrition.Food
-		if err := rows.Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.PieceSize); err != nil {
-			return nil, err
-		}
-		result = append(result, f)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return result, nil
+// visibleTo restricts foods f to what user $1 may log: shared foods plus
+// their own, hiding any shared food they have a personal copy of (the copy
+// wins). See migrations/checks/2026-11-29-visibility.sql.
+const visibleTo = `(f.owner_user_id IS NULL OR f.owner_user_id = $1)
+	AND NOT (f.owner_user_id IS NULL AND EXISTS (
+		SELECT 1 FROM foods c WHERE c.owner_user_id = $1 AND c.based_on_food_id = f.id))`
+
+func foodDest(f *nutrition.Food) []any {
+	return []any{&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium,
+		&f.Form, &f.Unit, &f.UnitQuantity, &f.ServingSize, &f.PieceSize, &f.Source, &f.OwnerUserID, &f.BasedOnFoodID}
 }
 
-func (r *Repository) Search(ctx context.Context, query string) ([]nutrition.Food, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT id, name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit
-		FROM foods
-		WHERE similarity(name, $1) > $2
-		ORDER BY similarity(name, $1) DESC
-	`, query, similarityThreshold)
-	if err != nil {
-		return nil, err
-	}
+func collectFoods(rows pgx.Rows) ([]nutrition.Food, error) {
 	defer rows.Close()
-
-	var result = []nutrition.Food{}
+	result := []nutrition.Food{}
 	for rows.Next() {
 		var f nutrition.Food
-		if err := rows.Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.PieceSize); err != nil {
+		if err := rows.Scan(foodDest(&f)...); err != nil {
 			return nil, err
 		}
 		result = append(result, f)
 	}
-	if err := rows.Err(); err != nil {
+	return result, rows.Err()
+}
+
+// List returns every food visible to userID.
+func (r *Repository) List(ctx context.Context, userID int) ([]nutrition.Food, error) {
+	rows, err := r.pool.Query(ctx, `SELECT `+foodColumns+` FROM foods f WHERE `+visibleTo+` ORDER BY f.name`, userID)
+	if err != nil {
 		return nil, err
 	}
-	return result, nil
+	return collectFoods(rows)
 }
 
 type ScoredFood struct {
@@ -101,104 +93,69 @@ type ScoredFood struct {
 	BrandSimilarity float64
 }
 
-// SearchWithScore is the brand-agnostic candidate search: pure trigram
-// similarity on food name only. Used when the query has no brand context.
-func (r *Repository) SearchWithScore(ctx context.Context, query string) ([]ScoredFood, error) {
+// SearchWithScore is the brand-agnostic candidate search over foods visible
+// to userID: trigram similarity on name. At equal similarity the user's own
+// food ranks first.
+func (r *Repository) SearchWithScore(ctx context.Context, userID int, query string) ([]ScoredFood, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit, similarity(name, $1)
-		FROM foods
-		WHERE similarity(name, $1) > $2
-		ORDER BY similarity(name, $1) DESC
-	`, query, similarityThreshold)
+		SELECT `+foodColumns+`, similarity(f.name, $2)
+		FROM foods f
+		WHERE similarity(f.name, $2) > $3 AND `+visibleTo+`
+		ORDER BY similarity(f.name, $2) DESC, (f.owner_user_id IS NOT NULL) DESC
+	`, userID, query, similarityThreshold)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var result = []ScoredFood{}
+	result := []ScoredFood{}
 	for rows.Next() {
 		var sf ScoredFood
-		if err := rows.Scan(&sf.Food.ID, &sf.Food.Name, &sf.Food.Brand, &sf.Food.Calories, &sf.Food.Protein, &sf.Food.Carbs, &sf.Food.Fat, &sf.Food.Fiber, &sf.Food.Sodium, &sf.Food.Unit, &sf.Food.UnitQuantity, &sf.Food.PieceSize, &sf.Similarity); err != nil {
+		if err := rows.Scan(append(foodDest(&sf.Food), &sf.Similarity)...); err != nil {
 			return nil, err
 		}
 		result = append(result, sf)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return result, nil
+	return result, rows.Err()
 }
 
 // SearchBranded is the two-stage retrieval used when the query specifies a
 // brand: candidate generation via combined trigram similarity over
 // "brand name" (fast, typo-forgiving), paired with the brand-only
 // similarity scored separately so the caller can apply it as a hard filter.
-// Candidates are NOT filtered by brandHardThreshold here — Postgres ranks
-// and returns the top candidates, but accept/reject/verify decisions belong
-// to the caller (Matcher), since the ambiguous-zone case needs an LLM
-// verification step this repository has no business making.
-func (r *Repository) SearchBranded(ctx context.Context, brand, productName string) ([]ScoredFood, error) {
+// Candidates are NOT filtered by brandHardThreshold here — accept/reject/
+// verify decisions belong to the caller (Matcher). Only foods visible to
+// userID are considered.
+func (r *Repository) SearchBranded(ctx context.Context, userID int, brand, productName string) ([]ScoredFood, error) {
 	combined := brand + " " + productName
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit,
-		       similarity(coalesce(brand, '') || ' ' || name, $1) AS combined_sim,
-		       similarity(coalesce(brand, ''), $2) AS brand_sim
-		FROM foods
-		WHERE similarity(coalesce(brand, '') || ' ' || name, $1) > $3
-		ORDER BY combined_sim DESC
+		SELECT `+foodColumns+`,
+		       similarity(coalesce(f.brand, '') || ' ' || f.name, $2) AS combined_sim,
+		       similarity(coalesce(f.brand, ''), $3) AS brand_sim
+		FROM foods f
+		WHERE similarity(coalesce(f.brand, '') || ' ' || f.name, $2) > $4 AND `+visibleTo+`
+		ORDER BY combined_sim DESC, (f.owner_user_id IS NOT NULL) DESC
 		LIMIT 10
-	`, combined, brand, similarityThreshold)
+	`, userID, combined, brand, similarityThreshold)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var result = []ScoredFood{}
+	result := []ScoredFood{}
 	for rows.Next() {
 		var sf ScoredFood
-		if err := rows.Scan(&sf.Food.ID, &sf.Food.Name, &sf.Food.Brand, &sf.Food.Calories, &sf.Food.Protein, &sf.Food.Carbs, &sf.Food.Fat, &sf.Food.Fiber, &sf.Food.Sodium, &sf.Food.Unit, &sf.Food.UnitQuantity, &sf.Food.PieceSize, &sf.Similarity, &sf.BrandSimilarity); err != nil {
+		if err := rows.Scan(append(foodDest(&sf.Food), &sf.Similarity, &sf.BrandSimilarity)...); err != nil {
 			return nil, err
 		}
 		result = append(result, sf)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-// Insert adds a new food row, used by the cache-aside fallback when an
-// external food database resolves something Postgres didn't have yet (see
-// CLAUDE.md's Food Lookup Flow). ON CONFLICT handles the race where two
-// concurrent requests both miss the DB and both fetch the same food
-// externally — the second insert is dropped and its row re-fetched by
-// brand+name, rather than erroring or duplicating the food. Note: this only
-// dedupes when brand is non-NULL — Postgres unique constraints never match
-// NULL against NULL, so concurrent inserts of two different unbranded foods
-// that happen to share a name can still both succeed. Acceptable: unbranded
-// name collisions are rare and harmless (worst case, a duplicate row).
-func (r *Repository) Insert(ctx context.Context, f nutrition.Food) (nutrition.Food, error) {
-	var inserted nutrition.Food
-	err := r.pool.QueryRow(ctx, `
-		INSERT INTO foods (name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-		ON CONFLICT (brand, name) DO UPDATE SET name = EXCLUDED.name
-		RETURNING id, name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit
-	`, f.Name, f.Brand, f.Calories, f.Protein, f.Carbs, f.Fat, f.Fiber, f.Sodium, f.Unit, f.UnitQuantity, f.PieceSize).
-		Scan(&inserted.ID, &inserted.Name, &inserted.Brand, &inserted.Calories, &inserted.Protein, &inserted.Carbs, &inserted.Fat, &inserted.Fiber, &inserted.Sodium, &inserted.Unit, &inserted.UnitQuantity, &inserted.PieceSize)
-	if err != nil {
-		return nutrition.Food{}, err
-	}
-	return inserted, nil
+	return result, rows.Err()
 }
 
 func (r *Repository) GetByID(ctx context.Context, id int) (nutrition.Food, error) {
 	var f nutrition.Food
-	err := r.pool.QueryRow(ctx, `
-		SELECT id, name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit
-		FROM foods
-		WHERE id = $1
-	`, id).Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.PieceSize)
+	err := r.pool.QueryRow(ctx, `SELECT `+foodColumns+` FROM foods f WHERE f.id = $1`, id).Scan(foodDest(&f)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nutrition.Food{}, ErrNotFound
 	}
@@ -206,4 +163,77 @@ func (r *Repository) GetByID(ctx context.Context, id int) (nutrition.Food, error
 		return nutrition.Food{}, err
 	}
 	return f, nil
+}
+
+// InsertShared saves an unedited draft (AI or external) as a shared food.
+// If a shared food with the same brand and name already exists (e.g. two
+// concurrent first-time logs), the existing row is returned unchanged.
+func (r *Repository) InsertShared(ctx context.Context, f nutrition.Food) (nutrition.Food, error) {
+	var out nutrition.Food
+	err := r.pool.QueryRow(ctx, `
+		INSERT INTO foods AS f (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity, serving_size, piece_size, source)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 100, $11, $12, $13)
+		ON CONFLICT (brand, name) WHERE owner_user_id IS NULL DO UPDATE SET name = f.name
+		RETURNING `+foodColumns,
+		f.Name, f.Brand, f.Calories, f.Protein, f.Carbs, f.Fat, f.Fiber, f.Sodium,
+		f.Form, nutrition.UnitForForm(f.Form), f.ServingSize, f.PieceSize, f.Source,
+	).Scan(foodDest(&out)...)
+	return out, err
+}
+
+// UpsertCopy creates userID's personal copy of shared food baseFoodID (name
+// and brand copied from it), or updates the copy if one already exists.
+func (r *Repository) UpsertCopy(ctx context.Context, userID, baseFoodID int, v Values) (nutrition.Food, error) {
+	var out nutrition.Food
+	err := r.pool.QueryRow(ctx, `
+		INSERT INTO foods AS f (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity,
+		                        serving_size, piece_size, source, owner_user_id, based_on_food_id)
+		SELECT b.name, b.brand, $3, $4, $5, $6, $7, $8, $9, $10, 100, $11, $12, 'user', $1, b.id
+		FROM foods b WHERE b.id = $2 AND b.owner_user_id IS NULL
+		ON CONFLICT (owner_user_id, based_on_food_id) WHERE based_on_food_id IS NOT NULL DO UPDATE SET
+			calories = EXCLUDED.calories, protein = EXCLUDED.protein, carbs = EXCLUDED.carbs, fat = EXCLUDED.fat,
+			fiber = EXCLUDED.fiber, sodium = EXCLUDED.sodium, form = EXCLUDED.form, unit = EXCLUDED.unit,
+			serving_size = EXCLUDED.serving_size, piece_size = EXCLUDED.piece_size
+		RETURNING `+foodColumns,
+		append([]any{userID, baseFoodID}, v.args()...)...,
+	).Scan(foodDest(&out)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nutrition.Food{}, ErrNotFound
+	}
+	return out, err
+}
+
+// InsertUserOnly saves a personal food with no shared base (an AI draft the
+// user corrected before it was ever saved). Saving the same brand+name
+// again for that user updates it.
+func (r *Repository) InsertUserOnly(ctx context.Context, userID int, name string, brand *string, v Values) (nutrition.Food, error) {
+	var out nutrition.Food
+	err := r.pool.QueryRow(ctx, `
+		INSERT INTO foods AS f (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity,
+		                        serving_size, piece_size, source, owner_user_id)
+		VALUES ($2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 100, $12, $13, 'user', $1)
+		ON CONFLICT (owner_user_id, brand, name) WHERE owner_user_id IS NOT NULL AND based_on_food_id IS NULL DO UPDATE SET
+			calories = EXCLUDED.calories, protein = EXCLUDED.protein, carbs = EXCLUDED.carbs, fat = EXCLUDED.fat,
+			fiber = EXCLUDED.fiber, sodium = EXCLUDED.sodium, form = EXCLUDED.form, unit = EXCLUDED.unit,
+			serving_size = EXCLUDED.serving_size, piece_size = EXCLUDED.piece_size
+		RETURNING `+foodColumns,
+		append([]any{userID, name, brand}, v.args()...)...,
+	).Scan(foodDest(&out)...)
+	return out, err
+}
+
+// UpdateOwned changes the values of a food userID owns, in place.
+func (r *Repository) UpdateOwned(ctx context.Context, userID, foodID int, v Values) (nutrition.Food, error) {
+	var out nutrition.Food
+	err := r.pool.QueryRow(ctx, `
+		UPDATE foods AS f SET calories = $3, protein = $4, carbs = $5, fat = $6, fiber = $7, sodium = $8,
+			form = $9, unit = $10, serving_size = $11, piece_size = $12
+		WHERE f.id = $2 AND f.owner_user_id = $1
+		RETURNING `+foodColumns,
+		append([]any{userID, foodID}, v.args()...)...,
+	).Scan(foodDest(&out)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nutrition.Food{}, ErrNotOwned
+	}
+	return out, err
 }
