@@ -1,0 +1,138 @@
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, fonts, numberText, radius } from '../theme';
+import { amountChipText, canLog, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
+import type { Candidate, TrackedMacro } from '../types/api';
+import MinusButton from './MinusButton';
+import NutritionTags from './NutritionTags';
+
+type Props = {
+  rows: ResultRow[];
+  trackedMacros: TrackedMacro[];
+  slotLabel: string;
+  saving: boolean;
+  onEditQuantity: (row: ResultRow) => void;
+  onEditValues: (row: ResultRow) => void;
+  onRemove: (row: ResultRow) => void;
+  onPickCandidate: (row: ResultRow, candidate: Candidate) => void;
+  onLog: () => void;
+};
+
+// Layout B from the approved mockup: total kcal, meal macro chips (follow
+// Goals), then one row per food with an amount chip, a per-100 values chip
+// and a − button, and a Log button.
+export default function MealResultCard({
+  rows,
+  trackedMacros,
+  slotLabel,
+  saving,
+  onEditQuantity,
+  onEditValues,
+  onRemove,
+  onPickCandidate,
+  onLog,
+}: Props) {
+  const total = mealTotal(rows);
+  const logEnabled = canLog(rows) && !saving;
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.total}>{Math.round(total.calories)} kcal</Text>
+      <View style={styles.totalChips}>
+        <NutritionTags nutrition={total} trackedMacros={trackedMacros} size="sm" hideCalories />
+      </View>
+
+      {rows.length === 0 && <Text style={styles.empty}>All foods removed.</Text>}
+
+      {rows.map((row) => (
+        <View key={row.key} style={styles.row}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.name} numberOfLines={2}>
+              {row.food?.name ?? row.name}
+            </Text>
+
+            {row.candidates && !row.food ? (
+              <>
+                <Text style={styles.note}>Which one did you mean?</Text>
+                <View style={styles.chips}>
+                  {row.candidates.map((c) => (
+                    <Pressable
+                      key={c.food.id}
+                      onPress={() => onPickCandidate(row, c)}
+                      disabled={!!c.error}
+                      style={[styles.chip, styles.pickChip, c.error ? { opacity: 0.4 } : null]}
+                    >
+                      <Text style={styles.chipText}>{c.food.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : row.food ? (
+              <View style={styles.chips}>
+                <Pressable
+                  onPress={() => onEditQuantity(row)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit amount of ${row.food.name}`}
+                  style={styles.chip}
+                >
+                  <Text style={[styles.chipText, row.quantity > 0 ? null : styles.chipTextError]}>
+                    {amountChipText(row)} ✎
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => onEditValues(row)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit nutrition values of ${row.food.name}`}
+                  style={styles.chip}
+                >
+                  <Text style={styles.chipText}>{valuesChipText(row.food, trackedMacros)} ✎</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text style={styles.note}>Couldn't find this food. Remove it or describe it differently.</Text>
+            )}
+          </View>
+          <MinusButton onPress={() => onRemove(row)} accessibilityLabel={`Remove ${row.food?.name ?? row.name}`} />
+        </View>
+      ))}
+
+      <Pressable
+        onPress={onLog}
+        disabled={!logEnabled}
+        accessibilityRole="button"
+        style={[styles.logButton, !logEnabled && { opacity: 0.4 }]}
+      >
+        {saving ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.logText}>Log to {slotLabel.toLowerCase()}</Text>}
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignSelf: 'stretch' },
+  total: { fontFamily: fonts.extraBold, ...numberText(30), lineHeight: 34, color: colors.text },
+  totalChips: { marginTop: 8, marginBottom: 6 },
+  empty: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint, paddingVertical: 10 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  name: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, marginBottom: 7 },
+  note: { fontFamily: fonts.regular, fontSize: 13, color: colors.accent, marginBottom: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 10 },
+  pickChip: { borderWidth: 1, borderColor: colors.textFaint },
+  chipText: { fontFamily: fonts.semiBold, fontSize: 12.5, color: colors.text, fontVariant: ['tabular-nums'] },
+  chipTextError: { color: colors.danger },
+  logButton: {
+    marginTop: 12,
+    backgroundColor: colors.white,
+    borderRadius: radius.pill,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  logText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
+});

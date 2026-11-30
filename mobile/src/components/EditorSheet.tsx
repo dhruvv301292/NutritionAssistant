@@ -1,0 +1,87 @@
+import type { ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts, radius } from '../theme';
+import { useKeyboardHeight } from '../useKeyboardHeight';
+import { SheetCloseButton } from './AccountButton';
+
+// Shared bottom sheet frame for the quantity and values editors: title,
+// close button, body, and padding that keeps the body above the keyboard.
+export default function EditorSheet({
+  visible,
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
+      <View style={[styles.sheet, { paddingBottom: keyboard > 0 ? keyboard + 12 : Math.max(insets.bottom, 16) + 12 }]}>
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title} numberOfLines={2}>
+              {title}
+            </Text>
+            {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+          </View>
+          <SheetCloseButton onPress={onClose} />
+        </View>
+        <View style={styles.body}>{children}</View>
+      </View>
+    </Modal>
+  );
+}
+
+export const editorStyles = StyleSheet.create({
+  field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 5 },
+  label: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+  input: {
+    minWidth: 84,
+    fontFamily: fonts.semiBold,
+    fontSize: 16,
+    fontVariant: ['tabular-nums'],
+    color: colors.text,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    textAlign: 'right',
+  },
+  inputBad: { borderWidth: 1, borderColor: colors.danger },
+  unit: { fontFamily: fonts.medium, fontSize: 14, color: colors.textMuted, minWidth: 28 },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, padding: 3 },
+  segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: radius.pill },
+  segmentItemActive: { backgroundColor: colors.white },
+  segmentText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  segmentTextActive: { color: colors.ink },
+  caption: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  primary: { marginTop: 8, backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 15, alignItems: 'center' },
+  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
+  error: { fontFamily: fonts.regular, fontSize: 14, color: colors.danger },
+});
+
+const styles = StyleSheet.create({
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.backdrop },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.surfaceSunken,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+  },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingTop: 16, paddingRight: 16, paddingBottom: 10, paddingLeft: 20 },
+  title: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
+  subtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  body: { paddingHorizontal: 20, gap: 10 },
+});

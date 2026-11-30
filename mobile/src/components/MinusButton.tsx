@@ -1,0 +1,31 @@
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { colors, radius } from '../theme';
+
+// Remove-from-meal button: red "−" on a dark-red disc with a red outline.
+export default function MinusButton({ onPress, accessibilityLabel }: { onPress: () => void; accessibilityLabel: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.button, pressed && { opacity: 0.7 }]}
+    >
+      <Text style={styles.glyph}>−</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    backgroundColor: '#3a0d0d',
+    borderWidth: 1.5,
+    borderColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glyph: { color: colors.danger, fontSize: 20, lineHeight: 22, fontWeight: '700', marginTop: -1 },
+});

@@ -3,8 +3,6 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
-  Keyboard,
-  LayoutAnimation,
   Modal,
   Platform,
   Pressable,
@@ -27,6 +25,7 @@ import type { ChatMealResponse, Nutrition, NutritionEstimate, Slot, TrackedMacro
 import NutritionTags from './NutritionTags';
 import EstimateFoodForm, { needsEstimate } from './EstimateFoodForm';
 import { SheetCloseButton } from './AccountButton';
+import { useKeyboardHeight } from '../useKeyboardHeight';
 
 function titleCase(s: string): string {
   return s.replace(/\w\S*/g, (word) => word[0].toUpperCase() + word.slice(1));
@@ -461,36 +460,6 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       </View>
     </Modal>
   );
-}
-
-// Height of the on-screen keyboard (0 when hidden). The sheet is pinned to
-// the bottom of the screen, so padding it by exactly this much keeps the
-// input bar above the keyboard. KeyboardAvoidingView isn't used because it
-// measures the sheet mid slide-in animation and under-shoots.
-function useKeyboardHeight(): number {
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const animate = (duration?: number) =>
-      LayoutAnimation.configureNext({
-        duration: duration || 250,
-        update: { type: LayoutAnimation.Types.keyboard },
-      });
-    const show = Keyboard.addListener(showEvent, (e) => {
-      animate(e.duration);
-      setHeight(e.endCoordinates.height);
-    });
-    const hide = Keyboard.addListener(hideEvent, (e) => {
-      animate(e.duration);
-      setHeight(0);
-    });
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return height;
 }
 
 // Mic button; while listening it turns orange and an expanding ring pulses

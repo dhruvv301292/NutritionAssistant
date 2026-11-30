@@ -13,13 +13,15 @@ type Props = {
   // show the default set (protein/carbs/fat).
   trackedMacros?: TrackedMacro[];
   size?: 'md' | 'sm';
+  // The result card shows calories as a big number above the chips.
+  hideCalories?: boolean;
 };
 
-export default function NutritionTags({ nutrition, trackedMacros = ['protein', 'carbs', 'fat'], size = 'md' }: Props) {
+export default function NutritionTags({ nutrition, trackedMacros = ['protein', 'carbs', 'fat'], size = 'md', hideCalories }: Props) {
   const sm = size === 'sm';
   return (
     <View style={[styles.row, sm && { gap: 5 }]}>
-      <Chip text={`${Math.round(nutrition.calories)} kcal`} bg={colors.white} fg={colors.ink} sm={sm} />
+      {!hideCalories && <Chip text={`${Math.round(nutrition.calories)} kcal`} bg={colors.white} fg={colors.ink} sm={sm} />}
       {CHIP_ORDER.filter((k) => trackedMacros.includes(k)).map((k) => {
         const m = MACROS.find((d) => d.key === k)!;
         const v = nutrition[k];
