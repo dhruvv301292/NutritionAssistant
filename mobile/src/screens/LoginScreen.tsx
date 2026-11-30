@@ -97,7 +97,7 @@ export default function LoginScreen() {
 }
 
 // Macro colours from the dashboard tiles, as a small brand mark.
-const MOSAIC = ['#ffffff', '#2563EB', '#34C759', '#FF9F0A', '#FFD60A', '#b5654b'];
+const MOSAIC = ['#ffffff', '#2563EB', '#34C759', '#FF9F0A', '#FFD60A', '#7B2FBE'];
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },

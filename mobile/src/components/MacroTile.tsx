@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts, numberText, radius } from '../theme';
 import { fmtNum, type MacroDef } from '../macros';
 import ProgressRing, { PathIcon } from './ProgressRing';
@@ -28,15 +27,6 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Pr
       accessibilityLabel={`${macro.label} breakdown`}
       style={[styles.tile, fullWidth ? styles.full : styles.half, { backgroundColor: s.tileBg }]}
     >
-      {s.tileGradient && (
-        <LinearGradient
-          colors={s.tileGradient}
-          locations={[0, 0.55, 1]}
-          start={{ x: 0.4, y: 0 }}
-          end={{ x: 0.6, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
       <View>
         <Text style={[styles.label, { color: s.fg }]}>{macro.label}</Text>
         <Text style={[styles.sub, { color: s.sub }]} numberOfLines={1}>
@@ -49,7 +39,11 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Pr
           {macro.unit}
         </Text>
         <ProgressRing size={58} radius={24} strokeWidth={4} pct={pct} color={s.ring} discColor={colors.white}>
-          {s.icon && <PathIcon d={s.icon} size={22} color={colors.ink} />}
+          {s.icon && (
+            // Scale the stroke down for larger icons so every icon keeps the
+            // same on-screen line weight (2.1 units at 22pt).
+            <PathIcon d={s.icon} size={s.iconSize ?? 22} color={colors.ink} strokeWidth={(2.1 * 22) / (s.iconSize ?? 22)} />
+          )}
         </ProgressRing>
       </View>
     </Pressable>

@@ -6,14 +6,13 @@ type NumericGoalKey = 'calorie_goal' | 'protein_goal' | 'carb_goal' | 'fat_goal'
 // and Goals, plus the chip colour used in meal cards and chat bubbles.
 export type MacroStyle = {
   tileBg: string;
-  // Sodium's tile is a gradient instead of a flat colour.
-  tileGradient?: readonly [string, string, string];
   fg: string; // main text on the tile
   sub: string; // secondary text on the tile
   ring: string; // progress ring stroke (drawn on a white disc)
   chip: string;
   chipFg: string;
   icon?: string; // 24x24 SVG path
+  iconSize?: number; // rendered size in the tile ring; default 22
 };
 
 export type MacroDef = {
@@ -60,9 +59,10 @@ const FIBER: MacroStyle = {
   icon: 'M5 19C5 11 10 5.5 19 5c0 9-5 14-13 14M5 19l8-8',
 };
 const SODIUM: MacroStyle = {
-  tileBg: '#5a4a6b', tileGradient: ['#1f3a5f', '#5a4a6b', '#b5654b'],
-  fg: '#ffffff', sub: 'rgba(255,255,255,0.8)', ring: '#b5654b', chip: '#b5654b', chipFg: '#ffffff',
+  tileBg: '#7B2FBE', fg: '#ffffff', sub: 'rgba(255,255,255,0.8)', ring: '#7B2FBE', chip: '#7B2FBE', chipFg: '#ffffff',
   icon: 'M14.02 14.65L18.61 10.05A1.5 1.5 0 0 0 18.61 7.93L15.79 5.1A1.5 1.5 0 0 0 13.66 5.1L9.07 9.7M14.37 15L8.71 9.34L7.58 10.48L13.24 16.13ZM12.89 15.78A3.5 3.5 0 0 1 7.94 10.83M16.85 11.82L10.84 7.93M9.99 15.42h.01M8.29 13.73h.01M8.5 15.21h.01M7.3 18.68h.01M4.97 17.19h.01M4.54 19.6h.01',
+  // This shaker has fine detail, so it gets drawn larger than the others.
+  iconSize: 34,
 };
 const CARBS: MacroStyle = {
   tileBg: '#FF9F0A', fg: '#0a0a0a', sub: 'rgba(0,0,0,0.65)', ring: '#e07f00', chip: '#FF9F0A', chipFg: '#0a0a0a',

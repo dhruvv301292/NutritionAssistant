@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { getGoals, putGoals } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import ScreenHeader from '../components/ScreenHeader';
@@ -163,15 +162,6 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
         { backgroundColor: on ? s.tileBg : colors.surface },
       ]}
     >
-      {on && s.tileGradient && (
-        <LinearGradient
-          colors={s.tileGradient}
-          locations={[0, 0.55, 1]}
-          start={{ x: 0.4, y: 0 }}
-          end={{ x: 0.6, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
       <View style={styles.tileTop}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.tileLabel, { color: fg }]}>
