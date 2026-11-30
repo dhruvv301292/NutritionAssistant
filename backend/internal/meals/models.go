@@ -81,9 +81,17 @@ type LogItem struct {
 	Nutrition *nutrition.Nutrition `json:"nutrition,omitempty"`
 }
 
+// SaveItem is one food in a meal being logged: a saved food (FoodID) or an
+// unsaved draft, with Quantity in that food's basis unit (g or ml).
+type SaveItem struct {
+	FoodID   *int            `json:"food_id"`
+	Draft    *nutrition.Food `json:"draft"`
+	Quantity float64         `json:"quantity"`
+}
+
 type SaveRequest struct {
-	Slot  string        `json:"slot"`
-	Items []ItemRequest `json:"items"`
+	Slot  string     `json:"slot"`
+	Items []SaveItem `json:"items"`
 }
 
 var ValidSlots = map[string]bool{

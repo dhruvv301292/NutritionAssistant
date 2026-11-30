@@ -234,28 +234,18 @@ func (h *Handler) SaveMeal(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", http.StatusBadRequest)
 		return
 	}
-	if len(req.Items) == 0 {
-		http.Error(w, "items must not be empty", http.StatusBadRequest)
-		return
-	}
-	log, itemResults, err := h.mealService.Save(r.Context(), userID, req.Slot, req.Items)
-	if err != nil {
-		if errors.Is(err, meals.ErrUnresolvedItems) {
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			json.NewEncoder(w).Encode(map[string]any{
-				"error": "one or more items could not be resolved",
-				"items": itemResults,
-			})
-			return
-		}
-		if errors.Is(err, meals.ErrInvalidSlot) {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
+	saved, err := h.mealService.Save(r.Context(), userID, req)
+	switch {
+	case err == nil:
+		json.NewEncoder(w).Encode(saved)
+	case errors.Is(err, meals.ErrInvalidSlot), errors.Is(err, meals.ErrNoItems),
+		errors.Is(err, meals.ErrInvalidQuantity), errors.Is(err, meals.ErrInvalidItem),
+		errors.Is(err, foods.ErrFoodNotVisible):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	default:
+		log.Printf("save meal: %v", err)
 		http.Error(w, "failed to save meal", http.StatusInternalServerError)
-		return
 	}
-	json.NewEncoder(w).Encode(log)
 }
 
 // callerID is the signed-in user, or 0 (shared foods only) on routes that

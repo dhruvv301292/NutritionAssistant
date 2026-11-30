@@ -10,13 +10,13 @@ import (
 	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 )
 
-var ErrUnresolvedItems = errors.New("one or more items could not be resolved")
 var ErrInvalidSlot = errors.New("slot must be one of breakfast, lunch, dinner, snack")
 var ErrMealNotFound = errors.New("meal not found")
 var ErrMealItemNotFound = errors.New("item does not belong to this meal")
 var ErrNoItems = errors.New("a meal must keep at least one item; delete the meal instead")
 var ErrInvalidQuantity = errors.New("quantity must be greater than 0")
 var ErrDuplicateItem = errors.New("each item may only be listed once")
+var ErrInvalidItem = errors.New("each item needs exactly one of food_id or draft")
 
 // titleGenerator is the subset of ai.Client Save depends on for the fun
 // meal-title feature. Defined here so tests can fake it, same pattern as
@@ -25,10 +25,24 @@ type titleGenerator interface {
 	GenerateMealTitle(ctx context.Context, ingredients []string) (string, error)
 }
 
+// mealStore is the subset of *Repository the service uses.
+type mealStore interface {
+	Save(ctx context.Context, userID int, slot string, title *string, items []LogItem) (Log, error)
+	ListByUserAndDateRange(ctx context.Context, userID int, start, end string) ([]Log, error)
+	Delete(ctx context.Context, userID, mealID int) error
+	Update(ctx context.Context, userID, mealID int, slot string, items []ItemUpdate) error
+}
+
+// foodStore is the subset of *foods.Service the service uses.
+type foodStore interface {
+	GetByID(ctx context.Context, id int) (nutrition.Food, error)
+	CreateShared(ctx context.Context, draft nutrition.Food) (nutrition.Food, error)
+}
+
 type Service struct {
-	repo        *Repository
+	repo        mealStore
 	matcher     *Matcher
-	foodService *foods.Service
+	foodService foodStore
 	titleGen    titleGenerator
 }
 
@@ -58,31 +72,64 @@ func (s *Service) Calculate(ctx context.Context, userID int, items []ItemRequest
 // unambiguously and without error, persists the meal. Otherwise nothing is
 // written and the caller gets back the same per-item diagnostics Calculate
 // would have produced, so the client can show the user what needs fixing.
-func (s *Service) Save(ctx context.Context, userID int, slot string, items []ItemRequest) (Log, []ItemResult, error) {
-	if !ValidSlots[slot] {
-		return Log{}, nil, ErrInvalidSlot
+// Save logs a meal from items the client already resolved: a saved food
+// (FoodID) or an unedited draft, which becomes a shared food here. Quantity
+// is in the food's basis unit (g or ml). Other users' personal foods are
+// rejected.
+func (s *Service) Save(ctx context.Context, userID int, req SaveRequest) (Log, error) {
+	if !ValidSlots[req.Slot] {
+		return Log{}, ErrInvalidSlot
+	}
+	if len(req.Items) == 0 {
+		return Log{}, ErrNoItems
+	}
+	for _, it := range req.Items {
+		if (it.FoodID == nil) == (it.Draft == nil) {
+			return Log{}, ErrInvalidItem
+		}
+		if it.Quantity <= 0 {
+			return Log{}, ErrInvalidQuantity
+		}
 	}
 
-	results := s.matcher.ResolveItems(ctx, userID, items)
-
-	logItems := make([]LogItem, 0, len(results))
-	ingredients := make([]string, 0, len(results))
-	for i, r := range results {
-		if r.Error != "" || r.Ambiguous || r.MatchedFood == nil {
-			return Log{}, results, ErrUnresolvedItems
+	// Resolve every referenced food before creating anything, so a foreign
+	// or missing food fails the whole save with nothing written.
+	resolved := make([]*nutrition.Food, len(req.Items))
+	for i, it := range req.Items {
+		if it.FoodID == nil {
+			continue
 		}
-		logItems = append(logItems, LogItem{
-			FoodID:   r.MatchedFood.ID,
-			Quantity: items[i].Quantity,
-			Unit:     items[i].Unit,
-		})
-		ingredients = append(ingredients, r.MatchedFood.Name)
+		food, err := s.foodService.GetByID(ctx, *it.FoodID)
+		if errors.Is(err, foods.ErrNotFound) {
+			return Log{}, foods.ErrFoodNotVisible
+		}
+		if err != nil {
+			return Log{}, err
+		}
+		if food.OwnerUserID != nil && *food.OwnerUserID != userID {
+			return Log{}, foods.ErrFoodNotVisible
+		}
+		resolved[i] = &food
+	}
+
+	logItems := make([]LogItem, 0, len(req.Items))
+	ingredients := make([]string, 0, len(req.Items))
+	for i, it := range req.Items {
+		food := resolved[i]
+		if food == nil {
+			created, err := s.foodService.CreateShared(ctx, *it.Draft)
+			if err != nil {
+				return Log{}, err
+			}
+			food = &created
+		}
+		logItems = append(logItems, LogItem{FoodID: food.ID, Quantity: it.Quantity, Unit: food.Unit})
+		ingredients = append(ingredients, food.Name)
 	}
 
 	// Title generation is best-effort cosmetic flair, not part of the
-	// nutrition pipeline's correctness — a failure here (rate limit, API
-	// hiccup) must never block saving the actual meal, so errors are
-	// swallowed and the meal is just saved without a title.
+	// nutrition pipeline's correctness — a failure here must never block
+	// saving the actual meal.
 	var title *string
 	if s.titleGen != nil {
 		if t, err := s.titleGen.GenerateMealTitle(ctx, ingredients); err == nil && t != "" {
@@ -90,11 +137,7 @@ func (s *Service) Save(ctx context.Context, userID int, slot string, items []Ite
 		}
 	}
 
-	log, err := s.repo.Save(ctx, userID, slot, title, logItems)
-	if err != nil {
-		return Log{}, nil, err
-	}
-	return log, nil, nil
+	return s.repo.Save(ctx, userID, req.Slot, title, logItems)
 }
 
 // Delete removes one of the user's meals.
@@ -201,7 +244,10 @@ func (s *Service) hydrate(ctx context.Context, logs []Log) ([]Log, error) {
 				continue
 			}
 			item.Food = &food
-			calculated, err := nutrition.CalculateNutrition(food, item.Quantity, item.Unit)
+			// Quantities are stored in the food's basis; use the food's
+			// current unit so flipping a personal food between g and ml
+			// (a relabel, per spec) doesn't break past items.
+			calculated, err := nutrition.CalculateNutrition(food, item.Quantity, food.Unit)
 			if err != nil {
 				continue
 			}
