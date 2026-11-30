@@ -9,7 +9,7 @@ import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import MacroTile from '../components/MacroTile';
 import MealsBySlot from '../components/MealsBySlot';
-import { CALORIES_MACRO, CaloriesDef, MacroDef, macroGoal, trackedMacroDefs } from '../macros';
+import { CALORIES_MACRO, CaloriesDef, MacroDef, macroExceeded, macroGoal, trackedMacroDefs } from '../macros';
 import { colors, fonts, radius, shadow } from '../theme';
 import { dateKey, formatDateLabel } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
@@ -65,6 +65,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
                   goal={macroGoal(m, goals)}
                   unit={m.unit}
                   color={m.color}
+                  exceeded={macroExceeded(m, summary.total[m.key], goals)}
                   onPress={() => setActiveMacro(m)}
                 />
               ))}
@@ -117,7 +118,7 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: fonts.heading, fontSize: 30, color: colors.text },
   dateLabel: { fontFamily: fonts.body, fontSize: 12.5, color: colors.accent700, marginTop: 2 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 8, gap: 12 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 100, gap: 12 },
   tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   errorText: { fontFamily: fonts.body, color: '#c0392b', fontSize: 14 },
   promptBar: {
@@ -128,7 +129,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     padding: 6,
     marginHorizontal: 16,
-    marginBottom: 14,
+    marginBottom: 100,
     ...shadow.lg,
   },
   micIcon: {

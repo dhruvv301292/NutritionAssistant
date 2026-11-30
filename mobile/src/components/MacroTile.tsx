@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { colors, fonts, radius, shadow } from '../theme';
 
 type Props = {
@@ -7,14 +8,18 @@ type Props = {
   goal: number;
   unit?: string;
   color: string;
+  exceeded?: boolean;
   onPress?: () => void;
 };
 
-export default function MacroTile({ label, value, goal, unit = 'g', color, onPress }: Props) {
+export default function MacroTile({ label, value, goal, unit = 'g', color, exceeded, onPress }: Props) {
   const pct = Math.max(4, Math.min(100, Math.round((value / goal) * 100)));
   return (
     <Pressable onPress={onPress} style={[styles.tile, shadow.sm]}>
-      <Text style={styles.label}>{label}</Text>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>{label}</Text>
+        {exceeded && <Feather name="alert-circle" size={13} color="#c0392b" />}
+      </View>
       <Text style={styles.value}>
         {value}
         {unit}
@@ -36,6 +41,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
   },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontFamily: fonts.bodySemiBold, fontSize: 10, letterSpacing: 1, color: colors.text, opacity: 0.6 },
   value: { fontFamily: fonts.heading, fontSize: 30, color: colors.text },
   goal: { fontFamily: fonts.body, fontSize: 14, opacity: 0.55 },

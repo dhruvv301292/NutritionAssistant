@@ -8,7 +8,7 @@ import CaloriesCard from '../components/CaloriesCard';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import MacroTile from '../components/MacroTile';
 import MealsBySlot from '../components/MealsBySlot';
-import { CALORIES_MACRO, CaloriesDef, MacroDef, macroGoal, trackedMacroDefs } from '../macros';
+import { CALORIES_MACRO, CaloriesDef, MacroDef, macroExceeded, macroGoal, trackedMacroDefs } from '../macros';
 import { colors, fonts, radius } from '../theme';
 import { dateKey, startOfWeek, weekDates } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
@@ -140,6 +140,7 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
                   goal={macroGoal(m, goals)}
                   unit={m.unit}
                   color={m.color}
+                  exceeded={macroExceeded(m, summary.total[m.key], goals)}
                   onPress={() => setActiveMacro(m)}
                 />
               ))}
@@ -184,7 +185,7 @@ const styles = StyleSheet.create({
   dateChipDisabled: { opacity: 0.35 },
   dateNum: { fontFamily: fonts.heading, fontSize: 23 },
   dateNumDisabled: { color: colors.neutral500 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 24 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 100 },
   tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 12 },
   errorText: { fontFamily: fonts.body, color: '#c0392b', fontSize: 14 },
 });

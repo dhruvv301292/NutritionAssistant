@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   title: { fontFamily: fonts.heading, fontSize: 30, color: colors.text },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 24 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 100 },
   kicker: { fontSize: 19, fontFamily: fonts.body, fontWeight: '400', color: colors.text, marginBottom: 10 },
   errorText: { fontFamily: fonts.body, color: '#c0392b', fontSize: 14, marginBottom: 12 },
   field: { gap: 10 },
