@@ -56,7 +56,7 @@ func (r *Repository) List(ctx context.Context) ([]nutrition.Food, error) {
 	var result = []nutrition.Food{}
 	for rows.Next() {
 		var f nutrition.Food
-		if err := rows.Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.GramsPerUnit); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.PieceSize); err != nil {
 			return nil, err
 		}
 		result = append(result, f)
@@ -82,7 +82,7 @@ func (r *Repository) Search(ctx context.Context, query string) ([]nutrition.Food
 	var result = []nutrition.Food{}
 	for rows.Next() {
 		var f nutrition.Food
-		if err := rows.Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.GramsPerUnit); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.PieceSize); err != nil {
 			return nil, err
 		}
 		result = append(result, f)
@@ -118,7 +118,7 @@ func (r *Repository) SearchWithScore(ctx context.Context, query string) ([]Score
 	var result = []ScoredFood{}
 	for rows.Next() {
 		var sf ScoredFood
-		if err := rows.Scan(&sf.Food.ID, &sf.Food.Name, &sf.Food.Brand, &sf.Food.Calories, &sf.Food.Protein, &sf.Food.Carbs, &sf.Food.Fat, &sf.Food.Fiber, &sf.Food.Sodium, &sf.Food.Unit, &sf.Food.UnitQuantity, &sf.Food.GramsPerUnit, &sf.Similarity); err != nil {
+		if err := rows.Scan(&sf.Food.ID, &sf.Food.Name, &sf.Food.Brand, &sf.Food.Calories, &sf.Food.Protein, &sf.Food.Carbs, &sf.Food.Fat, &sf.Food.Fiber, &sf.Food.Sodium, &sf.Food.Unit, &sf.Food.UnitQuantity, &sf.Food.PieceSize, &sf.Similarity); err != nil {
 			return nil, err
 		}
 		result = append(result, sf)
@@ -156,7 +156,7 @@ func (r *Repository) SearchBranded(ctx context.Context, brand, productName strin
 	var result = []ScoredFood{}
 	for rows.Next() {
 		var sf ScoredFood
-		if err := rows.Scan(&sf.Food.ID, &sf.Food.Name, &sf.Food.Brand, &sf.Food.Calories, &sf.Food.Protein, &sf.Food.Carbs, &sf.Food.Fat, &sf.Food.Fiber, &sf.Food.Sodium, &sf.Food.Unit, &sf.Food.UnitQuantity, &sf.Food.GramsPerUnit, &sf.Similarity, &sf.BrandSimilarity); err != nil {
+		if err := rows.Scan(&sf.Food.ID, &sf.Food.Name, &sf.Food.Brand, &sf.Food.Calories, &sf.Food.Protein, &sf.Food.Carbs, &sf.Food.Fat, &sf.Food.Fiber, &sf.Food.Sodium, &sf.Food.Unit, &sf.Food.UnitQuantity, &sf.Food.PieceSize, &sf.Similarity, &sf.BrandSimilarity); err != nil {
 			return nil, err
 		}
 		result = append(result, sf)
@@ -184,8 +184,8 @@ func (r *Repository) Insert(ctx context.Context, f nutrition.Food) (nutrition.Fo
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		ON CONFLICT (brand, name) DO UPDATE SET name = EXCLUDED.name
 		RETURNING id, name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit
-	`, f.Name, f.Brand, f.Calories, f.Protein, f.Carbs, f.Fat, f.Fiber, f.Sodium, f.Unit, f.UnitQuantity, f.GramsPerUnit).
-		Scan(&inserted.ID, &inserted.Name, &inserted.Brand, &inserted.Calories, &inserted.Protein, &inserted.Carbs, &inserted.Fat, &inserted.Fiber, &inserted.Sodium, &inserted.Unit, &inserted.UnitQuantity, &inserted.GramsPerUnit)
+	`, f.Name, f.Brand, f.Calories, f.Protein, f.Carbs, f.Fat, f.Fiber, f.Sodium, f.Unit, f.UnitQuantity, f.PieceSize).
+		Scan(&inserted.ID, &inserted.Name, &inserted.Brand, &inserted.Calories, &inserted.Protein, &inserted.Carbs, &inserted.Fat, &inserted.Fiber, &inserted.Sodium, &inserted.Unit, &inserted.UnitQuantity, &inserted.PieceSize)
 	if err != nil {
 		return nutrition.Food{}, err
 	}
@@ -198,7 +198,7 @@ func (r *Repository) GetByID(ctx context.Context, id int) (nutrition.Food, error
 		SELECT id, name, brand, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, grams_per_unit
 		FROM foods
 		WHERE id = $1
-	`, id).Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.GramsPerUnit)
+	`, id).Scan(&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium, &f.Unit, &f.UnitQuantity, &f.PieceSize)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nutrition.Food{}, ErrNotFound
 	}

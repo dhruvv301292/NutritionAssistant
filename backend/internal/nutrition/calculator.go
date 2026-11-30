@@ -9,7 +9,7 @@ func CalculateNutrition(food Food, quantity float64, unit string) (Nutrition, er
 		return Nutrition{}, errors.New("quantity cannot be zero")
 	}
 	returnNutrition := Nutrition{}
-	quantity, err := ConvertToGrams(quantity, unit, food)
+	quantity, err := ToBasis(quantity, unit, food)
 	if err != nil {
 		return returnNutrition, err
 	}

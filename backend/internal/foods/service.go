@@ -145,7 +145,7 @@ func (s *Service) FetchExternal(ctx context.Context, query, brand string) *nutri
 			food.Unit = "grams"
 			food.UnitQuantity = 100
 		}
-		// GramsPerUnit is independent of which basis (Unit/UnitQuantity) the
+		// PieceSize is independent of which basis (Unit/UnitQuantity) the
 		// values above are expressed on — a food can be reported per-100g
 		// AND still have a known per-piece weight (e.g. one slice of bread
 		// ≈ 40g even though macros are given per 100g). The switch above
@@ -154,7 +154,7 @@ func (s *Service) FetchExternal(ctx context.Context, query, brand string) *nutri
 		// whenever result.Unit is set (which it always is from the AI
 		// estimator — see EstimateNutrition's grams_per_unit field).
 		if result.GramsPerServing != nil {
-			food.GramsPerUnit = result.GramsPerServing
+			food.PieceSize = result.GramsPerServing
 		}
 		return &food
 	}

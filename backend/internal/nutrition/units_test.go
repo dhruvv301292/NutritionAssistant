@@ -1,88 +1,126 @@
 package nutrition
 
-import "testing"
+import (
+	"errors"
+	"math"
+	"testing"
+)
 
-func gramsPerUnitPtr(v float64) *float64 { return &v }
+func solid() Food  { return Food{Form: FormSolid, Unit: UnitG, UnitQuantity: 100} }
+func liquid() Food { return Food{Form: FormLiquid, Unit: UnitML, UnitQuantity: 100} }
+func f64(v float64) *float64 { return &v }
 
-func TestConvertToGrams_GramsToGrams(t *testing.T) {
-	food := Food{Unit: "grams", UnitQuantity: 112}
-	got, err := ConvertToGrams(230, "grams", food)
+func approx(a, b float64) bool { return math.Abs(a-b) < 1e-3 }
+
+func mustBasis(t *testing.T, q float64, unit string, f Food) float64 {
+	t.Helper()
+	got, err := ToBasis(q, unit, f)
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("ToBasis(%v, %q): unexpected error %v", q, unit, err)
 	}
-	if got != 230 {
+	return got
+}
+
+func TestToBasis_GramsForSolid(t *testing.T) {
+	if got := mustBasis(t, 230, "g", solid()); got != 230 {
 		t.Errorf("got %v, want 230", got)
 	}
 }
 
-func TestConvertToGrams_OuncesToGrams(t *testing.T) {
-	food := Food{Unit: "grams", UnitQuantity: 112}
-	got, err := ConvertToGrams(8, "ounces", food)
+func TestToBasis_MLForLiquid(t *testing.T) {
+	if got := mustBasis(t, 330, "ml", liquid()); got != 330 {
+		t.Errorf("got %v, want 330", got)
+	}
+}
+
+func TestToBasis_OuncesForSolid(t *testing.T) {
+	if got := mustBasis(t, 8, "oz", solid()); got != 8*28.3495 {
+		t.Errorf("got %v, want %v", got, 8*28.3495)
+	}
+}
+
+func TestToBasis_OuncesForLiquidErrors(t *testing.T) {
+	if _, err := ToBasis(8, "oz", liquid()); !errors.Is(err, ErrUnitMismatch) {
+		t.Errorf("err = %v, want ErrUnitMismatch", err)
+	}
+}
+
+func TestToBasis_MLForSolidErrors(t *testing.T) {
+	if _, err := ToBasis(250, "ml", solid()); !errors.Is(err, ErrUnitMismatch) {
+		t.Errorf("err = %v, want ErrUnitMismatch", err)
+	}
+}
+
+func TestToBasis_GramsForLiquidErrors(t *testing.T) {
+	if _, err := ToBasis(250, "g", liquid()); !errors.Is(err, ErrUnitMismatch) {
+		t.Errorf("err = %v, want ErrUnitMismatch", err)
+	}
+}
+
+func TestToBasis_CountUsesPieceSize(t *testing.T) {
+	f := solid()
+	f.PieceSize = f64(50)
+	if got := mustBasis(t, 2, "count", f); got != 100 {
+		t.Errorf("got %v, want 100", got)
+	}
+}
+
+func TestToBasis_CountWithoutPieceSizeErrors(t *testing.T) {
+	if _, err := ToBasis(2, "count", solid()); !errors.Is(err, ErrNoPieceSize) {
+		t.Errorf("err = %v, want ErrNoPieceSize", err)
+	}
+}
+
+func TestToBasis_ServingUsesServingSize(t *testing.T) {
+	f := solid()
+	f.ServingSize = f64(31)
+	if got := mustBasis(t, 1.5, "serving", f); got != 46.5 {
+		t.Errorf("got %v, want 46.5", got)
+	}
+}
+
+func TestToBasis_ServingWithoutSizeErrors(t *testing.T) {
+	if _, err := ToBasis(1, "serving", solid()); !errors.Is(err, ErrNoServingSize) {
+		t.Errorf("err = %v, want ErrNoServingSize", err)
+	}
+}
+
+func TestToBasis_UnknownUnitErrors(t *testing.T) {
+	if _, err := ToBasis(1, "cups", solid()); !errors.Is(err, ErrUnknownUnit) {
+		t.Errorf("err = %v, want ErrUnknownUnit", err)
+	}
+}
+
+func TestPerServingToPer100(t *testing.T) {
+	got, err := PerServingToPer100(Nutrition{Calories: 120, Protein: 24, Carbs: 3, Fat: 1.5}, 31)
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("unexpected error %v", err)
 	}
-	want := 8 * gramsPerOunce
-	if got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-}
-
-func TestConvertToGrams_UnsupportedUnitForGramFood(t *testing.T) {
-	food := Food{Unit: "grams", UnitQuantity: 112}
-	_, err := ConvertToGrams(1, "cups", food)
-	if err == nil {
-		t.Fatal("expected error for unsupported unit, got nil")
+	if !approx(got.Calories, 387.0968) || !approx(got.Protein, 77.4194) || !approx(got.Fat, 4.8387) {
+		t.Errorf("got %+v", got)
 	}
 }
 
-func TestConvertToGrams_CountFoodNativeUnit(t *testing.T) {
-	food := Food{Unit: "count", UnitQuantity: 1, GramsPerUnit: gramsPerUnitPtr(64)}
-	got, err := ConvertToGrams(2, "count", food)
+func TestPerServingToPer100_RejectsZero(t *testing.T) {
+	if _, err := PerServingToPer100(Nutrition{Calories: 120}, 0); err == nil {
+		t.Error("expected error for zero serving size")
+	}
+}
+
+func TestUnitForForm(t *testing.T) {
+	if UnitForForm(FormSolid) != UnitG || UnitForForm(FormLiquid) != UnitML {
+		t.Error("solid must map to g and liquid to ml")
+	}
+}
+
+func TestCalculateNutrition_Per100(t *testing.T) {
+	f := solid()
+	f.Calories, f.Protein = 400, 80
+	n, err := CalculateNutrition(f, 30, "g")
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("unexpected error %v", err)
 	}
-	if got != 2 {
-		t.Errorf("got %v, want 2", got)
-	}
-}
-
-func TestConvertToGrams_CountFoodFromGrams(t *testing.T) {
-	food := Food{Unit: "count", UnitQuantity: 1, GramsPerUnit: gramsPerUnitPtr(64)}
-	got, err := ConvertToGrams(100, "grams", food)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	want := 100.0 / 64.0
-	if got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-}
-
-func TestConvertToGrams_CountFoodFromOunces(t *testing.T) {
-	food := Food{Unit: "count", UnitQuantity: 1, GramsPerUnit: gramsPerUnitPtr(64)}
-	got, err := ConvertToGrams(1, "ounces", food)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	want := gramsPerOunce / 64.0
-	if got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-}
-
-func TestConvertToGrams_CountFoodWithoutGramsPerUnit_RequiresExactMatch(t *testing.T) {
-	food := Food{Unit: "count", UnitQuantity: 1}
-	if _, err := ConvertToGrams(1, "count", food); err != nil {
-		t.Errorf("expected native unit to succeed, got error: %v", err)
-	}
-	if _, err := ConvertToGrams(1, "grams", food); err == nil {
-		t.Error("expected error converting grams for a food with no GramsPerUnit, got nil")
-	}
-}
-
-func TestConvertToGrams_MismatchedUnitErrors(t *testing.T) {
-	food := Food{Unit: "count", UnitQuantity: 1}
-	if _, err := ConvertToGrams(1, "bottle", food); err == nil {
-		t.Error("expected error for mismatched unit, got nil")
+	if n.Calories != 120 || n.Protein != 24 {
+		t.Errorf("got %+v, want calories 120 protein 24", n)
 	}
 }

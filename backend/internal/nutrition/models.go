@@ -1,18 +1,42 @@
 package nutrition
 
+const (
+	UnitG      = "g"
+	UnitML     = "ml"
+	FormSolid  = "solid"
+	FormLiquid = "liquid"
+)
+
+// Food values are always per UnitQuantity (100) of Unit: per 100 g for
+// solids, per 100 ml for liquids. OwnerUserID is nil for shared foods; a
+// personal copy also has BasedOnFoodID pointing at the shared food.
 type Food struct {
-	ID           int      `json:"id"`
-	Name         string   `json:"name"`
-	Brand        *string  `json:"brand,omitempty"`
-	Calories     float64  `json:"calories"`
-	Protein      float64  `json:"protein"`
-	Carbs        float64  `json:"carbs"`
-	Fat          float64  `json:"fat"`
-	Fiber        float64  `json:"fiber"`
-	Sodium       float64  `json:"sodium"`
-	Unit         string   `json:"unit"`
-	UnitQuantity float64  `json:"unitquantity"`
-	GramsPerUnit *float64 `json:"grams_per_unit,omitempty"`
+	ID            int      `json:"id"`
+	Name          string   `json:"name"`
+	Brand         *string  `json:"brand,omitempty"`
+	Calories      float64  `json:"calories"`
+	Protein       float64  `json:"protein"`
+	Carbs         float64  `json:"carbs"`
+	Fat           float64  `json:"fat"`
+	Fiber         float64  `json:"fiber"`
+	Sodium        float64  `json:"sodium"`
+	Form          string   `json:"form"`
+	Unit          string   `json:"unit"`
+	UnitQuantity  float64  `json:"unitquantity"`
+	ServingSize   *float64 `json:"serving_size,omitempty"`
+	PieceSize     *float64 `json:"piece_size,omitempty"`
+	Source        string   `json:"source"`
+	OwnerUserID   *int     `json:"owner_user_id,omitempty"`
+	BasedOnFoodID *int     `json:"based_on_food_id,omitempty"`
+}
+
+// UnitForForm returns the basis unit for a food form: g for solids, ml for
+// liquids.
+func UnitForForm(form string) string {
+	if form == FormLiquid {
+		return UnitML
+	}
+	return UnitG
 }
 
 type Nutrition struct {

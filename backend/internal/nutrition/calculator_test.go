@@ -3,8 +3,8 @@ package nutrition
 import "testing"
 
 func TestCalculateNutrition_ZeroQuantityErrors(t *testing.T) {
-	food := Food{Unit: "grams", UnitQuantity: 100, Calories: 100}
-	_, err := CalculateNutrition(food, 0, "grams")
+	food := Food{Form: FormSolid, Unit: "g", UnitQuantity: 100, Calories: 100}
+	_, err := CalculateNutrition(food, 0, "g")
 	if err == nil {
 		t.Fatal("expected error for zero quantity, got nil")
 	}
@@ -12,10 +12,10 @@ func TestCalculateNutrition_ZeroQuantityErrors(t *testing.T) {
 
 func TestCalculateNutrition_ScalesLinearly(t *testing.T) {
 	food := Food{
-		Unit: "grams", UnitQuantity: 112,
+		Form: FormSolid, Unit: "g", UnitQuantity: 112,
 		Calories: 145, Protein: 21, Carbs: 0, Fat: 7, Fiber: 0, Sodium: 175,
 	}
-	got, err := CalculateNutrition(food, 230, "grams")
+	got, err := CalculateNutrition(food, 230, "g")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -26,8 +26,8 @@ func TestCalculateNutrition_ScalesLinearly(t *testing.T) {
 }
 
 func TestCalculateNutrition_ConvertsOuncesBeforeScaling(t *testing.T) {
-	food := Food{Unit: "grams", UnitQuantity: 112, Calories: 145}
-	got, err := CalculateNutrition(food, 8, "ounces")
+	food := Food{Form: FormSolid, Unit: "g", UnitQuantity: 112, Calories: 145}
+	got, err := CalculateNutrition(food, 8, "oz")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -38,19 +38,20 @@ func TestCalculateNutrition_ConvertsOuncesBeforeScaling(t *testing.T) {
 	}
 }
 
-func TestCalculateNutrition_CountFoodNativeUnit(t *testing.T) {
-	food := Food{Unit: "count", UnitQuantity: 1, Calories: 80}
+func TestCalculateNutrition_CountUsesPieceSize(t *testing.T) {
+	piece := 50.0
+	food := Food{Form: FormSolid, Unit: "g", UnitQuantity: 100, Calories: 160, PieceSize: &piece}
 	got, err := CalculateNutrition(food, 2, "count")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if got.Calories != 160 {
-		t.Errorf("calories: got %v, want 160", got.Calories)
+		t.Errorf("calories: got %v, want 160 (2 x 50g at 160/100g)", got.Calories)
 	}
 }
 
 func TestCalculateNutrition_InvalidUnitErrors(t *testing.T) {
-	food := Food{Unit: "grams", UnitQuantity: 100, Calories: 100}
+	food := Food{Form: FormSolid, Unit: "g", UnitQuantity: 100, Calories: 100}
 	_, err := CalculateNutrition(food, 100, "cups")
 	if err == nil {
 		t.Fatal("expected error for invalid unit, got nil")
