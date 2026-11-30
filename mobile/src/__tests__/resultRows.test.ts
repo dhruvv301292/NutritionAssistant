@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { amountChipText, canLog, mealTotal, valuesChipText, type ResultRow } from '../resultRows.ts';
+import { amountChipText, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows.ts';
 import type { Food } from '../types/api.ts';
 
 const whey: Food = { id: 1, name: 'Whey Protein', calories: 400, protein: 80, carbs: 10, fat: 5, fiber: 1.4, sodium: 210,
@@ -10,14 +10,15 @@ const coke: Food = { ...whey, id: 2, name: 'Diet Coke', calories: 0.4, protein: 
 const row = (food: Food | null, quantity: number, extra: Partial<ResultRow> = {}): ResultRow =>
   ({ key: String(Math.random()), name: food?.name ?? 'x', food, isDraft: false, quantity, unit: food?.unit ?? 'g', ...extra });
 
-test('values chip always shows kcal, P, C, F per 100 of the unit', () => {
-  assert.equal(valuesChipText(whey, []), '400 kcal · P80 C10 F5 /100g');
-  assert.equal(valuesChipText(coke, []), '0 kcal · P0 C0 F0 /100ml');
+test('values chip shows only kcal per 100 of the unit', () => {
+  assert.equal(valuesChipText(whey), '400 kcal / 100g');
+  assert.equal(valuesChipText(coke), '0 kcal / 100ml');
 });
 
-test('values chip adds fiber and sodium only when tracked', () => {
-  assert.equal(valuesChipText(whey, ['fiber', 'sodium']), '400 kcal · P80 C10 F5 Fb1 Na210 /100g');
-  assert.equal(valuesChipText(whey, ['protein']), '400 kcal · P80 C10 F5 /100g');
+test('macro line always has P, C, F and adds fiber/sodium only when tracked', () => {
+  assert.deepEqual(macroLine(whey, []).map((m) => `${m.label} ${m.value}`), ['P 80', 'C 10', 'F 5']);
+  assert.deepEqual(macroLine(whey, ['fiber', 'sodium']).map((m) => `${m.label} ${m.value}`), ['P 80', 'C 10', 'F 5', 'Fb 1', 'Na 210']);
+  assert.equal(macroLine(whey, [])[0].key, 'protein');
 });
 
 test('amount chip rounds and shows the unit', () => {

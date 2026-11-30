@@ -19,12 +19,24 @@ export type ResultRow = {
 
 const r = (v: number) => Math.round(v);
 
-// "400 kcal · P80 C10 F5 /100g" — P/C/F always; fiber/sodium only if tracked.
-export function valuesChipText(food: Food, tracked: TrackedMacro[]): string {
-  const parts = [`P${r(food.protein)}`, `C${r(food.carbs)}`, `F${r(food.fat)}`];
-  if (tracked.includes('fiber')) parts.push(`Fb${r(food.fiber)}`);
-  if (tracked.includes('sodium')) parts.push(`Na${r(food.sodium)}`);
-  return `${r(food.calories)} kcal · ${parts.join(' ')} /100${food.unit}`;
+// "400 kcal / 100g" — the tappable values chip.
+export function valuesChipText(food: Food): string {
+  return `${r(food.calories)} kcal / 100${food.unit}`;
+}
+
+export type MacroItem = { key: TrackedMacro; label: string; value: number };
+
+// The per-100 macro line under a food: P, C, F always; fiber and sodium
+// only if tracked on Goals.
+export function macroLine(food: Food, tracked: TrackedMacro[]): MacroItem[] {
+  const items: MacroItem[] = [
+    { key: 'protein', label: 'P', value: r(food.protein) },
+    { key: 'carbs', label: 'C', value: r(food.carbs) },
+    { key: 'fat', label: 'F', value: r(food.fat) },
+  ];
+  if (tracked.includes('fiber')) items.push({ key: 'fiber', label: 'Fb', value: r(food.fiber) });
+  if (tracked.includes('sodium')) items.push({ key: 'sodium', label: 'Na', value: r(food.sodium) });
+  return items;
 }
 
 export function amountChipText(row: ResultRow): string {

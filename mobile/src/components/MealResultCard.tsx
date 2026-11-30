@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, numberText, radius } from '../theme';
-import { amountChipText, canLog, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
+import { amountChipText, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
+import { macroDef } from '../macros';
 import type { Candidate, TrackedMacro } from '../types/api';
 import MinusButton from './MinusButton';
 import NutritionTags from './NutritionTags';
@@ -84,12 +85,23 @@ export default function MealResultCard({
                   accessibilityLabel={`Edit nutrition values of ${row.food.name}`}
                   style={styles.chip}
                 >
-                  <Text style={styles.chipText}>{valuesChipText(row.food, trackedMacros)} ✎</Text>
+                  <Text style={styles.chipText}>{valuesChipText(row.food)} ✎</Text>
                 </Pressable>
               </View>
-            ) : (
+            ) : null}
+            {row.food ? (
+              <View style={styles.macroLine}>
+                {macroLine(row.food, trackedMacros).map((m) => (
+                  <Text key={m.key} style={styles.macroItem}>
+                    <Text style={[styles.macroLabel, { color: macroLabelColor(m.key) }]}>{m.label}</Text> {m.value}
+                  </Text>
+                ))}
+                <Text style={styles.macroPer}>per 100{row.food.unit}</Text>
+              </View>
+            ) : null}
+            {!row.food && !row.candidates ? (
               <Text style={styles.note}>Couldn't find this food. Remove it or describe it differently.</Text>
-            )}
+            ) : null}
           </View>
           <MinusButton onPress={() => onRemove(row)} accessibilityLabel={`Remove ${row.food?.name ?? row.name}`} />
         </View>
@@ -127,6 +139,10 @@ const styles = StyleSheet.create({
   pickChip: { borderWidth: 1, borderColor: colors.textFaint },
   chipText: { fontFamily: fonts.semiBold, fontSize: 12.5, color: colors.text, fontVariant: ['tabular-nums'] },
   chipTextError: { color: colors.danger },
+  macroLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 2, marginTop: 7, paddingLeft: 2 },
+  macroItem: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text, fontVariant: ['tabular-nums'] },
+  macroLabel: { fontFamily: fonts.bold },
+  macroPer: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint },
   logButton: {
     marginTop: 12,
     backgroundColor: colors.white,
@@ -136,3 +152,10 @@ const styles = StyleSheet.create({
   },
   logText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
 });
+
+// Macro letters use the same colours as the dashboard tiles; the colours
+// that are too dark on the card use their lighter tile ring colour.
+function macroLabelColor(key: TrackedMacro): string {
+  const style = macroDef(key).style;
+  return key === 'protein' ? '#5b8cff' : key === 'sodium' ? '#b98be6' : style.chip;
+}
