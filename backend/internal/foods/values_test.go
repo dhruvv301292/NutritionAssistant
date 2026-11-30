@@ -1,0 +1,175 @@
+package foods
+
+import (
+	"context"
+	"errors"
+	"math"
+	"testing"
+
+	"github.com/dhruvv301292/nutrichat/internal/nutrition"
+)
+
+// fakeStore records which write path SaveValues took.
+type fakeStore struct {
+	byID  map[int]nutrition.Food
+	calls []string
+	last  Values
+}
+
+func (f *fakeStore) GetByID(_ context.Context, id int) (nutrition.Food, error) {
+	food, ok := f.byID[id]
+	if !ok {
+		return nutrition.Food{}, ErrNotFound
+	}
+	return food, nil
+}
+func (f *fakeStore) InsertShared(_ context.Context, food nutrition.Food) (nutrition.Food, error) {
+	f.calls = append(f.calls, "InsertShared")
+	food.ID = 100
+	return food, nil
+}
+func (f *fakeStore) UpsertCopy(_ context.Context, userID, baseID int, v Values) (nutrition.Food, error) {
+	f.calls = append(f.calls, "UpsertCopy")
+	f.last = v
+	return nutrition.Food{ID: 101, OwnerUserID: &userID, BasedOnFoodID: &baseID}, nil
+}
+func (f *fakeStore) InsertUserOnly(_ context.Context, userID int, name string, _ *string, v Values) (nutrition.Food, error) {
+	f.calls = append(f.calls, "InsertUserOnly")
+	f.last = v
+	return nutrition.Food{ID: 102, Name: name, OwnerUserID: &userID, Unit: nutrition.UnitForForm(v.Form)}, nil
+}
+func (f *fakeStore) UpdateOwned(_ context.Context, userID, foodID int, v Values) (nutrition.Food, error) {
+	f.calls = append(f.calls, "UpdateOwned")
+	f.last = v
+	return nutrition.Food{ID: foodID, OwnerUserID: &userID}, nil
+}
+func (f *fakeStore) List(context.Context, int) ([]nutrition.Food, error) { return nil, nil }
+func (f *fakeStore) SearchWithScore(context.Context, int, string) ([]ScoredFood, error) {
+	return nil, nil
+}
+func (f *fakeStore) SearchBranded(context.Context, int, string, string) ([]ScoredFood, error) {
+	return nil, nil
+}
+
+func intp(v int) *int { return &v }
+
+func labelReq() SaveValuesRequest {
+	return SaveValuesRequest{Form: nutrition.FormSolid, ServingSize: 31,
+		PerServing: nutrition.Nutrition{Calories: 120, Protein: 24, Carbs: 3, Fat: 1.5}}
+}
+
+func newTestService(byID map[int]nutrition.Food) (*Service, *fakeStore) {
+	st := &fakeStore{byID: byID}
+	return &Service{repo: st}, st
+}
+
+func TestSaveValues_DraftCreatesUserOnlyFood(t *testing.T) {
+	s, st := newTestService(nil)
+	req := labelReq()
+	req.Draft = &nutrition.Food{Name: "Quest Protein Shake", Form: nutrition.FormSolid, Source: "llm"}
+	if _, err := s.SaveValues(context.Background(), 1, req); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.calls) != 1 || st.calls[0] != "InsertUserOnly" {
+		t.Errorf("calls = %v, want only InsertUserOnly (rejected AI values never saved shared)", st.calls)
+	}
+}
+
+func TestSaveValues_SharedBaseCreatesCopy(t *testing.T) {
+	s, st := newTestService(map[int]nutrition.Food{5: {ID: 5, Name: "Whey Protein", Form: nutrition.FormSolid}})
+	req := labelReq()
+	req.BaseFoodID = intp(5)
+	if _, err := s.SaveValues(context.Background(), 1, req); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.calls) != 1 || st.calls[0] != "UpsertCopy" {
+		t.Fatalf("calls = %v, want UpsertCopy", st.calls)
+	}
+	if math.Abs(st.last.Per100.Calories-387.0968) > 1e-3 {
+		t.Errorf("per-100 calories = %v, want ≈387.10", st.last.Per100.Calories)
+	}
+	if st.last.ServingSize == nil || *st.last.ServingSize != 31 {
+		t.Errorf("serving size = %v, want 31", st.last.ServingSize)
+	}
+}
+
+func TestSaveValues_SecondSaveUpdatesCopy(t *testing.T) {
+	s, st := newTestService(map[int]nutrition.Food{
+		9: {ID: 9, Name: "Whey Protein", OwnerUserID: intp(1), BasedOnFoodID: intp(5)},
+	})
+	req := labelReq()
+	req.BaseFoodID = intp(9)
+	if _, err := s.SaveValues(context.Background(), 1, req); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.calls) != 1 || st.calls[0] != "UpdateOwned" {
+		t.Errorf("calls = %v, want UpdateOwned only", st.calls)
+	}
+}
+
+func TestSaveValues_OtherUsersFoodRejected(t *testing.T) {
+	s, st := newTestService(map[int]nutrition.Food{9: {ID: 9, OwnerUserID: intp(2)}})
+	req := labelReq()
+	req.BaseFoodID = intp(9)
+	if _, err := s.SaveValues(context.Background(), 1, req); !errors.Is(err, ErrFoodNotVisible) {
+		t.Errorf("err = %v, want ErrFoodNotVisible", err)
+	}
+	if len(st.calls) != 0 {
+		t.Errorf("no writes expected, got %v", st.calls)
+	}
+}
+
+func TestSaveValues_RejectsZeroServing(t *testing.T) {
+	s, _ := newTestService(map[int]nutrition.Food{5: {ID: 5}})
+	req := labelReq()
+	req.BaseFoodID = intp(5)
+	req.ServingSize = 0
+	if _, err := s.SaveValues(context.Background(), 1, req); !errors.Is(err, ErrInvalidValues) {
+		t.Errorf("err = %v, want ErrInvalidValues", err)
+	}
+}
+
+func TestSaveValues_RejectsNegativeNutrient(t *testing.T) {
+	s, _ := newTestService(map[int]nutrition.Food{5: {ID: 5}})
+	req := labelReq()
+	req.BaseFoodID = intp(5)
+	req.PerServing.Fat = -1
+	if _, err := s.SaveValues(context.Background(), 1, req); !errors.Is(err, ErrInvalidValues) {
+		t.Errorf("err = %v, want ErrInvalidValues", err)
+	}
+}
+
+func TestSaveValues_RejectsBothBaseAndDraft(t *testing.T) {
+	s, _ := newTestService(map[int]nutrition.Food{5: {ID: 5}})
+	req := labelReq()
+	req.BaseFoodID = intp(5)
+	req.Draft = &nutrition.Food{Name: "x"}
+	if _, err := s.SaveValues(context.Background(), 1, req); !errors.Is(err, ErrInvalidValues) {
+		t.Errorf("err = %v, want ErrInvalidValues", err)
+	}
+}
+
+func TestSaveValues_FormSetsUnit(t *testing.T) {
+	s, st := newTestService(nil)
+	req := labelReq()
+	req.Form = nutrition.FormLiquid
+	req.Draft = &nutrition.Food{Name: "Diet Coke"}
+	got, err := s.SaveValues(context.Background(), 1, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.last.Form != nutrition.FormLiquid || got.Unit != nutrition.UnitML {
+		t.Errorf("form %q unit %q, want liquid/ml", st.last.Form, got.Unit)
+	}
+}
+
+func TestCreateShared_DefaultsSourceToLLM(t *testing.T) {
+	s, st := newTestService(nil)
+	got, err := s.CreateShared(context.Background(), nutrition.Food{Name: "Egg", Form: nutrition.FormSolid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.calls[0] != "InsertShared" || got.Source != "llm" {
+		t.Errorf("calls %v source %q, want InsertShared with source llm", st.calls, got.Source)
+	}
+}

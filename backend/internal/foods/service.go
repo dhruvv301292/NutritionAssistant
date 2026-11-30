@@ -38,8 +38,20 @@ type ExternalResult struct {
 	UnitQuantity float64
 }
 
+// store is the subset of *Repository the service uses, so tests can fake it.
+type store interface {
+	List(ctx context.Context, userID int) ([]nutrition.Food, error)
+	SearchWithScore(ctx context.Context, userID int, query string) ([]ScoredFood, error)
+	SearchBranded(ctx context.Context, userID int, brand, productName string) ([]ScoredFood, error)
+	GetByID(ctx context.Context, id int) (nutrition.Food, error)
+	InsertShared(ctx context.Context, f nutrition.Food) (nutrition.Food, error)
+	UpsertCopy(ctx context.Context, userID, baseFoodID int, v Values) (nutrition.Food, error)
+	InsertUserOnly(ctx context.Context, userID int, name string, brand *string, v Values) (nutrition.Food, error)
+	UpdateOwned(ctx context.Context, userID, foodID int, v Values) (nutrition.Food, error)
+}
+
 type Service struct {
-	repo      *Repository
+	repo      store
 	providers []ExternalLookup
 }
 
