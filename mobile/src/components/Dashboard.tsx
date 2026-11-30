@@ -46,5 +46,6 @@ export default function Dashboard({
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 10 },
+  // Same 10pt gap between columns and rows.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
 });

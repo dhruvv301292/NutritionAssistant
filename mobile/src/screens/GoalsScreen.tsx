@@ -237,7 +237,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 12, paddingBottom: 12 },
   errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, marginBottom: 10, paddingHorizontal: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  // Same 10pt gap between columns and rows.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
     borderRadius: radius.lg,
     padding: 14, // + 2pt border = 16pt inset, as before
@@ -247,7 +248,8 @@ const styles = StyleSheet.create({
     gap: 10,
     overflow: 'hidden',
   },
-  half: { width: '48.5%' },
+  // Two per row: each grows to fill half the row minus the 10pt gap.
+  half: { flexGrow: 1, flexBasis: '40%' },
   full: { width: '100%' },
   tileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   tileLabel: { fontFamily: fonts.bold, fontSize: 19, letterSpacing: -0.4 },

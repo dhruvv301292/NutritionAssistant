@@ -65,7 +65,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   // Two columns with a 10pt gap.
-  half: { width: '48.5%' },
+  // Two per row: each grows to fill half the row minus the 10pt gap.
+  half: { flexGrow: 1, flexBasis: '40%' },
   full: { width: '100%' },
   label: { fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4 },
   sub: { fontFamily: fonts.medium, fontSize: 13, marginTop: 2 },
