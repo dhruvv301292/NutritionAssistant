@@ -41,3 +41,42 @@ test('canLog needs at least one row and every row resolved with an amount', () =
   assert.equal(canLog([row(whey, 30), row(null, 0, { candidates: [] })]), false);
   assert.equal(canLog([row(whey, 0)]), false);
 });
+
+import { rowsFromItems, pickCandidate } from '../resultRows.ts';
+import type { ItemResult } from '../types/api.ts';
+
+const item = (extra: Partial<ItemResult>): ItemResult =>
+  ({ food_name: 'whey', quantity: 30, unit: 'g', parsed_quantity: 30, parsed_unit: 'g', ambiguous: false, ...extra });
+
+test('rowsFromItems maps matched, draft, ambiguous and missing items', () => {
+  const rows = rowsFromItems([
+    item({ matched_food: whey }),
+    item({ draft: { ...coke, id: 0 }, quantity: 355, unit: 'ml' }),
+    item({ ambiguous: true, quantity: 0, unit: '', candidates: [{ food: whey, quantity: 50, unit: 'g' }] }),
+    item({ error: 'no matching food found', error_kind: 'not_found', quantity: 0, unit: '' }),
+  ]);
+  assert.equal(rows[0].food?.id, 1);
+  assert.equal(rows[0].isDraft, false);
+  assert.equal(rows[1].isDraft, true);
+  assert.equal(rows[1].unit, 'ml');
+  assert.equal(rows[2].food, null);
+  assert.equal(rows[2].candidates?.length, 1);
+  assert.equal(rows[3].food, null);
+  assert.equal(rows[3].errorKind, 'not_found');
+  assert.equal(new Set(rows.map((r) => r.key)).size, 4);
+});
+
+test('rowsFromItems keeps a matched food with a conversion error so the amount can be fixed', () => {
+  const [r] = rowsFromItems([item({ matched_food: whey, quantity: 0, error_kind: 'unit_conversion' })]);
+  assert.equal(r.food?.id, 1);
+  assert.equal(r.unit, 'g');
+  assert.equal(r.quantity, 0);
+});
+
+test('pickCandidate resolves an ambiguous row', () => {
+  const [r] = rowsFromItems([item({ ambiguous: true, candidates: [{ food: whey, quantity: 113, unit: 'g' }] })]);
+  const picked = pickCandidate(r, r.candidates![0]);
+  assert.equal(picked.food?.id, 1);
+  assert.equal(picked.quantity, 113);
+  assert.equal(picked.candidates, undefined);
+});

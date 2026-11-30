@@ -1,7 +1,7 @@
 // Pure display rules for the Log a meal result card (layout B). Kept free of
 // React so they can be unit tested with `npm test`.
 import { foodPer100, scale } from './nutritionMath.ts';
-import type { BasisUnit, Candidate, Food, Nutrition, TrackedMacro } from './types/api';
+import type { BasisUnit, Candidate, Food, ItemResult, Nutrition, TrackedMacro } from './types/api';
 
 export type ResultRow = {
   key: string;
@@ -44,4 +44,30 @@ export function mealTotal(rows: ResultRow[]): Nutrition {
 
 export function canLog(rows: ResultRow[]): boolean {
   return rows.length > 0 && rows.every((row) => row.food !== null && row.quantity > 0);
+}
+
+let rowSeq = 0;
+
+// Builds card rows from /chat/meal items. A matched food with a unit
+// conversion error keeps its food (quantity 0) so the user can set the
+// amount; ambiguous and unmatched items have no food yet.
+export function rowsFromItems(items: ItemResult[]): ResultRow[] {
+  return items.map((it) => {
+    const food = it.matched_food ?? it.draft ?? null;
+    const ambiguous = it.ambiguous && !food;
+    return {
+      key: `row-${++rowSeq}`,
+      name: it.brand ? `${it.brand} ${it.food_name}`.trim() : it.food_name,
+      food,
+      isDraft: !it.matched_food && !!it.draft,
+      quantity: it.quantity > 0 ? it.quantity : 0,
+      unit: food ? food.unit : it.unit || 'g',
+      candidates: ambiguous ? it.candidates : undefined,
+      errorKind: it.error_kind,
+    };
+  });
+}
+
+export function pickCandidate(row: ResultRow, c: Candidate): ResultRow {
+  return { ...row, food: c.food, isDraft: false, quantity: c.quantity, unit: c.unit, candidates: undefined, errorKind: undefined };
 }

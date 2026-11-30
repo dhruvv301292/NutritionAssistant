@@ -37,7 +37,7 @@ function ingredientList(meal: MealLog): string {
 
 function itemQuantityLabel(item: MealLog['items'][number]): string {
   const name = item.food?.name ?? `food #${item.food_id}`;
-  const qty = Number.isInteger(item.quantity) ? item.quantity : item.quantity.toFixed(1);
+  const qty = Math.round(item.quantity);
   return `${qty} ${item.unit} ${name}`;
 }
 
