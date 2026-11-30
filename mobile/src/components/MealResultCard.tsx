@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, numberText, radius } from '../theme';
-import { amountChipText, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
+import { amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { macroDef } from '../macros';
 import type { Candidate, TrackedMacro } from '../types/api';
 import MinusButton from './MinusButton';
@@ -96,7 +96,7 @@ export default function MealResultCard({
                     <Text style={[styles.macroLabel, { color: macroLabelColor(m.key) }]}>{m.label}</Text> {m.value}
                   </Text>
                 ))}
-                <Text style={styles.macroPer}>per 100{row.food.unit}</Text>
+                <Text style={styles.macroPer}>{basisLabel(row.food)}</Text>
               </View>
             ) : null}
             {!row.food && !row.candidates ? (

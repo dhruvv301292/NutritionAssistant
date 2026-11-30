@@ -1,6 +1,6 @@
 // Pure display rules for the Log a meal result card (layout B). Kept free of
 // React so they can be unit tested with `npm test`.
-import { foodPer100, scale } from './nutritionMath.ts';
+import { foodPer100, per100ToPerServing, scale } from './nutritionMath.ts';
 import type { BasisUnit, Candidate, Food, ItemResult, Nutrition, TrackedMacro } from './types/api';
 
 export type ResultRow = {
@@ -19,23 +19,39 @@ export type ResultRow = {
 
 const r = (v: number) => Math.round(v);
 
-// "400 kcal / 100g" — the tappable values chip.
+const hasServing = (food: Food) => (food.serving_size ?? 0) > 0;
+
+// Values shown on a food row: per serving when the food has a serving size
+// (what the label says), otherwise per 100 g/ml.
+function shownValues(food: Food): Nutrition {
+  const per100 = foodPer100(food);
+  return hasServing(food) ? per100ToPerServing(per100, food.serving_size!) : per100;
+}
+
+// "per 31g serving" or "per 100g" — what the row's numbers are per.
+export function basisLabel(food: Food): string {
+  return hasServing(food) ? `per ${r(food.serving_size!)}${food.unit} serving` : `per 100${food.unit}`;
+}
+
+// "124 kcal / serving" (or "400 kcal / 100g") — the tappable values chip.
 export function valuesChipText(food: Food): string {
-  return `${r(food.calories)} kcal / 100${food.unit}`;
+  const kcal = r(shownValues(food).calories);
+  return hasServing(food) ? `${kcal} kcal / serving` : `${kcal} kcal / 100${food.unit}`;
 }
 
 export type MacroItem = { key: TrackedMacro; label: string; value: number };
 
-// The per-100 macro line under a food: P, C, F always; fiber and sodium
-// only if tracked on Goals.
+// The macro line under a food (same basis as the values chip): P, C, F
+// always; fiber and sodium only if tracked on Goals.
 export function macroLine(food: Food, tracked: TrackedMacro[]): MacroItem[] {
+  const v = shownValues(food);
   const items: MacroItem[] = [
-    { key: 'protein', label: 'P', value: r(food.protein) },
-    { key: 'carbs', label: 'C', value: r(food.carbs) },
-    { key: 'fat', label: 'F', value: r(food.fat) },
+    { key: 'protein', label: 'P', value: r(v.protein) },
+    { key: 'carbs', label: 'C', value: r(v.carbs) },
+    { key: 'fat', label: 'F', value: r(v.fat) },
   ];
-  if (tracked.includes('fiber')) items.push({ key: 'fiber', label: 'Fb', value: r(food.fiber) });
-  if (tracked.includes('sodium')) items.push({ key: 'sodium', label: 'Na', value: r(food.sodium) });
+  if (tracked.includes('fiber')) items.push({ key: 'fiber', label: 'Fb', value: r(v.fiber) });
+  if (tracked.includes('sodium')) items.push({ key: 'sodium', label: 'Na', value: r(v.sodium) });
   return items;
 }
 
