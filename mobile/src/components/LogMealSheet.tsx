@@ -3,7 +3,8 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
-  KeyboardAvoidingView,
+  Keyboard,
+  LayoutAnimation,
   Modal,
   Platform,
   Pressable,
@@ -122,6 +123,7 @@ const MAX_INPUT_HEIGHT = 110;
 
 export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, autoListen }: Props) {
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
   const [input, setInput] = useState('');
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [sending, setSending] = useState(false);
@@ -260,8 +262,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose} onShow={handleShow}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
-      <View style={[styles.sheet, { top: insets.top + 10 }]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <View style={[styles.sheet, { top: insets.top + 10, paddingBottom: keyboardHeight }]}>
+        <View style={{ flex: 1 }}>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Log a meal</Text>
             <SheetCloseButton onPress={handleClose} />
@@ -430,7 +432,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             )}
           </ScrollView>
 
-          <View style={[styles.inputWrap, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
+          <View style={[styles.inputWrap, { paddingBottom: keyboardHeight > 0 ? 10 : Math.max(insets.bottom, 12) + 4 }]}>
             <View style={styles.inputRow}>
               <MicButton listening={listening} onPress={handleMicPress} />
               <TextInput
@@ -455,10 +457,40 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               </Pressable>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   );
+}
+
+// Height of the on-screen keyboard (0 when hidden). The sheet is pinned to
+// the bottom of the screen, so padding it by exactly this much keeps the
+// input bar above the keyboard. KeyboardAvoidingView isn't used because it
+// measures the sheet mid slide-in animation and under-shoots.
+function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const animate = (duration?: number) =>
+      LayoutAnimation.configureNext({
+        duration: duration || 250,
+        update: { type: LayoutAnimation.Types.keyboard },
+      });
+    const show = Keyboard.addListener(showEvent, (e) => {
+      animate(e.duration);
+      setHeight(e.endCoordinates.height);
+    });
+    const hide = Keyboard.addListener(hideEvent, (e) => {
+      animate(e.duration);
+      setHeight(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
 }
 
 // Mic button; while listening it turns orange and an expanding ring pulses
