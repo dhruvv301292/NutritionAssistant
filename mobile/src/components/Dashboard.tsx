@@ -11,10 +11,12 @@ export default function Dashboard({
   summary,
   goals,
   onOpenMacro,
+  onChanged,
 }: {
   summary: DailySummary;
   goals: Goals;
   onOpenMacro: (m: MacroDef | CaloriesDef) => void;
+  onChanged: () => void;
 }) {
   const tracked = trackedMacroDefs(goals.tracked_macros);
   return (
@@ -38,7 +40,7 @@ export default function Dashboard({
           ))}
         </View>
       )}
-      <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} />
+      <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />
     </>
   );
 }

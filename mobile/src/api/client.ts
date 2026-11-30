@@ -34,6 +34,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const text = await res.text().catch(() => '');
     throw new Error(text || `request failed: ${res.status}`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json();
 }
 
@@ -61,6 +62,10 @@ export function saveMeal(
     method: 'POST',
     body: JSON.stringify({ slot, items }),
   });
+}
+
+export function deleteMeal(mealId: number): Promise<void> {
+  return request(`/meals/${mealId}`, { method: 'DELETE' });
 }
 
 export function dailySummary(date: string): Promise<DailySummary> {

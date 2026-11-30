@@ -11,6 +11,7 @@ import (
 	"github.com/dhruvv301292/nutrichat/internal/meals"
 	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 	"github.com/dhruvv301292/nutrichat/internal/users"
+	"github.com/go-chi/chi/v5"
 	"log"
 	"net/http"
 	"strconv"
@@ -255,6 +256,67 @@ func (h *Handler) SaveMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(log)
+}
+
+// mealIDParam reads the {id} path segment of /meals/{id}.
+func mealIDParam(r *http.Request) (int, bool) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	return id, err == nil && id > 0
+}
+
+func (h *Handler) DeleteMeal(w http.ResponseWriter, r *http.Request) {
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	mealID, ok := mealIDParam(r)
+	if !ok {
+		http.Error(w, "invalid meal id", http.StatusBadRequest)
+		return
+	}
+	if err := h.mealService.Delete(r.Context(), userID, mealID); err != nil {
+		if errors.Is(err, meals.ErrMealNotFound) {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		log.Printf("delete meal %d: %v", mealID, err)
+		http.Error(w, "failed to delete meal", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) UpdateMeal(w http.ResponseWriter, r *http.Request) {
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	mealID, ok := mealIDParam(r)
+	if !ok {
+		http.Error(w, "invalid meal id", http.StatusBadRequest)
+		return
+	}
+	var req meals.UpdateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	err := h.mealService.Update(r.Context(), userID, mealID, req)
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, meals.ErrMealNotFound):
+		http.Error(w, err.Error(), http.StatusNotFound)
+	case errors.Is(err, meals.ErrInvalidSlot), errors.Is(err, meals.ErrNoItems),
+		errors.Is(err, meals.ErrInvalidQuantity), errors.Is(err, meals.ErrDuplicateItem),
+		errors.Is(err, meals.ErrMealItemNotFound):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	default:
+		log.Printf("update meal %d: %v", mealID, err)
+		http.Error(w, "failed to update meal", http.StatusInternalServerError)
+	}
 }
 
 func (h *Handler) MealsToday(w http.ResponseWriter, r *http.Request) {

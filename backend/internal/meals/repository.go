@@ -113,3 +113,61 @@ func (r *Repository) itemsForLog(ctx context.Context, mealLogID int) ([]LogItem,
 	}
 	return items, nil
 }
+
+// Delete removes one of the user's meal logs; its items go with it via
+// ON DELETE CASCADE on meal_log_items.meal_log_id. Scoping by user_id
+// means another user's meal ID reads as "not found" rather than leaking
+// that it exists.
+func (r *Repository) Delete(ctx context.Context, userID, mealID int) error {
+	tag, err := r.pool.Exec(ctx, `DELETE FROM meal_logs WHERE id = $1 AND user_id = $2`, mealID, userID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrMealNotFound
+	}
+	return nil
+}
+
+// Update changes a meal's slot and item quantities, and deletes any of its
+// items not listed in items — all in one transaction, so a bad item ID
+// leaves the meal untouched.
+func (r *Repository) Update(ctx context.Context, userID, mealID int, slot string, items []ItemUpdate) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	tag, err := tx.Exec(ctx, `UPDATE meal_logs SET slot = $1 WHERE id = $2 AND user_id = $3`, slot, mealID, userID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrMealNotFound
+	}
+
+	keep := make([]int, 0, len(items))
+	for _, item := range items {
+		// meal_log_id in the WHERE stops an item ID from a different meal
+		// being edited through this one.
+		tag, err := tx.Exec(ctx, `
+			UPDATE meal_log_items SET quantity = $1 WHERE id = $2 AND meal_log_id = $3
+		`, item.Quantity, item.ID, mealID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrMealItemNotFound
+		}
+		keep = append(keep, item.ID)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM meal_log_items WHERE meal_log_id = $1 AND NOT (id = ANY($2))
+	`, mealID, keep); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
+}

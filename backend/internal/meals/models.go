@@ -74,3 +74,15 @@ type DailySummary struct {
 	Total nutrition.Nutrition `json:"total"`
 	Meals []Log             `json:"meals"`
 }
+
+// ItemUpdate is one existing meal_log_items row to keep, with its new
+// quantity. Items of the meal that aren't listed are removed.
+type ItemUpdate struct {
+	ID       int     `json:"id"`
+	Quantity float64 `json:"quantity"`
+}
+
+type UpdateRequest struct {
+	Slot  string       `json:"slot"`
+	Items []ItemUpdate `json:"items"`
+}

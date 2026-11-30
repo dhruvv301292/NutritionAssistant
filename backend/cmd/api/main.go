@@ -114,6 +114,8 @@ func main() {
 		r.Get("/me", handler.Me)
 		r.Post("/meals", handler.SaveMeal)
 		r.Get("/meals/today", handler.MealsToday)
+		r.Put("/meals/{id}", handler.UpdateMeal)
+		r.Delete("/meals/{id}", handler.DeleteMeal)
 		r.Get("/summary/daily", handler.DailySummary)
 		r.Get("/goals", handler.GetGoals)
 		r.Put("/goals", handler.PutGoals)

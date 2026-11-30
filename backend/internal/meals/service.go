@@ -12,6 +12,11 @@ import (
 
 var ErrUnresolvedItems = errors.New("one or more items could not be resolved")
 var ErrInvalidSlot = errors.New("slot must be one of breakfast, lunch, dinner, snack")
+var ErrMealNotFound = errors.New("meal not found")
+var ErrMealItemNotFound = errors.New("item does not belong to this meal")
+var ErrNoItems = errors.New("a meal must keep at least one item; delete the meal instead")
+var ErrInvalidQuantity = errors.New("quantity must be greater than 0")
+var ErrDuplicateItem = errors.New("each item may only be listed once")
 
 // titleGenerator is the subset of ai.Client Save depends on for the fun
 // meal-title feature. Defined here so tests can fake it, same pattern as
@@ -90,6 +95,42 @@ func (s *Service) Save(ctx context.Context, userID int, slot string, items []Ite
 		return Log{}, nil, err
 	}
 	return log, nil, nil
+}
+
+// Delete removes one of the user's meals.
+func (s *Service) Delete(ctx context.Context, userID, mealID int) error {
+	return s.repo.Delete(ctx, userID, mealID)
+}
+
+// Update edits a saved meal: its slot, the quantity of each item it keeps,
+// and which items it keeps. Validation runs before touching the database.
+// Nutrition isn't stored on items, so totals pick up the new quantities
+// automatically the next time the day is read.
+func (s *Service) Update(ctx context.Context, userID, mealID int, req UpdateRequest) error {
+	if err := validateUpdate(req); err != nil {
+		return err
+	}
+	return s.repo.Update(ctx, userID, mealID, req.Slot, req.Items)
+}
+
+func validateUpdate(req UpdateRequest) error {
+	if !ValidSlots[req.Slot] {
+		return ErrInvalidSlot
+	}
+	if len(req.Items) == 0 {
+		return ErrNoItems
+	}
+	seen := make(map[int]bool, len(req.Items))
+	for _, item := range req.Items {
+		if item.Quantity <= 0 {
+			return ErrInvalidQuantity
+		}
+		if seen[item.ID] {
+			return ErrDuplicateItem
+		}
+		seen[item.ID] = true
+	}
+	return nil
 }
 
 // tzOffsetMinutes follows JS Date.getTimezoneOffset() convention: minutes

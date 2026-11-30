@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { deleteMeal } from '../api/client';
 import { colors, fonts, radius } from '../theme';
 import { formatTime } from '../dateUtils';
 import { fmtNum } from '../macros';
@@ -39,12 +41,41 @@ function itemQuantityLabel(item: MealLog['items'][number]): string {
   return `${qty} ${item.unit} ${name}`;
 }
 
-function MealCard({ meal, trackedMacros }: { meal: MealLog; trackedMacros: TrackedMacro[] }) {
+type CardProps = {
+  meal: MealLog;
+  trackedMacros: TrackedMacro[];
+  onChanged: () => void;
+};
+
+// Tap to expand: shows each ingredient with its quantity, plus Delete,
+// which asks for confirmation inline before calling the API.
+function MealCard({ meal, trackedMacros, onChanged }: CardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const heading = meal.title || ingredientList(meal);
 
+  function toggle() {
+    setExpanded((e) => !e);
+    setConfirmDelete(false);
+    setError(null);
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteMeal(meal.id);
+      onChanged();
+    } catch {
+      setError('Could not delete this meal.');
+      setDeleting(false);
+    }
+  }
+
   return (
-    <Pressable style={styles.mealCard} onPress={() => setExpanded((e) => !e)}>
+    <Pressable style={styles.mealCard} onPress={toggle} accessibilityState={{ expanded }}>
       <View style={styles.mealHeaderRow}>
         <Text style={styles.mealName}>{heading}</Text>
         <Text style={styles.mealTime}>{formatTime(meal.logged_at)}</Text>
@@ -61,13 +92,46 @@ function MealCard({ meal, trackedMacros }: { meal: MealLog; trackedMacros: Track
       <View style={{ marginTop: 10 }}>
         <NutritionTags nutrition={sumMealNutrition(meal)} trackedMacros={trackedMacros} />
       </View>
+      {expanded && (
+        <View style={styles.actions}>
+          {confirmDelete ? (
+            <>
+              <Text style={styles.confirmText}>Delete this meal?</Text>
+              <View style={styles.actionRow}>
+                <Pressable style={[styles.actionButton, styles.actionGhost]} onPress={() => setConfirmDelete(false)} disabled={deleting}>
+                  <Text style={styles.actionText}>Cancel</Text>
+                </Pressable>
+                <Pressable style={[styles.actionButton, styles.actionDanger]} onPress={handleDelete} disabled={deleting}>
+                  {deleting ? <ActivityIndicator color={colors.white} /> : <Text style={styles.actionText}>Delete</Text>}
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <View style={styles.actionRow}>
+              <Pressable style={[styles.actionButton, styles.actionGhost]} onPress={() => setConfirmDelete(true)} accessibilityRole="button">
+                <Feather name="trash-2" size={15} color={colors.danger} />
+                <Text style={[styles.actionText, { color: colors.danger }]}>Delete</Text>
+              </Pressable>
+            </View>
+          )}
+          {error && <Text style={styles.errorText}>{error}</Text>}
+        </View>
+      )}
     </Pressable>
   );
 }
 
 // Breakfast, lunch and dinner always show (with a placeholder when empty);
 // snacks only appear once something has been logged as a snack.
-export default function MealsBySlot({ meals, trackedMacros }: { meals: MealLog[]; trackedMacros: TrackedMacro[] }) {
+export default function MealsBySlot({
+  meals,
+  trackedMacros,
+  onChanged,
+}: {
+  meals: MealLog[];
+  trackedMacros: TrackedMacro[];
+  onChanged: () => void; // a meal was deleted; reload the day
+}) {
   const mealsBySlot = groupBySlot(meals);
   const slots = SLOT_ORDER.filter((slot) => slot !== 'snack' || (mealsBySlot.snack ?? []).length > 0);
 
@@ -89,7 +153,7 @@ export default function MealsBySlot({ meals, trackedMacros }: { meals: MealLog[]
             ) : (
               <View style={{ gap: 8 }}>
                 {slotMeals.map((meal) => (
-                  <MealCard key={meal.id} meal={meal} trackedMacros={trackedMacros} />
+                  <MealCard key={meal.id} meal={meal} trackedMacros={trackedMacros} onChanged={onChanged} />
                 ))}
               </View>
             )}
@@ -121,4 +185,12 @@ const styles = StyleSheet.create({
   mealTime: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textMuted },
   mealItemsList: { gap: 2, marginTop: 6 },
   mealIngredients: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  actions: { marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, gap: 8 },
+  actionRow: { flexDirection: 'row', gap: 8 },
+  actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: radius.pill },
+  actionGhost: { backgroundColor: colors.surfaceRaised },
+  actionDanger: { backgroundColor: colors.danger },
+  actionText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
+  confirmText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
+  errorText: { fontFamily: fonts.regular, fontSize: 13, color: colors.danger },
 });
