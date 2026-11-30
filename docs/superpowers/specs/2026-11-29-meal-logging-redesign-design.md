@@ -138,10 +138,11 @@ For each parsed item, with the signed-in user known:
    trigram / branded rules as today.
 2. Shared foods, **hiding any shared food the user has a copy of** (the copy
    wins).
-3. External: USDA, then FatSecret. Result is a *draft* (not yet saved).
-4. AI estimate, generated automatically (no "Suggest with AI" button). It
+3. AI estimate, generated automatically (no "Suggest with AI" button). It
    also returns `form`, `serving_size` and `piece_size`. Result is a draft.
-5. Ambiguous local matches return candidates, shown as a "pick one" row.
+   (USDA/FatSecret clients exist but are not wired in today, per
+   `cmd/api/main.go`; their `source` values stay reserved.)
+4. Ambiguous local matches return candidates, shown as a "pick one" row.
 
 `POST /chat/meal` moves behind auth so step 1 knows the user.
 
