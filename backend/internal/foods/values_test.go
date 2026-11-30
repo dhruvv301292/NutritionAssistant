@@ -43,7 +43,6 @@ func (f *fakeStore) UpdateOwned(_ context.Context, userID, foodID int, v Values)
 	f.last = v
 	return nutrition.Food{ID: foodID, OwnerUserID: &userID}, nil
 }
-func (f *fakeStore) List(context.Context, int) ([]nutrition.Food, error) { return nil, nil }
 func (f *fakeStore) SearchWithScore(context.Context, int, string) ([]ScoredFood, error) {
 	return nil, nil
 }

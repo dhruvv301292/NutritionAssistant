@@ -76,15 +76,6 @@ func collectFoods(rows pgx.Rows) ([]nutrition.Food, error) {
 	return result, rows.Err()
 }
 
-// List returns every food visible to userID.
-func (r *Repository) List(ctx context.Context, userID int) ([]nutrition.Food, error) {
-	rows, err := r.pool.Query(ctx, `SELECT `+foodColumns+` FROM foods f WHERE `+visibleTo+` ORDER BY f.name`, userID)
-	if err != nil {
-		return nil, err
-	}
-	return collectFoods(rows)
-}
-
 type ScoredFood struct {
 	Food       nutrition.Food
 	Similarity float64

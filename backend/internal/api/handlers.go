@@ -3,13 +3,11 @@ package api
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/dhruvv301292/nutrichat/internal/ai"
 	"github.com/dhruvv301292/nutrichat/internal/auth"
 	"github.com/dhruvv301292/nutrichat/internal/foods"
 	"github.com/dhruvv301292/nutrichat/internal/goals"
 	"github.com/dhruvv301292/nutrichat/internal/meals"
-	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 	"github.com/dhruvv301292/nutrichat/internal/users"
 	"github.com/go-chi/chi/v5"
 	"log"
@@ -160,55 +158,13 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-func (h *Handler) ListFoods(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	response, err := h.foodService.List(r.Context())
-	if err != nil {
-		http.Error(w, "failed to list foods", http.StatusInternalServerError)
-		return
-	}
-	json.NewEncoder(w).Encode(response)
-}
-
-func (h *Handler) SearchFoods(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	queryFood := r.URL.Query().Get("q")
-	response, err := h.foodService.Search(r.Context(), queryFood)
-	if err != nil {
-		log.Printf("SearchFoods: %v", err)
-		http.Error(w, "failed to search foods", http.StatusInternalServerError)
-		return
-	}
-	json.NewEncoder(w).Encode(response)
-}
-
-func (h *Handler) CalculateNutrition(w http.ResponseWriter, r *http.Request) {
-	var calcNutritionReq nutrition.CalculateNutritionRequest
-	if err := json.NewDecoder(r.Body).Decode(&calcNutritionReq); err != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
-		return
-	}
-	foundFoods, err := h.foodService.Search(r.Context(), calcNutritionReq.FoodName)
-	if err != nil {
-		http.Error(w, "failed to search foods", http.StatusInternalServerError)
-		return
-	}
-	if len(foundFoods) == 0 {
-		errorMessage := fmt.Sprintf("Food: %s not found", calcNutritionReq.FoodName)
-		http.Error(w, errorMessage, http.StatusNotFound)
-		return
-	}
-	calculatedNutrition, calculatedNutritionError := nutrition.CalculateNutrition(foundFoods[0], calcNutritionReq.Quantity, calcNutritionReq.Unit)
-	if calculatedNutritionError != nil {
-		errorMessage := fmt.Sprintf("Could not calculate nutrition for Food: %s", calcNutritionReq.FoodName)
-		http.Error(w, errorMessage, http.StatusBadRequest)
-		return
-	}
-	json.NewEncoder(w).Encode(calculatedNutrition)
-}
-
 func (h *Handler) CalculateMeal(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
 	var req meals.CalculateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request", http.StatusBadRequest)
@@ -218,7 +174,7 @@ func (h *Handler) CalculateMeal(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "items must not be empty", http.StatusBadRequest)
 		return
 	}
-	response := h.mealService.Calculate(r.Context(), callerID(r), req.Items)
+	response := h.mealService.Calculate(r.Context(), userID, req.Items)
 	json.NewEncoder(w).Encode(response)
 }
 
@@ -246,13 +202,6 @@ func (h *Handler) SaveMeal(w http.ResponseWriter, r *http.Request) {
 		log.Printf("save meal: %v", err)
 		http.Error(w, "failed to save meal", http.StatusInternalServerError)
 	}
-}
-
-// callerID is the signed-in user, or 0 (shared foods only) on routes that
-// aren't behind auth yet.
-func callerID(r *http.Request) int {
-	id, _ := auth.UserIDFromContext(r.Context())
-	return id
 }
 
 // mealIDParam reads the {id} path segment of /meals/{id}.
@@ -367,80 +316,6 @@ func (h *Handler) DailySummary(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(summary)
 }
 
-type ParseMealRequest struct {
-	Text string `json:"text"`
-}
-
-func (h *Handler) ParseMeal(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	var req ParseMealRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
-		return
-	}
-	if req.Text == "" {
-		http.Error(w, "text must not be empty", http.StatusBadRequest)
-		return
-	}
-	parsed, err := h.aiClient.ParseMeal(r.Context(), req.Text)
-	if err != nil {
-		http.Error(w, "failed to parse meal text", http.StatusBadGateway)
-		return
-	}
-	json.NewEncoder(w).Encode(parsed)
-}
-
-type EstimateFoodRequest struct {
-	Name  string `json:"name"`
-	Brand string `json:"brand,omitempty"`
-}
-
-// EstimateFood is the fallback when a food isn't in our own database (see
-// ai.Client.EstimateNutrition): the LLM's guess is returned as a draft
-// only — nothing is persisted here.
-// The client shows it as an editable form; POST /foods with the
-// user-confirmed values is what actually saves it.
-func (h *Handler) EstimateFood(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	var req EstimateFoodRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
-		return
-	}
-	if req.Name == "" {
-		http.Error(w, "name must not be empty", http.StatusBadRequest)
-		return
-	}
-	estimate, err := h.aiClient.EstimateNutrition(r.Context(), req.Name, req.Brand)
-	if err != nil {
-		http.Error(w, "failed to estimate nutrition", http.StatusBadGateway)
-		return
-	}
-	json.NewEncoder(w).Encode(estimate)
-}
-
-// CreateFood persists a food the user confirmed (typically after editing an
-// EstimateFood draft), so it's available for future meal logging like any
-// other food in the database.
-func (h *Handler) CreateFood(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	var f nutrition.Food
-	if err := json.NewDecoder(r.Body).Decode(&f); err != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
-		return
-	}
-	if f.Name == "" || f.Unit == "" || f.UnitQuantity <= 0 {
-		http.Error(w, "name, unit, and a positive unit_quantity are required", http.StatusBadRequest)
-		return
-	}
-	created, err := h.foodService.Create(r.Context(), f)
-	if err != nil {
-		http.Error(w, "failed to save food", http.StatusInternalServerError)
-		return
-	}
-	json.NewEncoder(w).Encode(created)
-}
-
 type ChatMealRequest struct {
 	Text string `json:"text"`
 }
@@ -464,12 +339,46 @@ func needsClarification(items []meals.ItemResult) bool {
 	return false
 }
 
+// SaveFoodValues is the values editor's Save: label values per serving for
+// a saved food or an unsaved draft, stored as the caller's own food (see
+// foods.Service.SaveValues for the rules).
+func (h *Handler) SaveFoodValues(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	var req foods.SaveValuesRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	food, err := h.foodService.SaveValues(r.Context(), userID, req)
+	switch {
+	case err == nil:
+		json.NewEncoder(w).Encode(food)
+	case errors.Is(err, foods.ErrInvalidValues):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	case errors.Is(err, foods.ErrFoodNotVisible), errors.Is(err, foods.ErrNotOwned), errors.Is(err, foods.ErrNotFound):
+		http.Error(w, "food not found", http.StatusNotFound)
+	default:
+		log.Printf("save food values: %v", err)
+		http.Error(w, "failed to save food", http.StatusInternalServerError)
+	}
+}
+
 // ChatMeal is the AI path end to end: free text in, structured nutrition
 // out. The LLM only extracts items (ai.Client.ParseMeal); matching foods,
 // converting units, and computing nutrition all happen in mealService,
 // same deterministic engine the plain /meals/calculate endpoint uses.
 func (h *Handler) ChatMeal(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
 	var req ChatMealRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request", http.StatusBadRequest)
@@ -495,7 +404,7 @@ func (h *Handler) ChatMeal(w http.ResponseWriter, r *http.Request) {
 		items[i] = meals.ItemRequest{FoodName: p.Name, Quantity: p.Quantity, Unit: p.Unit, Preparation: p.Preparation, Brand: p.Brand}
 	}
 
-	result := h.mealService.Calculate(r.Context(), callerID(r), items)
+	result := h.mealService.Calculate(r.Context(), userID, items)
 	json.NewEncoder(w).Encode(ChatMealResponse{
 		Parsed:             parsed.Items,
 		Result:             result,

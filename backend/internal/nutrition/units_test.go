@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func solid() Food  { return Food{Form: FormSolid, Unit: UnitG, UnitQuantity: 100} }
-func liquid() Food { return Food{Form: FormLiquid, Unit: UnitML, UnitQuantity: 100} }
+func solid() Food            { return Food{Form: FormSolid, Unit: UnitG, UnitQuantity: 100} }
+func liquid() Food           { return Food{Form: FormLiquid, Unit: UnitML, UnitQuantity: 100} }
 func f64(v float64) *float64 { return &v }
 
 func approx(a, b float64) bool { return math.Abs(a-b) < 1e-3 }
