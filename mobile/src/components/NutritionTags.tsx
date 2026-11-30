@@ -1,50 +1,46 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '../theme';
+import { MACROS } from '../macros';
 import type { Nutrition, TrackedMacro } from '../types/api';
 
-const TAG_DEFS: { key: TrackedMacro; label: string; bg: string; color: string; outline?: boolean; decimals: number }[] = [
-  { key: 'protein', label: 'P', bg: 'transparent', color: colors.accent, outline: true, decimals: 1 },
-  { key: 'carbs', label: 'C', bg: colors.accent2_100, color: colors.accent2_800, decimals: 1 },
-  { key: 'fat', label: 'F', bg: colors.neutral100, color: colors.neutral800, decimals: 1 },
-  { key: 'fiber', label: 'Fi', bg: colors.accent2_100, color: colors.accent2_800, decimals: 1 },
-  { key: 'sodium', label: 'Na', bg: colors.neutral100, color: colors.neutral800, decimals: 0 },
-];
+const SHORT_LABEL: Record<TrackedMacro, string> = { protein: 'P', carbs: 'C', fat: 'F', fiber: 'Fb', sodium: 'Na' };
+// Chips read in the same order as the design: P, C, F, Fb, then Na.
+const CHIP_ORDER: TrackedMacro[] = ['protein', 'carbs', 'fat', 'fiber', 'sodium'];
 
 type Props = {
   nutrition: Nutrition;
-  // Which macro tags to show alongside calories (always shown). Omit to
-  // show the pre-tracked-macros default set (protein/carbs/fat), so
-  // existing callers that haven't been updated yet don't break.
+  // Which macro chips to show alongside calories (always shown). Omit to
+  // show the default set (protein/carbs/fat).
   trackedMacros?: TrackedMacro[];
+  size?: 'md' | 'sm';
 };
 
-export default function NutritionTags({ nutrition, trackedMacros = ['protein', 'carbs', 'fat'] }: Props) {
+export default function NutritionTags({ nutrition, trackedMacros = ['protein', 'carbs', 'fat'], size = 'md' }: Props) {
+  const sm = size === 'sm';
   return (
-    <View style={styles.row}>
-      <Tag text={`${Math.round(nutrition.calories)} kcal`} bg={colors.accent100} color={colors.accent800} />
-      {TAG_DEFS.filter((t) => trackedMacros.includes(t.key)).map((t) => (
-        <Tag
-          key={t.key}
-          text={`${t.label} ${nutrition[t.key].toFixed(t.decimals)}${t.key === 'sodium' ? 'mg' : 'g'}`}
-          bg={t.bg}
-          color={t.color}
-          outline={t.outline}
-        />
-      ))}
+    <View style={[styles.row, sm && { gap: 5 }]}>
+      <Chip text={`${Math.round(nutrition.calories)} kcal`} bg={colors.white} fg={colors.ink} sm={sm} />
+      {CHIP_ORDER.filter((k) => trackedMacros.includes(k)).map((k) => {
+        const m = MACROS.find((d) => d.key === k)!;
+        const v = nutrition[k];
+        const text = k === 'sodium' ? `${SHORT_LABEL[k]} ${Math.round(v)}mg` : `${SHORT_LABEL[k]} ${Math.round(v)}g`;
+        return <Chip key={k} text={text} bg={m.style.chip} fg={m.style.chipFg} sm={sm} />;
+      })}
     </View>
   );
 }
 
-function Tag({ text, bg, color, outline }: { text: string; bg: string; color: string; outline?: boolean }) {
+function Chip({ text, bg, fg, sm }: { text: string; bg: string; fg: string; sm: boolean }) {
   return (
-    <View style={[styles.tag, { backgroundColor: bg }, outline && { borderWidth: 1, borderColor: colors.accent }]}>
-      <Text style={[styles.tagText, { color }]}>{text}</Text>
+    <View style={[styles.chip, sm && styles.chipSm, { backgroundColor: bg }]}>
+      <Text style={[styles.chipText, sm && { fontSize: 12 }, { color: fg }]}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  tag: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.md * 0.75 },
-  tagText: { fontFamily: fonts.bodySemiBold, fontSize: 11, letterSpacing: 0.2 },
+  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
+  chipSm: { paddingHorizontal: 9, paddingVertical: 4 },
+  chipText: { fontFamily: fonts.bold, fontSize: 12.5, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
 });

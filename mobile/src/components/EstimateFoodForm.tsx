@@ -110,9 +110,9 @@ export default function EstimateFoodForm({ foodName, brand, parsedUnit, estimate
   if (!estimate) {
     return (
       <View style={styles.container}>
-        <Text style={styles.warningText}>"{foodName}" isn't in our database yet.</Text>
+        <Text style={styles.noteText}>"{foodName}" isn't in our database yet.</Text>
         <Pressable style={styles.button} onPress={handleEstimate} disabled={loading}>
-          {loading ? <ActivityIndicator color={colors.bg} /> : <Text style={styles.buttonText}>suggest values with AI</Text>}
+          {loading ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.buttonText}>Suggest values with AI</Text>}
         </Pressable>
         {error && <Text style={styles.errorText}>{error}</Text>}
       </View>
@@ -121,13 +121,14 @@ export default function EstimateFoodForm({ foodName, brand, parsedUnit, estimate
 
   return (
     <View style={styles.container}>
-      <Text style={styles.warningText}>Please review before logging the meal:</Text>
+      <Text style={styles.noteText}>Review these values before logging:</Text>
       <View style={styles.fieldRow}>
         <Text style={styles.fieldLabel}>Values are per</Text>
         <View style={styles.basisRow}>
           <TextInput
             style={[styles.fieldInput, styles.basisQuantityInput]}
             keyboardType="numeric"
+            keyboardAppearance="dark"
             value={String(estimate.unitquantity)}
             onChangeText={updateUnitQuantity}
           />
@@ -147,6 +148,8 @@ export default function EstimateFoodForm({ foodName, brand, parsedUnit, estimate
               style={[styles.fieldInput, styles.basisQuantityInput]}
               keyboardType="numeric"
               placeholder="?"
+              placeholderTextColor={colors.textMuted}
+              keyboardAppearance="dark"
               value={estimate.grams_per_unit != null ? String(estimate.grams_per_unit) : ''}
               onChangeText={updateGramsPerUnit}
             />
@@ -160,6 +163,7 @@ export default function EstimateFoodForm({ foodName, brand, parsedUnit, estimate
           <TextInput
             style={styles.fieldInput}
             keyboardType="numeric"
+            keyboardAppearance="dark"
             value={String(estimate[f.key])}
             onChangeText={(v) => updateField(f.key, v)}
           />
@@ -172,29 +176,30 @@ export default function EstimateFoodForm({ foodName, brand, parsedUnit, estimate
 
 const styles = StyleSheet.create({
   container: { gap: 8 },
-  warningText: { fontFamily: fonts.body, fontSize: 12, color: '#d68910' },
-  errorText: { fontFamily: fonts.body, fontSize: 12, color: '#c0392b' },
-  fieldRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  fieldLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.text },
+  noteText: { fontFamily: fonts.regular, fontSize: 13, color: colors.accent },
+  errorText: { fontFamily: fonts.regular, fontSize: 13, color: colors.danger },
+  fieldRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  fieldLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   fieldInput: {
-    fontFamily: fonts.body,
-    fontSize: 13,
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
     color: colors.text,
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    minWidth: 70,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    minWidth: 76,
     textAlign: 'right',
   },
   basisRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  basisQuantityInput: { minWidth: 50 },
-  basisUnitText: { fontFamily: fonts.body, fontSize: 13, color: colors.text },
+  basisQuantityInput: { minWidth: 56 },
+  basisUnitText: { fontFamily: fonts.medium, fontSize: 14, color: colors.textMuted },
   button: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.white,
     borderRadius: radius.pill,
-    paddingVertical: 8,
+    paddingVertical: 11,
     alignItems: 'center',
   },
-  buttonText: { color: colors.bg, fontSize: 12, fontFamily: fonts.heading },
+  buttonText: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink },
 });

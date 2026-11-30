@@ -3,22 +3,34 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { dailySummary, getGoals } from '../api/client';
-import AccountButton from '../components/AccountButton';
-import CaloriesCard from '../components/CaloriesCard';
+import Dashboard from '../components/Dashboard';
 import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
-import MacroTile from '../components/MacroTile';
-import MealsBySlot from '../components/MealsBySlot';
-import { CALORIES_MACRO, CaloriesDef, MacroDef, macroExceeded, macroGoal, trackedMacroDefs } from '../macros';
-import { colors, fonts, radius, shadow } from '../theme';
+import ScreenHeader from '../components/ScreenHeader';
+import type { CaloriesDef, MacroDef } from '../macros';
+import { colors, fonts, radius } from '../theme';
 import { dateKey, formatDateLabel } from '../dateUtils';
-import type { DailySummary, Goals } from '../types/api';
+import { suggestedSlot } from '../slots';
+import type { DailySummary, Goals, MealLog } from '../types/api';
+
+const MAIN_SLOTS = ['breakfast', 'lunch', 'dinner'] as const;
+
+// Nudges toward the current meal, or flags a skipped previous one.
+function promptText(now: Date, meals: MealLog[]): string {
+  const slot = suggestedSlot(now);
+  if (slot === 'snack') return 'Ready to log a snack?';
+  const idx = MAIN_SLOTS.indexOf(slot);
+  if (idx === 0) return 'Ready to log breakfast?';
+  const prev = MAIN_SLOTS[idx - 1];
+  return meals.some((m) => m.slot === prev) ? `Ready to log ${slot}?` : `Did you forget ${prev}?`;
+}
 
 export default function TodayScreen({ focused }: { focused: boolean }) {
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [goals, setGoals] = useState<Goals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetListen, setSheetListen] = useState(false);
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
 
   const load = useCallback(() => {
@@ -34,60 +46,50 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
 
   useEffect(() => { if (focused) load(); }, [focused, load]);
 
+  function openSheet(listen: boolean) {
+    setSheetListen(listen);
+    setSheetOpen(true);
+  }
+
   const now = new Date();
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Today</Text>
-          <Text style={styles.dateLabel}>{formatDateLabel(now)}</Text>
-        </View>
-        <AccountButton />
-      </View>
+      <ScreenHeader title="Today" subtitle={formatDateLabel(now)} />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {error && <Text style={styles.errorText}>{error}</Text>}
-        {!error && (!summary || !goals) && <ActivityIndicator color={colors.accent700} />}
-        {summary && goals && (
-          <>
-            <CaloriesCard
-              calories={Math.round(summary.total.calories)}
-              goal={goals.calorie_goal}
-              onPress={() => setActiveMacro(CALORIES_MACRO)}
-            />
-            <View style={styles.tileGrid}>
-              {trackedMacroDefs(goals.tracked_macros).map((m) => (
-                <MacroTile
-                  key={m.key}
-                  label={m.label}
-                  value={Math.round(summary.total[m.key])}
-                  goal={macroGoal(m, goals)}
-                  unit={m.unit}
-                  color={m.color}
-                  exceeded={macroExceeded(m, summary.total[m.key], goals)}
-                  onPress={() => setActiveMacro(m)}
-                />
-              ))}
-            </View>
-
-            <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} />
-          </>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
+        {error && (
+          <Pressable onPress={load} style={styles.errorCard}>
+            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.retryText}>Tap to retry</Text>
+          </Pressable>
         )}
+        {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
+        {summary && goals && <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} />}
       </ScrollView>
 
-      <Pressable onPress={() => setSheetOpen(true)} style={styles.promptBar}>
-        <View style={styles.micIcon}>
-          <Feather name="mic" size={16} color={colors.accent700} />
+      <View style={styles.promptWrap}>
+        <View style={styles.promptBar}>
+          <Pressable
+            onPress={() => openSheet(true)}
+            style={styles.micButton}
+            accessibilityRole="button"
+            accessibilityLabel="Speak your meal"
+          >
+            <Feather name="mic" size={19} color={colors.ink} />
+          </Pressable>
+          <Pressable onPress={() => openSheet(false)} style={styles.promptTextButton} accessibilityRole="button">
+            <Text style={styles.promptText}>{promptText(now, summary?.meals ?? [])}</Text>
+          </Pressable>
         </View>
-        <Text style={styles.promptText}>Ready to log a meal?</Text>
-      </Pressable>
+      </View>
 
       <LogMealSheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
         onMealSaved={load}
         trackedMacros={goals?.tracked_macros ?? []}
+        autoListen={sheetListen}
       />
 
       {summary && activeMacro && (
@@ -108,19 +110,11 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 2,
-    paddingBottom: 14,
-  },
-  title: { fontFamily: fonts.heading, fontSize: 30, color: colors.text },
-  dateLabel: { fontFamily: fonts.body, fontSize: 12.5, color: colors.accent700, marginTop: 2 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 100, gap: 12 },
-  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  errorText: { fontFamily: fonts.body, color: '#c0392b', fontSize: 14 },
+  scrollContent: { paddingHorizontal: 12, paddingBottom: 12 },
+  errorCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 4 },
+  errorText: { fontFamily: fonts.semiBold, color: colors.text, fontSize: 15 },
+  retryText: { fontFamily: fonts.regular, color: colors.textMuted, fontSize: 13 },
+  promptWrap: { paddingHorizontal: 12, paddingBottom: 10 },
   promptBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -128,17 +122,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.pill,
     padding: 6,
-    marginHorizontal: 16,
-    marginBottom: 100,
-    ...shadow.lg,
   },
-  micIcon: {
-    width: 40,
-    height: 40,
+  micButton: {
+    width: 48,
+    height: 48,
     borderRadius: radius.pill,
-    backgroundColor: colors.accent100,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  promptText: { fontFamily: fonts.body, color: colors.text, opacity: 0.6, fontSize: 14 },
+  promptTextButton: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', paddingRight: 12 },
+  promptText: { fontFamily: fonts.medium, fontSize: 16, color: colors.textMuted },
 });

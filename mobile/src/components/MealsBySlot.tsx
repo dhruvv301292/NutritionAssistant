@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, shadow } from '../theme';
+import { colors, fonts, radius } from '../theme';
 import { formatTime } from '../dateUtils';
+import { fmtNum } from '../macros';
 import { SLOT_LABEL, SLOT_ORDER } from '../slots';
 import NutritionTags from './NutritionTags';
-import type { MealLog, Nutrition, TrackedMacro } from '../types/api';
+import type { MealLog, Nutrition, Slot, TrackedMacro } from '../types/api';
 
 function sumMealNutrition(meal: MealLog): Nutrition {
   const total: Nutrition = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sodium: 0 };
@@ -20,12 +21,10 @@ function sumMealNutrition(meal: MealLog): Nutrition {
   return total;
 }
 
-function groupBySlot(meals: MealLog[]): Partial<Record<string, MealLog[]>> {
-  const result: Partial<Record<string, MealLog[]>> = {};
+function groupBySlot(meals: MealLog[]): Partial<Record<Slot, MealLog[]>> {
+  const result: Partial<Record<Slot, MealLog[]>> = {};
   for (const meal of meals) {
-    const slot = meal.slot;
-    result[slot] = result[slot] ?? [];
-    result[slot]!.push(meal);
+    (result[meal.slot] ??= []).push(meal);
   }
   return result;
 }
@@ -45,7 +44,7 @@ function MealCard({ meal, trackedMacros }: { meal: MealLog; trackedMacros: Track
   const heading = meal.title || ingredientList(meal);
 
   return (
-    <Pressable style={[styles.mealCard, shadow.sm]} onPress={() => setExpanded((e) => !e)}>
+    <Pressable style={styles.mealCard} onPress={() => setExpanded((e) => !e)}>
       <View style={styles.mealHeaderRow}>
         <Text style={styles.mealName}>{heading}</Text>
         <Text style={styles.mealTime}>{formatTime(meal.logged_at)}</Text>
@@ -59,37 +58,67 @@ function MealCard({ meal, trackedMacros }: { meal: MealLog; trackedMacros: Track
           ))}
         </View>
       )}
-      <NutritionTags nutrition={sumMealNutrition(meal)} trackedMacros={trackedMacros} />
+      <View style={{ marginTop: 10 }}>
+        <NutritionTags nutrition={sumMealNutrition(meal)} trackedMacros={trackedMacros} />
+      </View>
     </Pressable>
   );
 }
 
-// Only slots with at least one logged meal are shown — an empty "Dinner"
-// section before dinner has happened yet is just noise.
+// Breakfast, lunch and dinner always show (with a placeholder when empty);
+// snacks only appear once something has been logged as a snack.
 export default function MealsBySlot({ meals, trackedMacros }: { meals: MealLog[]; trackedMacros: TrackedMacro[] }) {
   const mealsBySlot = groupBySlot(meals);
-  const slotsWithMeals = SLOT_ORDER.filter((slot) => (mealsBySlot[slot] ?? []).length > 0);
+  const slots = SLOT_ORDER.filter((slot) => slot !== 'snack' || (mealsBySlot.snack ?? []).length > 0);
 
   return (
-    <>
-      {slotsWithMeals.map((slot, i) => (
-        <View key={slot} style={{ marginTop: i === 0 ? 26 : 6 }}>
-          <Text style={styles.kicker}>{SLOT_LABEL[slot]}</Text>
-          {(mealsBySlot[slot] ?? []).map((meal) => (
-            <MealCard key={meal.id} meal={meal} trackedMacros={trackedMacros} />
-          ))}
-        </View>
-      ))}
-    </>
+    <View style={styles.list}>
+      {slots.map((slot) => {
+        const slotMeals = mealsBySlot[slot] ?? [];
+        const kcal = slotMeals.reduce((a, m) => a + sumMealNutrition(m).calories, 0);
+        return (
+          <View key={slot}>
+            <View style={styles.slotHeader}>
+              <Text style={styles.slotLabel}>{SLOT_LABEL[slot]}</Text>
+              {slotMeals.length > 0 && <Text style={styles.slotTotal}>{fmtNum(kcal)} kcal</Text>}
+            </View>
+            {slotMeals.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyText}>Nothing logged yet</Text>
+              </View>
+            ) : (
+              <View style={{ gap: 8 }}>
+                {slotMeals.map((meal) => (
+                  <MealCard key={meal.id} meal={meal} trackedMacros={trackedMacros} />
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  kicker: { fontFamily: fonts.bodySemiBold, fontSize: 10, letterSpacing: 1, color: colors.accent, marginBottom: 8, textTransform: 'uppercase' },
-  mealCard: { backgroundColor: colors.surface, borderRadius: 26, padding: 14, marginBottom: 10, gap: 8 },
-  mealHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  mealName: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text, flex: 1, marginRight: 8 },
-  mealItemsList: { gap: 2 },
-  mealIngredients: { fontFamily: fonts.body, fontSize: 12.5, color: colors.text, opacity: 0.6 },
-  mealTime: { fontFamily: fonts.body, fontSize: 12, color: colors.text, opacity: 0.5 },
+  list: { gap: 18, paddingHorizontal: 2, marginTop: 10 },
+  slotHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 8, paddingBottom: 8 },
+  slotLabel: { fontFamily: fonts.bold, fontSize: 17, letterSpacing: -0.2, color: colors.text },
+  slotTotal: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, fontVariant: ['tabular-nums'] },
+  empty: {
+    backgroundColor: colors.surfaceSunken,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  emptyText: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint },
+  mealCard: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 14, paddingRight: 14, paddingLeft: 16 },
+  mealHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
+  mealName: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text, flex: 1 },
+  mealTime: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textMuted },
+  mealItemsList: { gap: 2, marginTop: 6 },
+  mealIngredients: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
 });

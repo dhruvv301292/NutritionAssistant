@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -16,12 +18,14 @@ import {
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { chatMeal, createFood, saveMeal } from '../api/client';
-import { colors, fonts, radius, shadow } from '../theme';
+import { colors, fonts, radius } from '../theme';
 import { SLOT_LABEL, SLOT_ORDER, suggestedSlot } from '../slots';
-import type { ChatMealResponse, NutritionEstimate, Slot, TrackedMacro } from '../types/api';
+import type { ChatMealResponse, Nutrition, NutritionEstimate, Slot, TrackedMacro } from '../types/api';
 import NutritionTags from './NutritionTags';
 import EstimateFoodForm, { needsEstimate } from './EstimateFoodForm';
+import { SheetCloseButton } from './AccountButton';
 
 function titleCase(s: string): string {
   return s.replace(/\w\S*/g, (word) => word[0].toUpperCase() + word.slice(1));
@@ -54,17 +58,20 @@ function convertToEstimateBasis(quantity: number, unit: string, est: NutritionEs
 // (stored_value / unit_quantity * consumed_quantity) so the displayed
 // total reflects what will actually be logged — including items still
 // pending an estimate, which response.result.total never accounts for
-// since it was computed before any estimate existed.
+// since it was computed before any estimate existed. Removed items are
+// excluded, same as when saving.
 function estimateTotal(
   response: ChatMealResponse,
-  estimates: Record<number, NutritionEstimate>
-): { calories: number; protein: number } {
-  let calories = 0;
-  let protein = 0;
+  estimates: Record<number, NutritionEstimate>,
+  removed: Set<number>
+): Nutrition {
+  const total: Nutrition = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sodium: 0 };
+  const keys = Object.keys(total) as (keyof Nutrition)[];
   response.result.items.forEach((item, j) => {
+    if (removed.has(j)) return;
     if (item.nutrition) {
-      calories += item.nutrition.calories;
-      protein += item.nutrition.protein;
+      if (item.ambiguous) return;
+      for (const k of keys) total[k] += item.nutrition[k];
       return;
     }
     const est = estimates[j];
@@ -72,10 +79,9 @@ function estimateTotal(
     const converted = convertToEstimateBasis(item.quantity, item.unit, est);
     if (converted == null) return;
     const factor = converted / est.unitquantity;
-    calories += est.calories * factor;
-    protein += est.protein * factor;
+    for (const k of keys) total[k] += est[k] * factor;
   });
-  return { calories, protein };
+  return total;
 }
 
 type ChatEntry =
@@ -106,12 +112,16 @@ type Props = {
   onClose: () => void;
   onMealSaved: () => void;
   trackedMacros: TrackedMacro[];
+  // Opened from the mic button on Today: start dictation straight away
+  // instead of focusing the text field.
+  autoListen?: boolean;
 };
 
-const MIN_INPUT_HEIGHT = 40;
+const MIN_INPUT_HEIGHT = 46;
 const MAX_INPUT_HEIGHT = 110;
 
-export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros }: Props) {
+export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, autoListen }: Props) {
+  const insets = useSafeAreaInsets();
   const [input, setInput] = useState('');
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [sending, setSending] = useState(false);
@@ -233,127 +243,140 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   }
 
   function handleClose() {
+    if (listening) ExpoSpeechRecognitionModule.stop();
     setEntries([]);
     setInput('');
     setSlot(suggestedSlot(new Date()));
     onClose();
   }
 
+  function handleShow() {
+    if (autoListen) handleMicPress();
+    else textInputRef.current?.focus();
+  }
+
+  const canSend = input.trim().length > 0 && !sending;
+
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={handleClose}
-      onShow={() => textInputRef.current?.focus()}
-    >
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose} onShow={handleShow}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.sheet}
-      >
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Log a meal</Text>
-          <Pressable onPress={handleClose} style={styles.closeButton}>
-            <Text style={styles.closeButtonText}>✕</Text>
-          </Pressable>
-        </View>
+      <View style={[styles.sheet, { top: insets.top + 10 }]}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <View style={styles.header}>
+            <Text style={styles.headerTitle}>Log a meal</Text>
+            <SheetCloseButton onPress={handleClose} />
+          </View>
 
-        <View style={styles.slotRow}>
-          {SLOT_ORDER.map((s) => {
-            const active = s === slot;
-            return (
-              <Pressable
-                key={s}
-                onPress={() => setSlot(s)}
-                style={[styles.slotChip, { backgroundColor: active ? colors.accent : colors.neutral200 }]}
-              >
-                <Text style={[styles.slotChipText, { color: active ? colors.bg : colors.text }]}>
-                  {SLOT_LABEL[s]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <ScrollView style={styles.chatArea} contentContainerStyle={{ gap: 10, paddingBottom: 10 }}>
-          {entries.map((entry, i) => {
-            if (entry.role === 'user') {
+          <View style={styles.slotRow}>
+            {SLOT_ORDER.map((s) => {
+              const active = s === slot;
               return (
-                <View key={i} style={[styles.bubble, styles.userBubble]}>
-                  <Text style={styles.userBubbleText}>{entry.text}</Text>
-                </View>
+                <Pressable
+                  key={s}
+                  onPress={() => setSlot(s)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.slotChip, active && styles.slotChipActive]}
+                >
+                  <Text style={[styles.slotChipText, active && styles.slotChipTextActive]}>{SLOT_LABEL[s]}</Text>
+                </Pressable>
               );
-            }
-            if (entry.role === 'error') {
+            })}
+          </View>
+
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.chatContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+          >
+            {entries.length === 0 && !sending && (
+              <Text style={styles.hint}>
+                Describe what you ate, like "230g chicken thighs and 150g cooked rice".
+              </Text>
+            )}
+            {entries.map((entry, i) => {
+              if (entry.role === 'user') {
+                return (
+                  <View key={i} style={[styles.bubble, styles.userBubble]}>
+                    <Text style={styles.userBubbleText}>{entry.text}</Text>
+                  </View>
+                );
+              }
+              if (entry.role === 'error') {
+                return (
+                  <View key={i} style={[styles.bubble, styles.assistantBubble]}>
+                    <Text style={styles.errorText}>{entry.text}</Text>
+                  </View>
+                );
+              }
+              const { response, saved, saving, estimates } = entry;
+
+              function itemDisplayName(item: (typeof response.result.items)[number]): string {
+                return (
+                  item.matched_food?.name ??
+                  (item.brand
+                    ? item.food_name
+                      ? `${item.brand} ${titleCase(item.food_name)}`
+                      : item.brand
+                    : titleCase(item.food_name))
+                );
+              }
+
+              function needsReview(item: (typeof response.result.items)[number]): boolean {
+                return Boolean(item.unconfirmed_food || (item.error && needsEstimate(item.error)));
+              }
+
+              // Keep each item's original index (needed for estimates[j] /
+              // setItemEstimate keying) while splitting into two groups so
+              // resolved items always render first, then the reviewable ones
+              // — instead of interleaved in whatever order the server
+              // returned them.
+              const indexed = response.result.items.map((item, j) => ({ item, j }));
+              const resolved = indexed.filter(({ item }) => !needsReview(item));
+              const pending = indexed.filter(({ item, j }) => needsReview(item) && !entry.removed.has(j));
+              const total = estimateTotal(response, estimates, entry.removed);
+
               return (
-                <View key={i} style={[styles.bubble, styles.assistantBubble]}>
-                  <Text style={styles.errorText}>{entry.text}</Text>
-                </View>
-              );
-            }
-            const { response, saved, saving, estimates } = entry;
-
-            function itemDisplayName(item: (typeof response.result.items)[number]): string {
-              return (
-                item.matched_food?.name ??
-                (item.brand
-                  ? item.food_name
-                    ? `${item.brand} ${titleCase(item.food_name)}`
-                    : item.brand
-                  : titleCase(item.food_name))
-              );
-            }
-
-            function needsReview(item: (typeof response.result.items)[number]): boolean {
-              return Boolean(item.unconfirmed_food || (item.error && needsEstimate(item.error)));
-            }
-
-            // Keep each item's original index (needed for estimates[j] /
-            // setItemEstimate keying) while splitting into two groups so
-            // resolved items always render first, then the reviewable ones
-            // — instead of interleaved in whatever order the server
-            // returned them.
-            const indexed = response.result.items.map((item, j) => ({ item, j }));
-            const resolved = indexed.filter(({ item }) => !needsReview(item));
-            const pending = indexed.filter(({ item, j }) => needsReview(item) && !entry.removed.has(j));
-
-            return (
-              <View key={i} style={[styles.bubble, styles.assistantBubble, { maxWidth: '100%' }]}>
-                {resolved.length > 0 && (
-                  <>
-                    <Text style={styles.assistantIntro}>Here's what I found:</Text>
-                    <View style={{ gap: 16, marginTop: 8 }}>
-                    {resolved.map(({ item, j }) => (
-                      <View key={j} style={styles.itemRow}>
-                        <Text style={styles.itemName}>{itemDisplayName(item)}</Text>
-                        {item.error && (
-                          <Text style={styles.errorText}>{item.error}</Text>
-                        )}
-                        {item.ambiguous && (
-                          <Text style={styles.warningText}>
-                            did you mean: {item.candidates?.map((c) => c.name).join(', ')}?
-                          </Text>
-                        )}
-                        {item.nutrition && <NutritionTags nutrition={item.nutrition} trackedMacros={trackedMacros} />}
+                <View key={i} style={[styles.bubble, styles.assistantBubble, styles.assistantCard]}>
+                  {resolved.length > 0 && (
+                    <>
+                      <Text style={styles.assistantIntro}>Here's what I found:</Text>
+                      <View style={styles.itemList}>
+                        {resolved.map(({ item, j }) => (
+                          <View key={j} style={styles.itemRow}>
+                            <Text style={styles.itemName}>{itemDisplayName(item)}</Text>
+                            {item.error && <Text style={styles.errorText}>{item.error}</Text>}
+                            {item.ambiguous && (
+                              <Text style={styles.warningText}>
+                                Did you mean: {item.candidates?.map((c) => c.name).join(', ')}?
+                              </Text>
+                            )}
+                            {item.nutrition && (
+                              <NutritionTags nutrition={item.nutrition} trackedMacros={trackedMacros} size="sm" />
+                            )}
+                          </View>
+                        ))}
                       </View>
-                    ))}
-                    </View>
-                  </>
-                )}
-                {pending.length > 0 && (
-                  <>
-                    <Text style={[styles.assistantIntro, { marginTop: resolved.length > 0 ? 12 : 0 }]}>
-                      I need a bit more info on some of these:
-                    </Text>
-                    <View style={{ gap: 16, marginTop: 8 }}>
-                      {pending.map(({ item, j }) => (
-                        <View key={j} style={styles.itemRow}>
-                          <View style={styles.estimateCard}>
+                    </>
+                  )}
+                  {pending.length > 0 && (
+                    <>
+                      <Text style={[styles.assistantIntro, resolved.length > 0 && { marginTop: 14 }]}>
+                        I need a bit more info on some of these:
+                      </Text>
+                      <View style={styles.itemList}>
+                        {pending.map(({ item, j }) => (
+                          <View key={j} style={styles.estimateCard}>
                             <View style={styles.estimateCardHeader}>
                               <Text style={styles.itemName}>{itemDisplayName(item)}</Text>
-                              <Pressable onPress={() => removeItem(i, j)} hitSlop={8}>
-                                <Feather name="x" size={16} color={colors.text} style={{ opacity: 0.5 }} />
+                              <Pressable
+                                onPress={() => removeItem(i, j)}
+                                hitSlop={8}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Remove ${itemDisplayName(item)}`}
+                              >
+                                <Feather name="x" size={16} color={colors.textMuted} />
                               </Pressable>
                             </View>
                             <EstimateFoodForm
@@ -366,162 +389,209 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                               trackedMacros={trackedMacros}
                             />
                           </View>
-                        </View>
-                      ))}
-                    </View>
-                  </>
-                )}
-                <Text style={styles.totalText}>
-                  {(() => {
-                    const total = estimateTotal(response, estimates);
-                    return `Total: ${Math.round(total.calories)} cal, ${total.protein.toFixed(1)}g protein`;
-                  })()}
-                </Text>
-                {saved ? (
-                  <Text style={styles.savedText}>
-                    {(entry.savedSlot ? SLOT_LABEL[entry.savedSlot] : 'Meal')} logged
-                  </Text>
-                ) : (
-                  <Pressable
-                    style={[styles.logButton, saving && { opacity: 0.6 }]}
-                    onPress={() => handleLogMeal(i, entry)}
-                    disabled={saving}
-                  >
-                    {saving ? (
-                      <ActivityIndicator color={colors.bg} />
-                    ) : (
-                      <Text style={styles.logButtonText}>log this meal</Text>
-                    )}
-                  </Pressable>
-                )}
-              </View>
-            );
-          })}
-          {sending && <ActivityIndicator color={colors.accent700} style={{ alignSelf: 'flex-start' }} />}
-        </ScrollView>
+                        ))}
+                      </View>
+                    </>
+                  )}
 
-        <View style={styles.inputRow}>
-          <Pressable
-            onPress={handleMicPress}
-            style={[styles.micButton, { backgroundColor: listening ? colors.accent700 : colors.accent100 }]}
-          >
-            <Feather name="mic" size={17} color={listening ? colors.bg : colors.accent700} />
-          </Pressable>
-          <View style={styles.textInputWrapper}>
-            <TextInput
-              ref={textInputRef}
-              style={styles.textInput}
-              value={input}
-              onChangeText={setInput}
-              placeholder="Describe what you ate…"
-              multiline
-            />
+                  <View style={styles.totalBlock}>
+                    <Text style={styles.totalLabel}>Total</Text>
+                    <NutritionTags nutrition={total} trackedMacros={trackedMacros} size="sm" />
+                  </View>
+
+                  {saved ? (
+                    <View style={styles.savedRow}>
+                      <Feather name="check-circle" size={17} color={colors.accent2} />
+                      <Text style={styles.savedText}>
+                        {entry.savedSlot ? SLOT_LABEL[entry.savedSlot] : 'Meal'} logged
+                      </Text>
+                    </View>
+                  ) : (
+                    <Pressable
+                      style={[styles.logButton, saving && { opacity: 0.6 }]}
+                      onPress={() => handleLogMeal(i, entry)}
+                      disabled={saving}
+                      accessibilityRole="button"
+                    >
+                      {saving ? (
+                        <ActivityIndicator color={colors.ink} />
+                      ) : (
+                        <Text style={styles.logButtonText}>Log to {SLOT_LABEL[slot].toLowerCase()}</Text>
+                      )}
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })}
+            {sending && (
+              <View style={[styles.bubble, styles.assistantBubble]}>
+                <ActivityIndicator color={colors.text} />
+              </View>
+            )}
+          </ScrollView>
+
+          <View style={[styles.inputWrap, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
+            <View style={styles.inputRow}>
+              <MicButton listening={listening} onPress={handleMicPress} />
+              <TextInput
+                ref={textInputRef}
+                style={styles.textInput}
+                value={input}
+                onChangeText={setInput}
+                placeholder={listening ? 'Listening…' : 'Describe what you ate…'}
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel="Describe what you ate"
+                multiline
+                keyboardAppearance="dark"
+              />
+              <Pressable
+                onPress={handleSend}
+                disabled={!canSend}
+                accessibilityRole="button"
+                accessibilityLabel="Send"
+                style={[styles.sendButton, { opacity: canSend ? 1 : 0.35 }]}
+              >
+                <Feather name="arrow-up" size={19} color={colors.ink} />
+              </Pressable>
+            </View>
           </View>
-          <Pressable
-            onPress={handleSend}
-            disabled={input.trim().length === 0}
-            style={[styles.sendButton, { opacity: input.trim().length === 0 ? 0.4 : 1 }]}
-          >
-            <Feather name="arrow-up" size={17} color={colors.bg} />
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
 
+// Mic button; while listening it turns orange and an expanding ring pulses
+// out behind it.
+function MicButton({ listening, onPress }: { listening: boolean; onPress: () => void }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!listening) {
+      pulse.stopAnimation();
+      pulse.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.timing(pulse, { toValue: 1, duration: 1300, easing: Easing.out(Easing.ease), useNativeDriver: true })
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [listening, pulse]);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={listening ? 'Stop listening' : 'Speak your meal'}
+      style={[styles.micButton, { backgroundColor: listening ? colors.accent : colors.surfaceRaised }]}
+    >
+      {listening && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            styles.micPulse,
+            {
+              opacity: pulse.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.5, 0, 0] }),
+              transform: [{ scale: pulse.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1.9, 1.9] }) }],
+            },
+          ]}
+        />
+      )}
+      <Feather name="mic" size={18} color={listening ? colors.ink : colors.text} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(32,30,29,0.4)' },
+  backdrop: { flex: 1, backgroundColor: colors.backdrop },
   sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    maxHeight: '85%',
-    backgroundColor: colors.bg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    ...shadow.lg,
+    backgroundColor: colors.surfaceSunken,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 18,
-    paddingBottom: 10,
+    paddingTop: 16,
+    paddingRight: 16,
+    paddingBottom: 12,
+    paddingLeft: 20,
   },
-  headerTitle: { fontFamily: fonts.heading, fontSize: 17, color: colors.text },
-  closeButton: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.pill,
-    backgroundColor: colors.neutral200,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeButtonText: { fontFamily: fonts.body, fontSize: 14, color: colors.text },
-  slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 18, paddingBottom: 10 },
-  slotChip: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: radius.pill },
-  slotChipText: { fontFamily: fonts.bodySemiBold, fontSize: 12.5 },
-  chatArea: { paddingHorizontal: 18, minHeight: 120 },
-  bubble: { maxWidth: '78%', padding: 10, borderRadius: radius.lg, borderTopLeftRadius: 8 },
-  userBubble: { alignSelf: 'flex-end', backgroundColor: colors.accent, borderTopLeftRadius: radius.lg, borderTopRightRadius: 8 },
-  userBubbleText: { fontFamily: fonts.body, color: colors.bg, fontSize: 14 },
-  assistantBubble: { alignSelf: 'flex-start', backgroundColor: colors.neutral200 },
-  assistantIntro: { fontFamily: fonts.body, fontSize: 14, color: colors.text },
-  itemRow: { gap: 4 },
-  estimateCard: {
-    backgroundColor: colors.neutral100,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.divider,
-    padding: 10,
-    marginTop: 2,
-    gap: 6,
-  },
+  headerTitle: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
+  slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
+  slotChip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
+  slotChipActive: { backgroundColor: colors.white },
+  slotChipText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  slotChipTextActive: { color: colors.ink },
+  chatContent: { paddingHorizontal: 16, paddingVertical: 6, gap: 10 },
+  hint: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textFaint, paddingHorizontal: 4, paddingTop: 4 },
+  bubble: { maxWidth: '80%', paddingVertical: 11, paddingHorizontal: 15, borderRadius: radius.card },
+  userBubble: { alignSelf: 'flex-end', backgroundColor: colors.white },
+  userBubbleText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.ink },
+  assistantBubble: { alignSelf: 'flex-start', backgroundColor: colors.surfaceChat },
+  // Meal results hold forms and chips, so they get the full width.
+  assistantCard: { maxWidth: '100%', alignSelf: 'stretch', padding: 14 },
+  assistantIntro: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.text },
+  itemList: { gap: 14, marginTop: 10 },
+  itemRow: { gap: 7 },
+  itemName: { fontFamily: fonts.semiBold, fontSize: 15.5, color: colors.text, flex: 1, marginRight: 8 },
+  estimateCard: { backgroundColor: colors.surfaceSunken, borderRadius: 18, padding: 12, gap: 8 },
   estimateCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  itemName: { fontFamily: fonts.heading, fontSize: 14, color: colors.text, flex: 1, marginRight: 8 },
-  errorText: { fontFamily: fonts.body, fontSize: 12, color: '#c0392b' },
-  warningText: { fontFamily: fonts.body, fontSize: 12, color: '#d68910' },
-  totalText: { fontFamily: fonts.bodyBold, marginTop: 8, fontSize: 13, color: colors.text },
-  savedText: { fontFamily: fonts.bodySemiBold, color: colors.accent2_700, marginTop: 8, fontSize: 17 },
+  errorText: { fontFamily: fonts.regular, fontSize: 13, color: colors.danger },
+  warningText: { fontFamily: fonts.regular, fontSize: 13, color: colors.accent },
+  totalBlock: {
+    gap: 7,
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  totalLabel: { fontFamily: fonts.bold, fontSize: 13, color: colors.textMuted },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 },
+  savedText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.accent2 },
   logButton: {
-    marginTop: 8,
-    backgroundColor: colors.accent,
+    marginTop: 14,
+    backgroundColor: colors.white,
     borderRadius: radius.pill,
-    paddingVertical: 8,
+    paddingVertical: 13,
     alignItems: 'center',
   },
-  logButtonText: { color: colors.bg, fontSize: 13, fontFamily: fonts.heading },
+  logButtonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
+  inputWrap: { paddingHorizontal: 12, paddingTop: 10 },
   inputRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: 8,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: 29,
     padding: 6,
-    margin: 16,
-    ...shadow.md,
   },
-  micButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  textInputWrapper: {
+  micButton: { width: 46, height: 46, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  micPulse: { borderRadius: radius.pill, backgroundColor: colors.accent },
+  textInput: {
     flex: 1,
-    justifyContent: 'center',
     minHeight: MIN_INPUT_HEIGHT,
     maxHeight: MAX_INPUT_HEIGHT,
-  },
-  textInput: {
-    fontFamily: fonts.body,
-    fontSize: 14,
+    fontFamily: fonts.regular,
+    fontSize: 16,
     color: colors.text,
-    paddingHorizontal: 8,
-    maxHeight: MAX_INPUT_HEIGHT,
+    paddingHorizontal: 4,
+    paddingTop: 13,
+    paddingBottom: 13,
   },
   sendButton: {
-    width: 40,
-    height: 40,
+    width: 46,
+    height: 46,
     borderRadius: radius.pill,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },

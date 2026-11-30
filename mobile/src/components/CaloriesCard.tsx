@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { Feather } from '@expo/vector-icons';
-import { colors, fonts, radius, shadow } from '../theme';
+import { colors, fonts, numberText, radius } from '../theme';
+import { fmtNum } from '../macros';
+import ProgressRing, { FLAME_ICON, PathIcon } from './ProgressRing';
 
 type Props = {
   calories: number;
@@ -11,48 +11,42 @@ type Props = {
 
 export default function CaloriesCard({ calories, goal, onPress }: Props) {
   const remaining = goal - calories;
-  const exceeded = remaining < 0;
-  const remainingText = remaining >= 0 ? `${remaining} kcal left` : `${Math.abs(remaining)} kcal over`;
-  const pct = Math.max(4, Math.min(100, Math.round((calories / goal) * 100)));
+  const remainingText = remaining >= 0 ? `${fmtNum(remaining)} kcal left` : `${fmtNum(-remaining)} kcal over`;
+  const pct = goal > 0 ? (calories / goal) * 100 : 0;
 
   return (
-    <Pressable onPress={onPress} style={[styles.card, shadow.sm]}>
-      <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
-      <View style={styles.headerRow}>
-        <View style={styles.kickerRow}>
-          <Text style={styles.kicker}>CALORIES</Text>
-          {exceeded && <Feather name="alert-circle" size={13} color="#c0392b" />}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Calories breakdown" style={styles.card}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.label}>Calories</Text>
+        <Text style={[styles.sub, remaining < 0 && styles.over]}>{remainingText}</Text>
+        <View style={styles.valueRow}>
+          <Text style={styles.value}>{fmtNum(calories)}</Text>
+          <Text style={styles.goal}>/ {fmtNum(goal)} kcal</Text>
         </View>
-        <Text style={styles.remaining}>{remainingText}</Text>
       </View>
-      <View style={styles.valueRow}>
-        <Text style={styles.value}>{calories}</Text>
-        <Text style={styles.goal}> / {goal} kcal</Text>
-      </View>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${pct}%` }]} />
-      </View>
+      <ProgressRing size={84} radius={34} strokeWidth={6} pct={pct} color={colors.white} discColor={colors.ink}>
+        <PathIcon d={FLAME_ICON} size={24} color={colors.white} strokeWidth={2.2} />
+      </ProgressRing>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderRadius: 32,
-    padding: 18,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
-    overflow: 'hidden',
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    paddingVertical: 18,
+    paddingRight: 18,
+    paddingLeft: 20,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  kicker: { fontFamily: fonts.bodySemiBold, fontSize: 10, letterSpacing: 1, color: colors.accent },
-  remaining: { fontFamily: fonts.body, fontSize: 12, color: colors.accent700 },
-  valueRow: { flexDirection: 'row', alignItems: 'baseline', marginVertical: 10, gap: 6 },
-  value: { fontFamily: fonts.heading, fontSize: 44, color: colors.text },
-  goal: { fontFamily: fonts.body, fontSize: 16, color: colors.neutral800, opacity: 0.65 },
-  track: { height: 10, borderRadius: radius.pill, backgroundColor: colors.neutral200, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.accent500 },
+  label: { fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4, color: colors.ink },
+  sub: { fontFamily: fonts.medium, fontSize: 13, color: colors.inkMuted, marginTop: 2 },
+  over: { color: '#d70015' },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 14 },
+  value: { fontFamily: fonts.extraBold, ...numberText(54), lineHeight: 54, color: colors.ink },
+  goal: { fontFamily: fonts.medium, fontSize: 15, color: colors.inkMuted },
 });

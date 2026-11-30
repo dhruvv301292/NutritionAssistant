@@ -1,29 +1,36 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getGoals, putGoals } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import AccountButton from '../components/AccountButton';
-import { MACROS } from '../macros';
-import { colors, fonts, radius } from '../theme';
+import ScreenHeader from '../components/ScreenHeader';
+import { CALORIES_MACRO, MACROS, type MacroStyle } from '../macros';
+import { colors, fonts, numberText, radius } from '../theme';
 import type { Goals, TrackedMacro } from '../types/api';
 
 type NumericGoalKey = 'calorie_goal' | 'protein_goal' | 'carb_goal' | 'fat_goal' | 'fiber_goal' | 'sodium_goal';
 
 const STEP: Record<NumericGoalKey, number> = {
-  calorie_goal: 100,
-  protein_goal: 10,
+  calorie_goal: 50,
+  protein_goal: 5,
   carb_goal: 10,
   fat_goal: 5,
-  fiber_goal: 5,
+  fiber_goal: 1,
   sodium_goal: 100,
 };
+
+// Stepper taps update the screen immediately; the PUT goes out once taps
+// pause, so tapping + five times sends one request (and a slow response
+// can't overwrite newer taps).
+const SAVE_DELAY_MS = 600;
 
 export default function GoalsScreen({ focused }: { focused: boolean }) {
   const { state } = useAuth();
   const [goals, setGoals] = useState<Goals | null>(null);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<Goals | null>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -32,25 +39,38 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
       .catch(() => setError('Could not load goals.'));
   }, []);
 
-  useEffect(() => { if (focused) load(); }, [focused, load]);
-
-  async function persist(next: Goals) {
-    setGoals(next);
-    setSaving(true);
-    setError(null);
+  const flush = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const next = pending.current;
+    pending.current = null;
+    if (!next) return;
     try {
-      const saved = await putGoals(next);
-      setGoals(saved);
+      await putGoals(next);
     } catch {
       setError('Could not save goals.');
-    } finally {
-      setSaving(false);
     }
+  }, []);
+
+  // Load when the tab gains focus; save anything pending when it loses it.
+  useEffect(() => {
+    if (focused) load();
+    else flush();
+  }, [focused, load, flush]);
+
+  useEffect(() => () => { flush(); }, [flush]);
+
+  function update(next: Goals) {
+    setGoals(next);
+    setError(null);
+    pending.current = next;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(flush, SAVE_DELAY_MS);
   }
 
   function adjust(key: NumericGoalKey, delta: number) {
     if (!goals) return;
-    persist({ ...goals, [key]: Math.max(0, goals[key] + delta) });
+    update({ ...goals, [key]: Math.max(0, goals[key] + delta) });
   }
 
   function toggleMacro(key: TrackedMacro) {
@@ -58,94 +78,48 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
     const tracked = goals.tracked_macros.includes(key)
       ? goals.tracked_macros.filter((m) => m !== key)
       : [...goals.tracked_macros, key];
-    persist({ ...goals, tracked_macros: tracked });
+    update({ ...goals, tracked_macros: tracked });
   }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.headerRow}>
-        <Text style={styles.title}>Goals</Text>
-        <AccountButton />
-      </View>
+      <ScreenHeader title="Goals" subtitle="Daily targets and limits" />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
         {error && <Text style={styles.errorText}>{error}</Text>}
-        {!goals && !error && <ActivityIndicator color={colors.accent700} />}
+        {!goals && !error && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
 
         {goals && (
           <>
-            <Text style={styles.kicker}>Daily targets and limits</Text>
-            <View style={{ gap: 12, marginBottom: 22 }}>
-              <View style={[styles.field, styles.fieldCard]}>
-                <View style={styles.fieldHeaderRow}>
-                  <View style={styles.toggleSlot} />
-                  <Text style={[styles.fieldLabel, styles.fieldLabelCentered]}>Calories (kcal)</Text>
-                  <View style={styles.toggleSlot} />
-                </View>
-                <View style={styles.stepperRow}>
-                  <Pressable style={styles.stepperButton} onPress={() => adjust('calorie_goal', -STEP.calorie_goal)}>
-                    <Text style={styles.stepperButtonText}>−</Text>
-                  </Pressable>
-                  <Text style={styles.stepperValue}>{goals.calorie_goal}</Text>
-                  <Pressable
-                    style={[styles.stepperButton, styles.stepperButtonPrimary]}
-                    onPress={() => adjust('calorie_goal', STEP.calorie_goal)}
-                  >
-                    <Text style={[styles.stepperButtonText, { color: colors.bg }]}>+</Text>
-                  </Pressable>
-                </View>
-              </View>
-              {[...MACROS]
-                .sort((a, b) => {
-                  const aOn = goals.tracked_macros.includes(a.key);
-                  const bOn = goals.tracked_macros.includes(b.key);
-                  return aOn === bOn ? 0 : aOn ? -1 : 1;
-                })
-                .map((m) => {
-                const on = goals.tracked_macros.includes(m.key);
-                return (
-                  <View key={m.key} style={[styles.field, styles.fieldCard]}>
-                    <View style={styles.fieldHeaderRow}>
-                      <View style={styles.toggleSlot}>
-                        <Switch
-                          style={styles.toggleSmall}
-                          value={on}
-                          onValueChange={() => toggleMacro(m.key)}
-                          trackColor={{ true: colors.accent }}
-                        />
-                      </View>
-                      <Text style={[styles.fieldLabel, styles.fieldLabelCentered]}>
-                        {m.label.charAt(0) + m.label.slice(1).toLowerCase()} ({m.unit})
-                      </Text>
-                      <View style={styles.toggleSlot} />
-                    </View>
-                    <View style={styles.stepperRow}>
-                      <Pressable
-                        style={[styles.stepperButton, !on && styles.stepperButtonDisabled]}
-                        disabled={!on}
-                        onPress={() => adjust(m.goalKey, -STEP[m.goalKey])}
-                      >
-                        <Text style={[styles.stepperButtonText, !on && styles.stepperButtonTextDisabled]}>−</Text>
-                      </Pressable>
-                      <Text style={[styles.stepperValue, !on && styles.stepperValueDisabled]}>{goals[m.goalKey]}</Text>
-                      <Pressable
-                        style={[styles.stepperButton, styles.stepperButtonPrimary, !on && styles.stepperButtonDisabled]}
-                        disabled={!on}
-                        onPress={() => adjust(m.goalKey, STEP[m.goalKey])}
-                      >
-                        <Text style={[styles.stepperButtonText, { color: colors.bg }, !on && styles.stepperButtonTextDisabled]}>+</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                );
-              })}
+            <View style={styles.grid}>
+              <GoalTile
+                label={CALORIES_MACRO.label}
+                kind="Daily target"
+                unit="kcal"
+                value={goals.calorie_goal}
+                style={CALORIES_MACRO.style}
+                fullWidth
+                onDec={() => adjust('calorie_goal', -STEP.calorie_goal)}
+                onInc={() => adjust('calorie_goal', STEP.calorie_goal)}
+              />
+              {MACROS.map((m) => (
+                <GoalTile
+                  key={m.key}
+                  label={m.label}
+                  kind={m.key === 'sodium' ? 'Daily limit' : 'Daily target'}
+                  unit={m.unit}
+                  value={goals[m.goalKey]}
+                  style={m.style}
+                  fullWidth={m.key === 'sodium'}
+                  enabled={goals.tracked_macros.includes(m.key)}
+                  onToggle={() => toggleMacro(m.key)}
+                  onDec={() => adjust(m.goalKey, -STEP[m.goalKey])}
+                  onInc={() => adjust(m.goalKey, STEP[m.goalKey])}
+                />
+              ))}
             </View>
 
-            {saving && <ActivityIndicator color={colors.accent700} style={{ marginBottom: 8 }} />}
-
-            {state.status === 'signedIn' && (
-              <Text style={styles.accountEmail}>{state.user.email}</Text>
-            )}
+            {state.status === 'signedIn' && <Text style={styles.accountEmail}>{state.user.email}</Text>}
           </>
         )}
       </ScrollView>
@@ -153,48 +127,133 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   );
 }
 
+type GoalTileProps = {
+  label: string;
+  kind: string;
+  unit: string;
+  value: number;
+  style: MacroStyle;
+  fullWidth?: boolean;
+  // Omit onToggle for goals that can't be switched off (calories).
+  enabled?: boolean;
+  onToggle?: () => void;
+  onDec: () => void;
+  onInc: () => void;
+};
+
+function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = true, onToggle, onDec, onInc }: GoalTileProps) {
+  const on = enabled;
+  const isCalories = !onToggle;
+  const lightTile = s.fg === colors.ink;
+  const fg = on ? s.fg : colors.textFaint;
+  const sub = on ? s.sub : colors.textFaint;
+
+  const trackBg = on ? (lightTile ? colors.ink : 'rgba(255,255,255,0.35)') : '#3a3a3c';
+  const knobBg = on ? (lightTile ? s.tileBg : colors.white) : colors.textFaint;
+  const minusBg = on ? (lightTile ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)') : colors.surfaceRaised;
+  const plusBg = on ? (isCalories ? colors.ink : colors.white) : colors.surfaceRaised;
+  const plusFg = on ? (isCalories ? colors.white : colors.ink) : colors.inkMuted;
+  const minusFg = on ? s.fg : colors.inkMuted;
+
+  return (
+    <View
+      style={[
+        styles.tile,
+        fullWidth ? styles.full : styles.half,
+        { backgroundColor: on ? s.tileBg : colors.surface },
+      ]}
+    >
+      {on && s.tileGradient && (
+        <LinearGradient
+          colors={s.tileGradient}
+          locations={[0, 0.55, 1]}
+          start={{ x: 0.4, y: 0 }}
+          end={{ x: 0.6, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <View style={styles.tileTop}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.tileLabel, { color: fg }]}>
+            {label}
+            <Text style={[styles.tileUnit, { color: sub }]}> ({unit})</Text>
+          </Text>
+          <Text style={[styles.tileKind, { color: sub }]}>{kind}</Text>
+        </View>
+        {onToggle && (
+          <Pressable
+            onPress={onToggle}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={`Track ${label.toLowerCase()}`}
+            hitSlop={8}
+            style={[styles.toggle, { backgroundColor: trackBg, justifyContent: on ? 'flex-end' : 'flex-start' }]}
+          >
+            <View style={[styles.knob, { backgroundColor: knobBg }]} />
+          </Pressable>
+        )}
+      </View>
+
+      <View style={styles.stepperRow}>
+        <Pressable
+          onPress={onDec}
+          disabled={!on}
+          accessibilityRole="button"
+          accessibilityLabel={`Decrease ${label.toLowerCase()}`}
+          hitSlop={4}
+          style={[styles.stepButton, { backgroundColor: minusBg }]}
+        >
+          <Text style={[styles.stepText, { color: minusFg }]}>−</Text>
+        </Pressable>
+        <View style={styles.valueWrap}>
+          <Text style={[styles.value, { color: fg }]} numberOfLines={1}>
+            {value}
+          </Text>
+        </View>
+        <Pressable
+          onPress={onInc}
+          disabled={!on}
+          accessibilityRole="button"
+          accessibilityLabel={`Increase ${label.toLowerCase()}`}
+          hitSlop={4}
+          style={[styles.stepButton, { backgroundColor: plusBg }]}
+        >
+          <Text style={[styles.stepText, { color: plusFg }]}>+</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  scrollContent: { paddingHorizontal: 12, paddingBottom: 12 },
+  errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, marginBottom: 10, paddingHorizontal: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  tile: {
+    borderRadius: radius.lg,
+    padding: 16,
+    minHeight: 178,
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    marginBottom: 10,
+    gap: 10,
+    overflow: 'hidden',
   },
-  title: { fontFamily: fonts.heading, fontSize: 30, color: colors.text },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 100 },
-  kicker: { fontSize: 19, fontFamily: fonts.body, fontWeight: '400', color: colors.text, marginBottom: 10 },
-  errorText: { fontFamily: fonts.body, color: '#c0392b', fontSize: 14, marginBottom: 12 },
-  field: { gap: 10 },
-  fieldCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 14,
-  },
-  fieldHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  fieldLabel: { fontFamily: fonts.body, fontSize: 16, color: colors.text, opacity: 0.85 },
-  fieldLabelCentered: { flex: 1, textAlign: 'center' },
-  toggleSlot: { width: 38, alignItems: 'flex-start', justifyContent: 'center' },
-  toggleSmall: { transform: [{ translateX: -13 }, { scale: 0.5 }] },
-  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  stepperButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
-    backgroundColor: colors.neutral200,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepperButtonPrimary: { backgroundColor: colors.accent },
-  stepperButtonDisabled: { backgroundColor: colors.neutral100, opacity: 0.4 },
-  stepperButtonText: { fontFamily: fonts.heading, fontSize: 19, color: colors.text },
-  stepperButtonTextDisabled: { opacity: 0.4 },
-  stepperValue: { flex: 1, textAlign: 'center', fontFamily: fonts.heading, fontSize: 28, color: colors.text },
-  stepperValueDisabled: { opacity: 0.4 },
-  accountEmail: { fontFamily: fonts.body, fontSize: 13, color: colors.text, opacity: 0.5, marginTop: 20, textAlign: 'center' },
+  half: { width: '48.5%' },
+  full: { width: '100%' },
+  tileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  tileLabel: { fontFamily: fonts.bold, fontSize: 19, letterSpacing: -0.4 },
+  tileKind: { fontFamily: fonts.medium, fontSize: 12.5, marginTop: 2 },
+  toggle: { width: 46, height: 28, borderRadius: radius.pill, padding: 3, flexDirection: 'row' },
+  knob: { width: 22, height: 22, borderRadius: radius.pill },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
+  stepButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  stepText: { fontFamily: fonts.semiBold, fontSize: 22, lineHeight: 26 },
+  valueWrap: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', minWidth: 0 },
+  // One fixed size for every tile. Sodium (4-digit goals) gets a
+  // full-width tile so its number fits at this size. lineHeight ==
+  // fontSize plus a small nudge (digits have no descenders) centres the
+  // digits on the −/+ buttons.
+  value: { fontFamily: fonts.extraBold, ...numberText(30), lineHeight: 30, transform: [{ translateY: 2 }] },
+  tileUnit: { fontFamily: fonts.semiBold, fontSize: 15, letterSpacing: 0 },
+  accountEmail: { fontFamily: fonts.regular, fontSize: 13, color: colors.textFaint, paddingTop: 22, paddingBottom: 6, textAlign: 'center' },
 });

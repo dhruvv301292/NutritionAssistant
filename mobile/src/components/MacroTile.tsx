@@ -1,32 +1,56 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
-import { colors, fonts, radius, shadow } from '../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, fonts, numberText, radius } from '../theme';
+import { fmtNum, type MacroDef } from '../macros';
+import ProgressRing, { PathIcon } from './ProgressRing';
 
 type Props = {
-  label: string;
+  macro: MacroDef;
   value: number;
   goal: number;
-  unit?: string;
-  color: string;
-  exceeded?: boolean;
+  fullWidth?: boolean; // last tile of an odd count spans both columns
   onPress?: () => void;
 };
 
-export default function MacroTile({ label, value, goal, unit = 'g', color, exceeded, onPress }: Props) {
-  const pct = Math.max(4, Math.min(100, Math.round((value / goal) * 100)));
+export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Props) {
+  const s = macro.style;
+  const left = goal - value;
+  const subText =
+    (left >= 0
+      ? `${fmtNum(left)} ${macro.unit}${macro.key === 'sodium' ? ' under limit' : ' left'}`
+      : `${fmtNum(-left)} ${macro.unit} over`) + ` · of ${fmtNum(goal)}`;
+  const pct = goal > 0 ? (value / goal) * 100 : 0;
+
   return (
-    <Pressable onPress={onPress} style={[styles.tile, shadow.sm]}>
-      <View style={styles.labelRow}>
-        <Text style={styles.label}>{label}</Text>
-        {exceeded && <Feather name="alert-circle" size={13} color="#c0392b" />}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${macro.label} breakdown`}
+      style={[styles.tile, fullWidth ? styles.full : styles.half, { backgroundColor: s.tileBg }]}
+    >
+      {s.tileGradient && (
+        <LinearGradient
+          colors={s.tileGradient}
+          locations={[0, 0.55, 1]}
+          start={{ x: 0.4, y: 0 }}
+          end={{ x: 0.6, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <View>
+        <Text style={[styles.label, { color: s.fg }]}>{macro.label}</Text>
+        <Text style={[styles.sub, { color: s.sub }]} numberOfLines={1}>
+          {subText}
+        </Text>
       </View>
-      <Text style={styles.value}>
-        {value}
-        {unit}
-        <Text style={styles.goal}> / {goal}{unit}</Text>
-      </Text>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${pct}%`, backgroundColor: color }]} />
+      <View style={styles.bottomRow}>
+        <Text style={[styles.value, { color: s.fg }]} numberOfLines={1} adjustsFontSizeToFit>
+          {fmtNum(value)}
+          {macro.unit}
+        </Text>
+        <ProgressRing size={58} radius={24} strokeWidth={4} pct={pct} color={s.ring} discColor={colors.white}>
+          {s.icon && <PathIcon d={s.icon} size={22} color={colors.ink} />}
+        </ProgressRing>
       </View>
     </Pressable>
   );
@@ -34,17 +58,20 @@ export default function MacroTile({ label, value, goal, unit = 'g', color, excee
 
 const styles = StyleSheet.create({
   tile: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    backgroundColor: colors.surface,
-    borderRadius: 26,
-    padding: 14,
-    gap: 8,
+    borderRadius: radius.lg,
+    paddingTop: 16,
+    paddingRight: 14,
+    paddingBottom: 14,
+    paddingLeft: 18,
+    minHeight: 168,
+    justifyContent: 'space-between',
+    overflow: 'hidden',
   },
-  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { fontFamily: fonts.bodySemiBold, fontSize: 10, letterSpacing: 1, color: colors.text, opacity: 0.6 },
-  value: { fontFamily: fonts.heading, fontSize: 30, color: colors.text },
-  goal: { fontFamily: fonts.body, fontSize: 14, opacity: 0.55 },
-  track: { height: 6, borderRadius: radius.pill, backgroundColor: colors.neutral200, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.pill },
+  // Two columns with a 10pt gap.
+  half: { width: '48.5%' },
+  full: { width: '100%' },
+  label: { fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4 },
+  sub: { fontFamily: fonts.medium, fontSize: 13, marginTop: 2 },
+  bottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
+  value: { flexShrink: 1, fontFamily: fonts.extraBold, ...numberText(38), lineHeight: 40 },
 });

@@ -3,13 +3,11 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
-import AccountButton from '../components/AccountButton';
-import CaloriesCard from '../components/CaloriesCard';
+import Dashboard from '../components/Dashboard';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
-import MacroTile from '../components/MacroTile';
-import MealsBySlot from '../components/MealsBySlot';
-import { CALORIES_MACRO, CaloriesDef, MacroDef, macroExceeded, macroGoal, trackedMacroDefs } from '../macros';
-import { colors, fonts, radius } from '../theme';
+import ScreenHeader from '../components/ScreenHeader';
+import type { CaloriesDef, MacroDef } from '../macros';
+import { colors, fonts, numberText, radius } from '../theme';
 import { dateKey, startOfWeek, weekDates } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
 
@@ -63,6 +61,13 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
     requestAnimationFrame(() => weekPagerRef.current?.setPageWithoutAnimation(WEEK_PAGER_CENTER));
   }
 
+  const [y, mo, da] = selectedDate.split('-').map(Number);
+  const sel = new Date(y, mo - 1, da);
+  const subtitle =
+    selectedDate === todayKey
+      ? `Today · ${sel.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+      : sel.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+
   const weeks = [-7, 0, 7].map((offset) => {
     const d = new Date(weekStart);
     d.setDate(d.getDate() + offset);
@@ -71,83 +76,52 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.headerRow}>
-        <Text style={styles.title}>History</Text>
-        <AccountButton />
-      </View>
+      <ScreenHeader title="History" subtitle={subtitle} />
 
-      <View style={styles.weekdayRow}>
-        {WEEKDAY_LABELS.map((label) => (
-          <Text key={label} style={styles.weekdayLabel}>{label}</Text>
-        ))}
-      </View>
-
-      <PagerView
-        ref={weekPagerRef}
-        style={styles.weekPager}
-        initialPage={WEEK_PAGER_CENTER}
-        onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
-      >
-        {weeks.map((week, i) => (
-          <View key={i} style={styles.dateRow}>
-            {week.map((day) => {
-              const key = dateKey(day);
-              const isSelected = key === selectedDate;
-              const isFuture = key > todayKey;
-              return (
-                <Pressable
-                  key={key}
-                  disabled={isFuture}
-                  onPress={() => setSelectedDate(key)}
-                  style={[
-                    styles.dateChip,
-                    { backgroundColor: isSelected ? colors.accent : colors.surface },
-                    isFuture && styles.dateChipDisabled,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.dateNum,
-                      { color: isSelected ? colors.bg : colors.text },
-                      isFuture && styles.dateNumDisabled,
-                    ]}
+      <View style={styles.weekStrip}>
+        <PagerView
+          ref={weekPagerRef}
+          style={styles.weekPager}
+          initialPage={WEEK_PAGER_CENTER}
+          onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
+        >
+          {weeks.map((week, i) => (
+            <View key={i} style={styles.dateRow}>
+              {week.map((day, wi) => {
+                const key = dateKey(day);
+                const isSelected = key === selectedDate;
+                const isFuture = key > todayKey;
+                const color = isSelected ? colors.ink : colors.text;
+                return (
+                  <Pressable
+                    key={key}
+                    disabled={isFuture}
+                    onPress={() => setSelectedDate(key)}
+                    accessibilityLabel={day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+                    accessibilityState={{ selected: isSelected, disabled: isFuture }}
+                    style={[styles.dateChip, isSelected && styles.dateChipSelected, isFuture && { opacity: 0.35 }]}
                   >
-                    {day.getDate()}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </PagerView>
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {error && <Text style={styles.errorText}>{error}</Text>}
-        {!error && (!summary || !goals) && <ActivityIndicator color={colors.accent700} />}
-        {summary && goals && (
-          <>
-            <CaloriesCard
-              calories={Math.round(summary.total.calories)}
-              goal={goals.calorie_goal}
-              onPress={() => setActiveMacro(CALORIES_MACRO)}
-            />
-            <View style={[styles.tileGrid, { marginBottom: 18 }]}>
-              {trackedMacroDefs(goals.tracked_macros).map((m) => (
-                <MacroTile
-                  key={m.key}
-                  label={m.label}
-                  value={Math.round(summary.total[m.key])}
-                  goal={macroGoal(m, goals)}
-                  unit={m.unit}
-                  color={m.color}
-                  exceeded={macroExceeded(m, summary.total[m.key], goals)}
-                  onPress={() => setActiveMacro(m)}
-                />
-              ))}
+                    <Text style={[styles.weekday, { color }]}>{WEEKDAY_LABELS[wi]}</Text>
+                    <Text style={[styles.dateNum, { color }]}>{day.getDate()}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
+          ))}
+        </PagerView>
+      </View>
 
-            <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} />
-          </>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
+        {error && <Text style={styles.errorText}>{error}</Text>}
+        {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
+        {summary && goals && summary.meals.length === 0 && selectedDate !== todayKey && (
+          <View style={styles.emptyDay}>
+            <Text style={styles.emptyTitle}>Nothing logged</Text>
+            <Text style={styles.emptySub}>No meals were logged on this day.</Text>
+          </View>
+        )}
+        {summary && goals && (summary.meals.length > 0 || selectedDate === todayKey) && (
+          <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} />
         )}
       </ScrollView>
 
@@ -169,23 +143,26 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  weekStrip: { marginHorizontal: 12, marginBottom: 10, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 10, overflow: 'hidden' },
+  weekPager: { height: 58 },
+  dateRow: { flexDirection: 'row', paddingHorizontal: 10, gap: 4 },
+  dateChip: { flex: 1, alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 9, borderRadius: radius.pill },
+  dateChipSelected: { backgroundColor: colors.white },
+  weekday: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.44, opacity: 0.7 },
+  dateNum: { fontFamily: fonts.bold, ...numberText(19) },
+  scrollContent: { paddingHorizontal: 12, paddingBottom: 12 },
+  emptyDay: {
+    backgroundColor: colors.surfaceSunken,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    paddingVertical: 28,
     paddingHorizontal: 20,
-    marginBottom: 10,
+    alignItems: 'center',
+    gap: 4,
   },
-  title: { fontFamily: fonts.heading, fontSize: 30, color: colors.text },
-  weekdayRow: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 8 },
-  weekdayLabel: { flex: 1, textAlign: 'center', fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.text, opacity: 0.5, textTransform: 'uppercase' },
-  weekPager: { height: 66, marginBottom: 16 },
-  dateRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 6 },
-  dateChip: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: radius.lg },
-  dateChipDisabled: { opacity: 0.35 },
-  dateNum: { fontFamily: fonts.heading, fontSize: 23 },
-  dateNumDisabled: { color: colors.neutral500 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 100 },
-  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 12 },
-  errorText: { fontFamily: fonts.body, color: '#c0392b', fontSize: 14 },
+  emptyTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
+  emptySub: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint },
+  errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, paddingHorizontal: 8 },
 });

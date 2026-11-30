@@ -1,0 +1,48 @@
+import { StyleSheet, View } from 'react-native';
+import CaloriesCard from './CaloriesCard';
+import MacroTile from './MacroTile';
+import MealsBySlot from './MealsBySlot';
+import { CALORIES_MACRO, type CaloriesDef, type MacroDef, macroGoal, trackedMacroDefs } from '../macros';
+import type { DailySummary, Goals } from '../types/api';
+
+// Calories card, tracked-macro tiles and the day's meals by slot — shared by
+// Today and History.
+export default function Dashboard({
+  summary,
+  goals,
+  onOpenMacro,
+}: {
+  summary: DailySummary;
+  goals: Goals;
+  onOpenMacro: (m: MacroDef | CaloriesDef) => void;
+}) {
+  const tracked = trackedMacroDefs(goals.tracked_macros);
+  return (
+    <>
+      <CaloriesCard
+        calories={summary.total.calories}
+        goal={goals.calorie_goal}
+        onPress={() => onOpenMacro(CALORIES_MACRO)}
+      />
+      {tracked.length > 0 && (
+        <View style={styles.grid}>
+          {tracked.map((m, i) => (
+            <MacroTile
+              key={m.key}
+              macro={m}
+              value={summary.total[m.key]}
+              goal={macroGoal(m, goals)}
+              fullWidth={tracked.length % 2 === 1 && i === tracked.length - 1}
+              onPress={() => onOpenMacro(m)}
+            />
+          ))}
+        </View>
+      )}
+      <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 10 },
+});
