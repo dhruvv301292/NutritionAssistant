@@ -142,24 +142,30 @@ type GoalTileProps = {
 
 function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = true, onToggle, onDec, onInc }: GoalTileProps) {
   const on = enabled;
-  const isCalories = !onToggle;
-  const lightTile = s.fg === colors.ink;
-  const fg = on ? s.fg : colors.textFaint;
-  const sub = on ? s.sub : colors.textFaint;
+  // Enabled tiles are a dark shade of the macro's colour, with the full
+  // colour on the outline and buttons and a lighter tint for text so it
+  // stays readable on the dark fill. Disabled tiles are flat grey.
+  const accent = s.chip;
+  // Calories (the only goal without a toggle) stays a solid white tile.
+  const solid = !onToggle;
+  const tileBg = solid ? colors.white : mix(accent, '#000000', 0.7);
+  const textColor = solid ? colors.ink : mix(accent, '#ffffff', 0.3);
+  const fg = on ? textColor : colors.textFaint;
+  const sub = on ? (solid ? colors.inkMuted : withAlpha(textColor, 0.75)) : colors.textFaint;
 
-  const trackBg = on ? (lightTile ? colors.ink : 'rgba(255,255,255,0.35)') : '#3a3a3c';
-  const knobBg = on ? (lightTile ? s.tileBg : colors.white) : colors.textFaint;
-  const minusBg = on ? (lightTile ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)') : colors.surfaceRaised;
-  const plusBg = on ? (isCalories ? colors.ink : colors.white) : colors.surfaceRaised;
-  const plusFg = on ? (isCalories ? colors.white : colors.ink) : colors.inkMuted;
-  const minusFg = on ? s.fg : colors.inkMuted;
+  const trackBg = on ? accent : '#3a3a3c';
+  const knobBg = on ? tileBg : colors.textFaint;
+  const minusBg = on ? (solid ? 'rgba(0,0,0,0.1)' : withAlpha(accent, 0.2)) : colors.surfaceRaised;
+  const minusFg = on ? (solid ? colors.ink : accent) : colors.inkMuted;
+  const plusBg = on ? (solid ? colors.ink : accent) : colors.surfaceRaised;
+  const plusFg = on ? (solid ? colors.white : s.chipFg) : colors.inkMuted;
 
   return (
     <View
       style={[
         styles.tile,
         fullWidth ? styles.full : styles.half,
-        { backgroundColor: on ? s.tileBg : colors.surface },
+        on ? { backgroundColor: tileBg, borderColor: accent } : { backgroundColor: colors.surface, borderColor: colors.surface },
       ]}
     >
       <View style={styles.tileTop}>
@@ -215,6 +221,18 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
   );
 }
 
+// Blend '#rrggbb' toward another colour; amount 0 = a, 1 = b.
+function mix(a: string, b: string, amount: number): string {
+  const ca = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const cb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return '#' + ca.map((v, i) => Math.round(v + (cb[i] - v) * amount).toString(16).padStart(2, '0')).join('');
+}
+
+// '#rrggbb' + opacity -> '#rrggbbaa'.
+function withAlpha(hex: string, alpha: number): string {
+  return hex + Math.round(alpha * 255).toString(16).padStart(2, '0');
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 12, paddingBottom: 12 },
@@ -222,7 +240,8 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   tile: {
     borderRadius: radius.lg,
-    padding: 16,
+    padding: 14, // + 2pt border = 16pt inset, as before
+    borderWidth: 2,
     minHeight: 178,
     justifyContent: 'space-between',
     gap: 10,
