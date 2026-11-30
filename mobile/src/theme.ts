@@ -17,35 +17,9 @@ export const colors = {
   danger: '#ff453a',
   backdrop: 'rgba(0,0,0,0.6)',
 
-  // Legacy token names from the previous "Organic" theme, mapped onto the
-  // dark palette so screens that haven't been restyled yet still render
-  // legibly. Remove each once nothing references it.
-  surfaceLegacy: '#1c1c1e',
-  accent: '#FF9F0A',
-  accent2: '#34C759',
+  accent: '#FF9F0A', // listening mic, review notes
+  accent2: '#34C759', // success
   divider: 'rgba(255,255,255,0.12)',
-  neutral100: '#1c1c1e',
-  neutral200: '#2c2c2e',
-  neutral300: '#3a3a3c',
-  neutral400: '#5c5c62',
-  neutral500: '#8e8e93',
-  neutral600: '#9a9aa0',
-  neutral700: '#c7c7cc',
-  neutral800: '#e5e5ea',
-  neutral900: '#ffffff',
-  accent100: '#2c2c2e',
-  accent200: '#3a3a3c',
-  accent300: '#ffc6a5',
-  accent400: '#f6a06b',
-  accent500: '#FF9F0A',
-  accent600: '#e07f00',
-  accent700: '#ffffff',
-  accent800: '#ffffff',
-  accent900: '#ffffff',
-  accent2_100: '#1c1c1e',
-  accent2_500: '#34C759',
-  accent2_700: '#34C759',
-  accent2_800: '#ffffff',
 } as const;
 
 export const fonts = {
@@ -54,11 +28,6 @@ export const fonts = {
   semiBold: 'InterTight_600SemiBold',
   bold: 'InterTight_700Bold',
   extraBold: 'InterTight_800ExtraBold',
-  // Legacy names kept for screens not yet restyled.
-  heading: 'InterTight_800ExtraBold',
-  body: 'InterTight_400Regular',
-  bodySemiBold: 'InterTight_600SemiBold',
-  bodyBold: 'InterTight_700Bold',
 } as const;
 
 export const radius = { sm: 8, md: 16, card: 22, lg: 28, sheet: 32, pill: 999 } as const;
@@ -69,8 +38,3 @@ export const space = { 1: 4, 2: 9, 3: 13, 4: 18, 6: 26, 8: 35 } as const;
 export function numberText(fontSize: number) {
   return { fontSize, fontVariant: ['tabular-nums' as const], letterSpacing: -0.03 * fontSize };
 }
-
-// The dark design relies on contrast rather than shadows; kept as no-ops so
-// existing `...shadow.x` spreads keep compiling until those files are
-// restyled.
-export const shadow = { sm: {}, md: {}, lg: {} } as const;

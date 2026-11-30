@@ -1,6 +1,9 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, radius, shadow } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts, radius } from '../theme';
 import { formatTime } from '../dateUtils';
+import { fmtNum, type CaloriesDef, type MacroDef } from '../macros';
+import { SheetCloseButton } from './AccountButton';
 import type { MealLog, Nutrition } from '../types/api';
 
 type MacroKey = keyof Nutrition;
@@ -8,11 +11,8 @@ type MacroKey = keyof Nutrition;
 type Props = {
   visible: boolean;
   onClose: () => void;
-  label: string;
-  macroKey: MacroKey;
-  unit: string;
+  macro: MacroDef | CaloriesDef;
   total: number;
-  color: string;
   meals: MealLog[];
 };
 
@@ -22,6 +22,7 @@ function itemName(item: MealLog['items'][number]): string {
 
 type ItemRow = { key: string; name: string; time: string; value: number };
 
+// One row per logged food that contributed to this macro, biggest first.
 function itemRows(meals: MealLog[], macroKey: MacroKey): ItemRow[] {
   const rows: ItemRow[] = [];
   for (const meal of meals) {
@@ -34,93 +35,90 @@ function itemRows(meals: MealLog[], macroKey: MacroKey): ItemRow[] {
   return rows.sort((a, b) => b.value - a.value);
 }
 
-export default function MacroBreakdownSheet({ visible, onClose, label, macroKey, unit, total, color, meals }: Props) {
-  const rows = itemRows(meals, macroKey);
+export default function MacroBreakdownSheet({ visible, onClose, macro, total, meals }: Props) {
+  const insets = useSafeAreaInsets();
+  const rows = itemRows(meals, macro.key);
+  const unit = macro.unit.trim();
+  const { chip, chipFg } = macro.style;
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={styles.sheet}>
         <View style={styles.header}>
-          <Text style={styles.title}>{label} breakdown</Text>
-          <Pressable onPress={onClose} style={styles.closeButton}>
-            <Text style={styles.closeButtonText}>✕</Text>
-          </Pressable>
+          <View style={styles.titleRow}>
+            <View style={[styles.dot, { backgroundColor: chip }]} />
+            <View>
+              <Text style={styles.title}>{macro.label}</Text>
+              <Text style={styles.subtitle}>
+                {fmtNum(total)} {unit} total
+              </Text>
+            </View>
+          </View>
+          <SheetCloseButton onPress={onClose} />
         </View>
 
-        <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
+        <ScrollView contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 16) + 14 }]}>
           {rows.length === 0 && <Text style={styles.emptyText}>Nothing logged yet.</Text>}
           {rows.map((row) => (
             <View key={row.key} style={styles.row}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.mealName}>{row.name}</Text>
-                <Text style={styles.mealTime}>{row.time}</Text>
+                <Text style={styles.name}>{row.name}</Text>
+                <Text style={styles.time}>{row.time}</Text>
               </View>
-              <Text style={[styles.mealValue, { color }]}>
-                {Math.round(row.value)}
-                {unit}
-              </Text>
+              <View style={[styles.amount, { backgroundColor: chip }]}>
+                <Text style={[styles.amountText, { color: chipFg }]}>
+                  {fmtNum(row.value)} {unit}
+                </Text>
+              </View>
             </View>
           ))}
         </ScrollView>
-
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Total</Text>
-          <Text style={styles.totalValue}>
-            {Math.round(total)}
-            {unit}
-          </Text>
-        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(32,30,29,0.4)' },
+  backdrop: { flex: 1, backgroundColor: colors.backdrop },
   sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     maxHeight: '70%',
-    backgroundColor: colors.bg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 18,
-    ...shadow.lg,
+    backgroundColor: colors.surfaceSunken,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
   },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  title: { fontFamily: fonts.heading, fontSize: 17, color: colors.text },
-  closeButton: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.pill,
-    backgroundColor: colors.neutral200,
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 16,
+    paddingRight: 16,
+    paddingBottom: 6,
+    paddingLeft: 20,
   },
-  closeButtonText: { fontFamily: fonts.body, fontSize: 14, color: colors.text },
-  emptyText: { fontFamily: fonts.body, fontSize: 13, color: colors.text, opacity: 0.5 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dot: { width: 14, height: 14, borderRadius: radius.pill },
+  title: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
+  subtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 1 },
+  list: { paddingHorizontal: 12, paddingTop: 10, gap: 8 },
+  emptyText: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint, padding: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     backgroundColor: colors.surface,
-    borderRadius: 18,
-    padding: 12,
+    borderRadius: radius.card,
+    paddingVertical: 13,
+    paddingRight: 14,
+    paddingLeft: 16,
   },
-  mealName: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.text },
-  mealTime: { fontFamily: fonts.body, fontSize: 11.5, color: colors.text, opacity: 0.5, marginTop: 2 },
-  mealValue: { fontFamily: fonts.heading, fontSize: 16 },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-    marginTop: 10,
-    paddingTop: 10,
-  },
-  totalLabel: { fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.text, opacity: 0.7 },
-  totalValue: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text },
+  name: { fontFamily: fonts.semiBold, fontSize: 15.5, color: colors.text },
+  time: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textMuted, marginTop: 1 },
+  amount: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill },
+  amountText: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
 });

@@ -129,11 +129,8 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
         <MacroBreakdownSheet
           visible={!!activeMacro}
           onClose={() => setActiveMacro(null)}
-          label={activeMacro.label}
-          macroKey={activeMacro.key}
-          unit={activeMacro.unit}
+          macro={activeMacro}
           total={summary.total[activeMacro.key]}
-          color={activeMacro.color}
           meals={summary.meals}
         />
       )}

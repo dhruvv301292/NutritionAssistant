@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../auth/AuthContext';
 import { useGoogleSignIn } from '../auth/googleSignIn';
-import { colors, fonts, radius, shadow } from '../theme';
+import { AntDesign } from '@expo/vector-icons';
+import { colors, fonts, radius } from '../theme';
 
 export default function LoginScreen() {
   const { signInWithGoogleIdToken, signInWithAppleIdToken } = useAuth();
@@ -52,31 +53,42 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
+      <View style={styles.hero}>
+        <View style={styles.mosaic}>
+          {MOSAIC.map((c, i) => (
+            <View key={i} style={[styles.mosaicTile, { backgroundColor: c }]} />
+          ))}
+        </View>
         <Text style={styles.title}>NutriChat</Text>
-        <Text style={styles.subtitle}>Log meals in plain English, track your macros.</Text>
+        <Text style={styles.subtitle}>Log meals in plain English.{'\n'}Track every macro.</Text>
+      </View>
 
-        <Pressable
-          style={[styles.button, shadow.md]}
-          disabled={!request || signingIn}
-          onPress={() => promptAsync()}
-        >
-          {signingIn ? (
-            <ActivityIndicator color={colors.bg} />
-          ) : (
-            <Text style={styles.buttonText}>Continue with Google</Text>
-          )}
-        </Pressable>
-
+      <View style={styles.actions}>
         {Platform.OS === 'ios' && (
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
             cornerRadius={radius.pill}
             style={styles.appleButton}
             onPress={handleApplePress}
           />
         )}
+
+        <Pressable
+          style={({ pressed }) => [styles.googleButton, pressed && { opacity: 0.8 }]}
+          disabled={!request || signingIn}
+          onPress={() => promptAsync()}
+          accessibilityRole="button"
+        >
+          {signingIn ? (
+            <ActivityIndicator color={colors.text} />
+          ) : (
+            <>
+              <AntDesign name="google" size={18} color={colors.text} />
+              <Text style={styles.googleText}>Continue with Google</Text>
+            </>
+          )}
+        </Pressable>
 
         {error && <Text style={styles.errorText}>{error}</Text>}
       </View>
@@ -84,20 +96,27 @@ export default function LoginScreen() {
   );
 }
 
+// Macro colours from the dashboard tiles, as a small brand mark.
+const MOSAIC = ['#ffffff', '#2563EB', '#34C759', '#FF9F0A', '#FFD60A', '#b5654b'];
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, gap: 10 },
-  title: { fontFamily: fonts.heading, fontSize: 36, color: colors.text, marginBottom: 4 },
-  subtitle: { fontFamily: fonts.body, fontSize: 14, color: colors.text, opacity: 0.6, textAlign: 'center', marginBottom: 28 },
-  button: {
-    backgroundColor: colors.accent,
+  hero: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
+  mosaic: { flexDirection: 'row', flexWrap: 'wrap', width: 3 * 30 + 2 * 6, gap: 6, marginBottom: 28 },
+  mosaicTile: { width: 30, height: 30, borderRadius: 10 },
+  title: { fontFamily: fonts.extraBold, fontSize: 48, letterSpacing: -1.6, lineHeight: 52, color: colors.text },
+  subtitle: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 25, color: colors.textMuted, marginTop: 10 },
+  actions: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
+  appleButton: { width: '100%', height: 54 },
+  googleButton: {
+    height: 54,
     borderRadius: radius.pill,
-    paddingVertical: 14,
-    paddingHorizontal: 28,
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
     alignItems: 'center',
-    minWidth: 220,
+    justifyContent: 'center',
+    gap: 10,
   },
-  buttonText: { color: colors.bg, fontFamily: fonts.heading, fontSize: 15 },
-  appleButton: { width: 220, height: 48, marginTop: 10 },
-  errorText: { fontFamily: fonts.body, color: '#c0392b', fontSize: 13, marginTop: 12 },
+  googleText: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
+  errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, textAlign: 'center', marginTop: 4 },
 });
