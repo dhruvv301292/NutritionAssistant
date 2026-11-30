@@ -437,7 +437,7 @@ Day 33:
 
 Resume bullets:
 - Built a full-stack AI nutrition assistant (React/TypeScript, Go, PostgreSQL) that parses natural-language meal logs (e.g. "230g chicken thighs and a Quest shake") into calculated calories, protein, carbs, fat, and fiber, with a chat UI and structured logging form sharing one backend nutrition engine.
-- Designed a Go nutrition engine with a repository/service architecture, typed domain models, unit conversion (weight and count-based foods via a stored grams-per-unit reference), and Postgres trigram (pg_trgm) fuzzy food matching with similarity-gap ambiguity detection.
+- Designed a Go nutrition engine with a repository/service architecture, typed domain models, a per-100 g/ml food model with piece- and serving-based unit conversion, per-user food versions enforced by Postgres partial unique indexes, and owner-aware pg_trgm fuzzy matching with similarity-gap ambiguity detection.
 - Implemented concurrent multi-ingredient resolution in Go using goroutines and errgroup, resolving each ingredient in a meal independently while preserving result order; covered with unit and race-detector tests (go test -race).
 - Integrated the Anthropic Claude API using tool-use with an enum-constrained JSON schema to convert free-form meal text into validated structured requests, keeping all nutrition math deterministic and outside the LLM's responsibility.
 - Implemented meal logging with transactional saves, daily nutrition summaries computed from live (non-snapshotted) food data, and a clarification flow that surfaces ambiguous or unmatched ingredients to the user instead of guessing.
