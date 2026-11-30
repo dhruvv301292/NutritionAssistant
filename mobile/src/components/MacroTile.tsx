@@ -19,6 +19,10 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Pr
       ? `${fmtNum(left)} ${macro.unit}${macro.key === 'sodium' ? ' under limit' : ' left'}`
       : `${fmtNum(-left)} ${macro.unit} over`) + ` · of ${fmtNum(goal)}`;
   const pct = goal > 0 ? (value / goal) * 100 : 0;
+  // Fixed sizes rather than adjustsFontSizeToFit: that measures while a
+  // pager page is still off-screen (width 0) and shrinks the text to nothing.
+  // Half-width tiles step down for longer values like "150g".
+  const valueText = `${fmtNum(value)}${macro.unit}`;
 
   return (
     <Pressable
@@ -34,9 +38,8 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Pr
         </Text>
       </View>
       <View style={styles.bottomRow}>
-        <Text style={[styles.value, { color: s.fg }]} numberOfLines={1} adjustsFontSizeToFit>
-          {fmtNum(value)}
-          {macro.unit}
+        <Text style={[styles.value, valueText.length > 3 && !fullWidth && styles.valueSmall, { color: s.fg }]} numberOfLines={1}>
+          {valueText}
         </Text>
         <ProgressRing size={58} radius={24} strokeWidth={4} pct={pct} color={s.ring} discColor={colors.white}>
           {s.icon && (
@@ -68,4 +71,5 @@ const styles = StyleSheet.create({
   sub: { fontFamily: fonts.medium, fontSize: 13, marginTop: 2 },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
   value: { flexShrink: 1, fontFamily: fonts.extraBold, ...numberText(38), lineHeight: 40 },
+  valueSmall: { ...numberText(30), lineHeight: 34 },
 });
