@@ -136,7 +136,7 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 	}
 	system.CacheControl = anthropic.NewCacheControlEphemeralParam()
 
-	webSearch := anthropic.ToolUnionParam{OfWebSearchTool20250305: &anthropic.WebSearchTool20250305Param{
+	webSearch := anthropic.ToolUnionParam{OfWebSearchTool20260209: &anthropic.WebSearchTool20260209Param{
 		MaxUses: anthropic.Int(3),
 	}}
 
@@ -152,8 +152,10 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 	// within this single request/response; no manual tool-result loop
 	// needed here.
 	params := anthropic.MessageNewParams{
-		Model:     anthropic.ModelClaudeSonnet4_5,
-		MaxTokens: 2048,
+		// claude-sonnet-4-5 was retired 2026-11-30. Sonnet 5.5 thinks by
+		// default and thinking tokens count against MaxTokens, hence 16000.
+		Model:     "claude-sonnet-5-5",
+		MaxTokens: 16000,
 		System:    []anthropic.TextBlockParam{system},
 		Tools:     []anthropic.ToolUnionParam{tool, webSearch},
 		Messages: []anthropic.MessageParam{
@@ -175,8 +177,13 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 	// forcing the tool directly with no web_search available — worse
 	// accuracy for that one retry, but still correct behavior (an
 	// estimate) rather than a hard failure on what's now the primary path.
-	params.ToolChoice = anthropic.ToolChoiceParamOfTool(estimateNutritionToolName)
+	// Sonnet 5.5 rejects forced tool_choice (tool/any) with a 400, so the
+	// retry keeps auto but leaves our tool as the only one available and
+	// says so in the user message.
 	params.Tools = []anthropic.ToolUnionParam{tool}
+	params.Messages = []anthropic.MessageParam{
+		anthropic.NewUserMessage(anthropic.NewTextBlock(userText + "\n\nCall " + estimateNutritionToolName + " now with your best estimate.")),
+	}
 	message, err = c.anthropic.Messages.New(ctx, params)
 	if err != nil {
 		return NutritionEstimate{}, fmt.Errorf("anthropic request failed: %w", err)
