@@ -1,5 +1,5 @@
 import { getStoredToken } from '../auth/tokenStorage';
-import type { ChatMealResponse, DailySummary, Food, Goals, MealLog, NutritionEstimate, Slot, User } from '../types/api';
+import type { ChatMealResponse, DailySummary, Food, FoodForm, Goals, MealLog, Nutrition, Slot, User } from '../types/api';
 
 // Defaults to the deployed backend so the app works without any local setup.
 // For local backend development, set EXPO_PUBLIC_API_BASE_URL to your
@@ -54,14 +54,25 @@ export function chatMeal(text: string): Promise<ChatMealResponse> {
   return request('/chat/meal', { method: 'POST', body: JSON.stringify({ text }) });
 }
 
+// Each item is a saved food or an unsaved draft; quantity is in that
+// food's basis unit (g or ml).
 export function saveMeal(
-  items: { food_name: string; quantity: number; unit: string; brand?: string }[],
+  items: ({ food_id: number; quantity: number } | { draft: Food; quantity: number })[],
   slot: Slot
 ): Promise<MealLog> {
-  return request('/meals', {
-    method: 'POST',
-    body: JSON.stringify({ slot, items }),
-  });
+  return request('/meals', { method: 'POST', body: JSON.stringify({ slot, items }) });
+}
+
+// Values editor Save: label values for one serving, applied to a saved food
+// (base_food_id) or an unsaved draft. Returns the user's own food.
+export function saveFoodValues(req: {
+  base_food_id?: number;
+  draft?: Food;
+  form: FoodForm;
+  serving_size: number;
+  per_serving: Nutrition;
+}): Promise<Food> {
+  return request('/foods/values', { method: 'PUT', body: JSON.stringify(req) });
 }
 
 export function deleteMeal(mealId: number): Promise<void> {
@@ -82,12 +93,4 @@ export function getGoals(): Promise<Goals> {
 
 export function putGoals(goals: Goals): Promise<Goals> {
   return request('/goals', { method: 'PUT', body: JSON.stringify(goals) });
-}
-
-export function estimateFood(name: string, brand?: string): Promise<NutritionEstimate> {
-  return request('/foods/estimate', { method: 'POST', body: JSON.stringify({ name, brand }) });
-}
-
-export function createFood(estimate: NutritionEstimate): Promise<Food> {
-  return request('/foods', { method: 'POST', body: JSON.stringify(estimate) });
 }

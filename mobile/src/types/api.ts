@@ -1,3 +1,8 @@
+export type FoodForm = 'solid' | 'liquid';
+export type BasisUnit = 'g' | 'ml';
+
+// Nutrient values are per 100 g (solid) or per 100 ml (liquid).
+// owner_user_id is set only on a user's own food.
 export type Food = {
   id: number;
   name: string;
@@ -8,9 +13,14 @@ export type Food = {
   fat: number;
   fiber: number;
   sodium: number;
-  unit: string;
+  form: FoodForm;
+  unit: BasisUnit;
   unitquantity: number;
-  grams_per_unit?: number;
+  serving_size?: number;
+  piece_size?: number;
+  source: 'llm' | 'usda' | 'fatsecret' | 'user';
+  owner_user_id?: number;
+  based_on_food_id?: number;
 };
 
 export type Nutrition = {
@@ -22,17 +32,32 @@ export type Nutrition = {
   sodium: number;
 };
 
+// One option for an ambiguous item, with the amount already converted.
+export type Candidate = {
+  food: Food;
+  quantity: number;
+  unit: BasisUnit;
+  nutrition?: Nutrition;
+  error?: string;
+};
+
+// quantity/unit are in the food's basis (g or ml); parsed_* is what the
+// user said. matched_food = saved food, draft = unsaved AI food,
+// candidates = ambiguous.
 export type ItemResult = {
   food_name: string;
   brand?: string;
   quantity: number;
-  unit: string;
+  unit: BasisUnit | '';
+  parsed_quantity: number;
+  parsed_unit: string;
   matched_food?: Food;
+  draft?: Food;
   nutrition?: Nutrition;
   ambiguous: boolean;
-  candidates?: Food[];
+  candidates?: Candidate[];
   error?: string;
-  unconfirmed_food?: Food;
+  error_kind?: 'unit_conversion' | 'not_found' | 'lookup_failed';
 };
 
 export type CalculateResponse = {
@@ -91,24 +116,6 @@ export type Goals = {
   fiber_goal: number;
   sodium_goal: number;
   tracked_macros: TrackedMacro[];
-};
-
-export type NutritionEstimate = {
-  name: string;
-  brand?: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  fiber: number;
-  sodium: number;
-  unit: string;
-  unitquantity: number;
-  // Only meaningful when unit is 'count' — how many grams a single one of
-  // that count-based unit weighs (e.g. one slice of bread). User-editable
-  // so an AI estimate that assumed the wrong serving weight can be
-  // corrected before it's saved to the foods table.
-  grams_per_unit?: number;
 };
 
 export type User = {
