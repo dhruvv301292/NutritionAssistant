@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 )
@@ -69,7 +70,10 @@ func (s *Service) SaveValues(ctx context.Context, userID int, req SaveValuesRequ
 	v := Values{Form: req.Form, ServingSize: &serving, Per100: per100}
 
 	if req.Draft != nil {
-		v.PieceSize = req.Draft.PieceSize
+		if strings.TrimSpace(req.Draft.Name) == "" {
+			return nutrition.Food{}, fmt.Errorf("%w: draft needs a name", ErrInvalidValues)
+		}
+		v.PieceSize = positiveOrNil(req.Draft.PieceSize)
 		return s.repo.InsertUserOnly(ctx, userID, req.Draft.Name, req.Draft.Brand, v)
 	}
 
@@ -91,14 +95,35 @@ func (s *Service) SaveValues(ctx context.Context, userID int, req SaveValuesRequ
 	}
 }
 
-// CreateShared saves an unedited draft as a shared food. Source defaults to
-// "llm" when the draft doesn't say.
+// providerSources are the only sources a shared food may have.
+var providerSources = map[string]bool{"llm": true, "usda": true, "fatsecret": true}
+
+// positiveOrNil drops a size that isn't > 0 (models often send 0 for "none";
+// the DB requires sizes > 0).
+func positiveOrNil(v *float64) *float64 {
+	if v == nil || !(*v > 0) {
+		return nil
+	}
+	return v
+}
+
+// CreateShared saves an unedited draft as a shared food, visible to every
+// user, so it validates what the client sent: a name, non-negative
+// nutrients, a provider source (anything else becomes "llm"), and sizes > 0.
 func (s *Service) CreateShared(ctx context.Context, draft nutrition.Food) (nutrition.Food, error) {
-	if draft.Source == "" {
+	if strings.TrimSpace(draft.Name) == "" {
+		return nutrition.Food{}, fmt.Errorf("%w: draft needs a name", ErrInvalidValues)
+	}
+	if draft.Calories < 0 || draft.Protein < 0 || draft.Carbs < 0 || draft.Fat < 0 || draft.Fiber < 0 || draft.Sodium < 0 {
+		return nutrition.Food{}, fmt.Errorf("%w: nutrients cannot be negative", ErrInvalidValues)
+	}
+	if !providerSources[draft.Source] {
 		draft.Source = "llm"
 	}
 	if draft.Form != nutrition.FormLiquid {
 		draft.Form = nutrition.FormSolid
 	}
+	draft.PieceSize = positiveOrNil(draft.PieceSize)
+	draft.ServingSize = positiveOrNil(draft.ServingSize)
 	return s.repo.InsertShared(ctx, draft)
 }

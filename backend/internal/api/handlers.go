@@ -196,7 +196,7 @@ func (h *Handler) SaveMeal(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(saved)
 	case errors.Is(err, meals.ErrInvalidSlot), errors.Is(err, meals.ErrNoItems),
 		errors.Is(err, meals.ErrInvalidQuantity), errors.Is(err, meals.ErrInvalidItem),
-		errors.Is(err, foods.ErrFoodNotVisible):
+		errors.Is(err, foods.ErrFoodNotVisible), errors.Is(err, foods.ErrInvalidValues):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
 		log.Printf("save meal: %v", err)

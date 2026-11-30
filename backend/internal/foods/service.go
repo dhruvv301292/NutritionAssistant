@@ -95,8 +95,8 @@ func (s *Service) FetchExternal(ctx context.Context, query, brand string) *nutri
 			Form:         form,
 			Unit:         nutrition.UnitForForm(form),
 			UnitQuantity: 100,
-			ServingSize:  result.ServingSize,
-			PieceSize:    result.PieceSize,
+			ServingSize:  positiveOrNil(result.ServingSize),
+			PieceSize:    positiveOrNil(result.PieceSize),
 			Source:       result.Source,
 		}
 		if brand != "" {

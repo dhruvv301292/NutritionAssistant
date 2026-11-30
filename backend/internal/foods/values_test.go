@@ -172,3 +172,73 @@ func TestCreateShared_DefaultsSourceToLLM(t *testing.T) {
 		t.Errorf("calls %v source %q, want InsertShared with source llm", st.calls, got.Source)
 	}
 }
+
+func TestCreateShared_DropsNonPositiveSizes(t *testing.T) {
+	s, _ := newTestService(nil)
+	zero, neg := 0.0, -5.0
+	got, err := s.CreateShared(context.Background(), nutrition.Food{Name: "Rice", Form: nutrition.FormSolid, PieceSize: &zero, ServingSize: &neg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PieceSize != nil || got.ServingSize != nil {
+		t.Errorf("sizes = %v/%v, want nil (DB requires > 0)", got.PieceSize, got.ServingSize)
+	}
+}
+
+func TestCreateShared_RejectsNegativeNutrient(t *testing.T) {
+	s, st := newTestService(nil)
+	_, err := s.CreateShared(context.Background(), nutrition.Food{Name: "Chicken Breast", Calories: -10})
+	if !errors.Is(err, ErrInvalidValues) {
+		t.Errorf("err = %v, want ErrInvalidValues", err)
+	}
+	if len(st.calls) != 0 {
+		t.Errorf("nothing should be written, got %v", st.calls)
+	}
+}
+
+func TestCreateShared_RejectsEmptyName(t *testing.T) {
+	s, _ := newTestService(nil)
+	if _, err := s.CreateShared(context.Background(), nutrition.Food{Name: "  "}); !errors.Is(err, ErrInvalidValues) {
+		t.Errorf("err = %v, want ErrInvalidValues", err)
+	}
+}
+
+func TestCreateShared_NonProviderSourceBecomesLLM(t *testing.T) {
+	s, _ := newTestService(nil)
+	got, err := s.CreateShared(context.Background(), nutrition.Food{Name: "Egg", Source: "user"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Source != "llm" {
+		t.Errorf("source = %q, want llm (shared foods only come from providers)", got.Source)
+	}
+}
+
+func TestSaveValues_DraftZeroPieceSizeDropped(t *testing.T) {
+	s, st := newTestService(nil)
+	zero := 0.0
+	req := labelReq()
+	req.Draft = &nutrition.Food{Name: "Rice", PieceSize: &zero}
+	if _, err := s.SaveValues(context.Background(), 1, req); err != nil {
+		t.Fatal(err)
+	}
+	if st.last.PieceSize != nil {
+		t.Errorf("piece size = %v, want nil", *st.last.PieceSize)
+	}
+}
+
+type fakeProvider struct{ result *ExternalResult }
+
+func (p fakeProvider) Lookup(context.Context, string) (*ExternalResult, error) { return p.result, nil }
+
+func TestFetchExternal_DropsZeroSizes(t *testing.T) {
+	zero := 0.0
+	s := &Service{providers: []ExternalLookup{fakeProvider{&ExternalResult{Name: "Rice", Form: "solid", PieceSize: &zero, ServingSize: &zero, Source: "llm"}}}}
+	draft := s.FetchExternal(context.Background(), "rice", "")
+	if draft == nil {
+		t.Fatal("expected a draft")
+	}
+	if draft.PieceSize != nil || draft.ServingSize != nil {
+		t.Errorf("sizes = %v/%v, want nil", draft.PieceSize, draft.ServingSize)
+	}
+}

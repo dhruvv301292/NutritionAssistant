@@ -71,6 +71,29 @@ func isAmbiguous(candidates []foods.ScoredFood) bool {
 	return len(candidates) > 1 && candidates[0].Similarity-candidates[1].Similarity < ambiguityGap
 }
 
+// preferOwn applies the spec's lookup order (the user's own foods first):
+// when any of the user's foods scores within ambiguityGap of the best
+// candidate, only the user's foods are kept. A user-only food doesn't hide
+// a same-name shared food in SQL (only copies do), so without this the two
+// would tie and show as two identical "pick one" choices.
+func preferOwn(candidates []foods.ScoredFood, userID int) []foods.ScoredFood {
+	if len(candidates) == 0 {
+		return candidates
+	}
+	top := candidates[0].Similarity
+	var own []foods.ScoredFood
+	for _, c := range candidates {
+		if c.Food.OwnerUserID != nil && *c.Food.OwnerUserID == userID && top-c.Similarity < ambiguityGap {
+			own = append(own, c)
+		}
+	}
+	if len(own) == 0 {
+		return candidates
+	}
+	return own
+}
+
+
 // searchQuery builds the food name used for the brand-agnostic path (no
 // brand on the item) and for external/LLM lookups. Preparation is folded in
 // since raw vs. cooked nutrition profiles differ meaningfully; see the
@@ -116,6 +139,7 @@ func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest)
 	if len(candidates) == 0 {
 		return m.fallbackToDraft(ctx, result, item, query, "")
 	}
+	candidates = preferOwn(candidates, userID)
 
 	if isAmbiguous(candidates) {
 		return ambiguous(result, candidates, item)
@@ -236,6 +260,7 @@ func (m *Matcher) resolveBrandedItem(ctx context.Context, userID int, item ItemR
 	if len(verified) == 0 {
 		return m.fallbackToDraft(ctx, result, item, brand+" "+productName, brand)
 	}
+	verified = preferOwn(verified, userID)
 
 	if isAmbiguous(verified) {
 		return ambiguous(result, verified, item)

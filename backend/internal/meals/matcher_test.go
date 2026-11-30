@@ -385,3 +385,36 @@ func TestMatcher_AmbiguousCandidatesCarryConvertedQuantity(t *testing.T) {
 		}
 	}
 }
+
+func TestMatcher_OwnFoodBeatsSameNameShared(t *testing.T) {
+	owner := 1
+	own := per100Solid(20, "Oat Milk", 45)
+	own.OwnerUserID = &owner
+	shared := per100Solid(21, "Oat Milk", 60)
+	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{
+		"oat milk": {{Food: own, Similarity: 1.0}, {Food: shared, Similarity: 1.0}},
+	}}
+	matcher := &Matcher{foodService: fake}
+
+	r := matcher.ResolveItems(context.Background(), 1, []ItemRequest{{FoodName: "oat milk", Quantity: 100, Unit: "g"}})[0]
+
+	if r.Ambiguous || r.MatchedFood == nil || r.MatchedFood.ID != 20 {
+		t.Errorf("got ambiguous=%v matched=%+v, want the user's own food 20", r.Ambiguous, r.MatchedFood)
+	}
+}
+
+func TestMatcher_OwnFoodFarBehindDoesNotWin(t *testing.T) {
+	owner := 1
+	own := per100Solid(20, "Oat Cookies", 450)
+	own.OwnerUserID = &owner
+	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{
+		"oat milk": {{Food: per100Solid(21, "Oat Milk", 60), Similarity: 1.0}, {Food: own, Similarity: 0.45}},
+	}}
+	matcher := &Matcher{foodService: fake}
+
+	r := matcher.ResolveItems(context.Background(), 1, []ItemRequest{{FoodName: "oat milk", Quantity: 100, Unit: "g"}})[0]
+
+	if r.MatchedFood == nil || r.MatchedFood.ID != 21 {
+		t.Errorf("matched %+v, want shared 21 (own food is a much worse match)", r.MatchedFood)
+	}
+}

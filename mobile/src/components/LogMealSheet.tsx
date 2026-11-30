@@ -27,6 +27,7 @@ import MealResultCard from './MealResultCard';
 import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
 import { mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
+import { createInFlight } from '../inFlight';
 import { SheetCloseButton } from './AccountButton';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 
@@ -67,6 +68,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const [slot, setSlot] = useState<Slot>(() => suggestedSlot(new Date()));
   const textInputRef = useRef<TextInput>(null);
   const [editing, setEditing] = useState<Editing>(null);
+  const logGuard = useRef(createInFlight()).current;
 
   useSpeechRecognitionEvent('start', () => setListening(true));
   useSpeechRecognitionEvent('end', () => setListening(false));
@@ -114,6 +116,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   }
 
   async function handleLogMeal(index: number, entry: AssistantEntry) {
+    if (!logGuard.start(index)) return; // ignore a double tap while saving
     updateEntry(index, (e) => ({ ...e, saving: true }));
     try {
       const items = entry.rows.map((r) =>
@@ -125,6 +128,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     } catch {
       updateEntry(index, (e) => ({ ...e, saving: false }));
       setEntries((prev) => [...prev, { role: 'error', text: 'Could not save the meal.' }]);
+    } finally {
+      logGuard.finish(index);
     }
   }
 
