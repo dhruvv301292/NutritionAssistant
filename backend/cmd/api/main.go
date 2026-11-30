@@ -40,16 +40,17 @@ func (p aiEstimatorProvider) Lookup(ctx context.Context, query string) (*foods.E
 		return nil, err
 	}
 	return &foods.ExternalResult{
-		Name:            estimate.Name,
-		Calories:        estimate.Calories,
-		Protein:         estimate.Protein,
-		Carbs:           estimate.Carbs,
-		Fat:             estimate.Fat,
-		Fiber:           estimate.Fiber,
-		Sodium:          estimate.Sodium,
-		Unit:            estimate.Unit,
-		UnitQuantity:    estimate.UnitQuantity,
-		GramsPerServing: estimate.GramsPerUnit,
+		Name:        estimate.Name,
+		Calories:    estimate.Calories,
+		Protein:     estimate.Protein,
+		Carbs:       estimate.Carbs,
+		Fat:         estimate.Fat,
+		Fiber:       estimate.Fiber,
+		Sodium:      estimate.Sodium,
+		Form:        estimate.Form,
+		ServingSize: estimate.ServingSize,
+		PieceSize:   estimate.PieceSize,
+		Source:      "llm",
 	}, nil
 }
 

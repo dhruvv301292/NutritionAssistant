@@ -3,6 +3,7 @@ package meals
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/dhruvv301292/nutrichat/internal/foods"
@@ -17,16 +18,26 @@ type fakeSearcher struct {
 	brandedByBrand  map[string][]foods.ScoredFood
 	externalByQuery map[string]*nutrition.Food
 	err             error
+	mu              sync.Mutex
+	seenUserIDs     []int
 }
 
-func (f *fakeSearcher) Resolve(_ context.Context, query string) ([]foods.ScoredFood, error) {
+func (f *fakeSearcher) record(userID int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.seenUserIDs = append(f.seenUserIDs, userID)
+}
+
+func (f *fakeSearcher) Resolve(_ context.Context, userID int, query string) ([]foods.ScoredFood, error) {
+	f.record(userID)
 	if f.err != nil {
 		return nil, f.err
 	}
 	return f.byQuery[query], nil
 }
 
-func (f *fakeSearcher) ResolveBranded(_ context.Context, brand, _ string) ([]foods.ScoredFood, error) {
+func (f *fakeSearcher) ResolveBranded(_ context.Context, userID int, brand, _ string) ([]foods.ScoredFood, error) {
+	f.record(userID)
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -48,12 +59,18 @@ func (f *fakeVerifier) VerifyBrandMatch(_ context.Context, _, _, _, _ string) (b
 	return f.verdict, f.err
 }
 
-func chickenThigh() nutrition.Food {
-	return nutrition.Food{ID: 1, Name: "Chicken Thigh, Raw", Unit: "grams", UnitQuantity: 112, Calories: 145}
+func per100Solid(id int, name string, kcal float64) nutrition.Food {
+	return nutrition.Food{ID: id, Name: name, Form: nutrition.FormSolid, Unit: nutrition.UnitG, UnitQuantity: 100, Calories: kcal}
 }
 
-func chickenBreast() nutrition.Food {
-	return nutrition.Food{ID: 2, Name: "Chicken Breast, Raw", Unit: "grams", UnitQuantity: 100, Calories: 120}
+func chickenThigh() nutrition.Food  { return per100Solid(1, "Chicken Thigh, Raw", 130) }
+func chickenBreast() nutrition.Food { return per100Solid(2, "Chicken Breast, Raw", 120) }
+
+func egg() nutrition.Food {
+	e := per100Solid(3, "Egg", 143)
+	piece := 50.0
+	e.PieceSize = &piece
+	return e
 }
 
 func TestIsAmbiguous_SingleCandidateNeverAmbiguous(t *testing.T) {
@@ -84,19 +101,19 @@ func TestIsAmbiguous_CloseScoresAreAmbiguous(t *testing.T) {
 
 func TestMatcher_ResolveItems_PreservesInputOrder(t *testing.T) {
 	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{
-		"egg":     {{Food: nutrition.Food{ID: 3, Name: "Egg", Unit: "count", UnitQuantity: 1, Calories: 80}, Similarity: 0.9}},
+		"egg":     {{Food: egg(), Similarity: 0.9}},
 		"chicken": {{Food: chickenThigh(), Similarity: 0.9}},
 		"rice":    {}, // no match on purpose
 	}}
 	matcher := &Matcher{foodService: fake}
 
 	items := []ItemRequest{
-		{FoodName: "chicken", Quantity: 230, Unit: "grams"},
-		{FoodName: "rice", Quantity: 150, Unit: "grams"},
+		{FoodName: "chicken", Quantity: 230, Unit: "g"},
+		{FoodName: "rice", Quantity: 150, Unit: "g"},
 		{FoodName: "egg", Quantity: 2, Unit: "count"},
 	}
 
-	results := matcher.ResolveItems(context.Background(), items)
+	results := matcher.ResolveItems(context.Background(), 1, items)
 
 	if len(results) != 3 {
 		t.Fatalf("expected 3 results, got %d", len(results))
@@ -121,8 +138,8 @@ func TestMatcher_ResolveItems_AmbiguousItemReportsCandidates(t *testing.T) {
 	}}
 	matcher := &Matcher{foodService: fake}
 
-	results := matcher.ResolveItems(context.Background(), []ItemRequest{
-		{FoodName: "chicken", Quantity: 100, Unit: "grams"},
+	results := matcher.ResolveItems(context.Background(), 1, []ItemRequest{
+		{FoodName: "chicken", Quantity: 100, Unit: "g"},
 	})
 
 	if !results[0].Ambiguous {
@@ -140,8 +157,8 @@ func TestMatcher_ResolveItems_LookupErrorSurfacedPerItem(t *testing.T) {
 	fake := &fakeSearcher{err: errors.New("connection refused")}
 	matcher := &Matcher{foodService: fake}
 
-	results := matcher.ResolveItems(context.Background(), []ItemRequest{
-		{FoodName: "chicken", Quantity: 100, Unit: "grams"},
+	results := matcher.ResolveItems(context.Background(), 1, []ItemRequest{
+		{FoodName: "chicken", Quantity: 100, Unit: "g"},
 	})
 
 	if results[0].Error == "" {
@@ -149,32 +166,32 @@ func TestMatcher_ResolveItems_LookupErrorSurfacedPerItem(t *testing.T) {
 	}
 }
 
-func TestMatcher_ResolveItems_ExternalMatchIsUnconfirmedNotAutoTrusted(t *testing.T) {
-	externalFood := &nutrition.Food{Name: "CHICKEN WINGS", Unit: "grams", UnitQuantity: 100, Calories: 283}
+func TestMatcher_ResolveItems_ExternalMatchIsDraftNotAutoTrusted(t *testing.T) {
+	externalFood := &nutrition.Food{Name: "CHICKEN WINGS", Form: nutrition.FormSolid, Unit: "g", UnitQuantity: 100, Calories: 283}
 	fake := &fakeSearcher{
 		byQuery:         map[string][]foods.ScoredFood{}, // nothing in "our" DB
 		externalByQuery: map[string]*nutrition.Food{"chicken wings": externalFood},
 	}
 	matcher := &Matcher{foodService: fake}
 
-	results := matcher.ResolveItems(context.Background(), []ItemRequest{
-		{FoodName: "chicken wings", Quantity: 100, Unit: "grams"},
+	results := matcher.ResolveItems(context.Background(), 1, []ItemRequest{
+		{FoodName: "chicken wings", Quantity: 100, Unit: "g"},
 	})
 
-	if results[0].UnconfirmedFood == nil {
-		t.Fatal("expected an unconfirmed food from the external provider")
+	if results[0].Draft == nil {
+		t.Fatal("expected a draft food from the external provider")
 	}
-	if results[0].UnconfirmedFood.Name != "CHICKEN WINGS" {
-		t.Errorf("unexpected unconfirmed food: %+v", results[0].UnconfirmedFood)
+	if results[0].Draft.Name != "CHICKEN WINGS" {
+		t.Errorf("unexpected draft: %+v", results[0].Draft)
 	}
-	// The whole point: an external hit must never be auto-trusted as a
-	// match — no calculated nutrition, no MatchedFood, until a human
-	// confirms it via the Create endpoint.
+	// An external hit is never a saved match: it stays a draft (saved only
+	// when the meal is logged or the user edits it), though its nutrition
+	// is shown so the user can check it.
 	if results[0].MatchedFood != nil {
 		t.Error("external match should not be treated as a confirmed MatchedFood")
 	}
-	if results[0].Nutrition != nil {
-		t.Error("external match should not have calculated nutrition before confirmation")
+	if results[0].Nutrition == nil || results[0].Nutrition.Calories != 283 {
+		t.Errorf("draft nutrition = %+v, want 283 kcal for 100 g", results[0].Nutrition)
 	}
 	if results[0].Error != "" {
 		t.Errorf("expected no error for an external match awaiting confirmation, got %q", results[0].Error)
@@ -183,12 +200,18 @@ func TestMatcher_ResolveItems_ExternalMatchIsUnconfirmedNotAutoTrusted(t *testin
 
 func questShake() nutrition.Food {
 	brand := "Quest"
-	return nutrition.Food{ID: 5, Name: "Protein Shake", Brand: &brand, Unit: "count", UnitQuantity: 1, Calories: 160}
+	f := nutrition.Food{ID: 5, Name: "Protein Shake", Brand: &brand, Form: nutrition.FormLiquid, Unit: "ml", UnitQuantity: 100, Calories: 50}
+	piece := 325.0
+	f.PieceSize = &piece
+	return f
 }
 
 func optimumShake() nutrition.Food {
 	brand := "Optimum Nutrition"
-	return nutrition.Food{ID: 6, Name: "Protein Shake", Brand: &brand, Unit: "count", UnitQuantity: 1, Calories: 140}
+	f := nutrition.Food{ID: 6, Name: "Protein Shake", Brand: &brand, Form: nutrition.FormLiquid, Unit: "ml", UnitQuantity: 100, Calories: 45}
+	piece := 325.0
+	f.PieceSize = &piece
+	return f
 }
 
 func brandedItem(brand string) ItemRequest {
@@ -201,7 +224,7 @@ func TestMatcher_ResolveItems_BrandHardThresholdAccepted(t *testing.T) {
 	}}
 	matcher := &Matcher{foodService: fake, verifier: &fakeVerifier{}}
 
-	results := matcher.ResolveItems(context.Background(), []ItemRequest{brandedItem("Quest")})
+	results := matcher.ResolveItems(context.Background(), 1, []ItemRequest{brandedItem("Quest")})
 
 	if results[0].MatchedFood == nil {
 		t.Fatal("expected a confirmed match for a brand clearing the hard threshold")
@@ -223,18 +246,18 @@ func TestMatcher_ResolveItems_WrongBrandRejectedEvenWithGoodNameMatch(t *testing
 			"Optimum Nutrition": {{Food: questShake(), Similarity: 0.7, BrandSimilarity: 0.1}},
 		},
 		externalByQuery: map[string]*nutrition.Food{
-			"Optimum Nutrition protein shake": {Name: "Optimum Nutrition Gold Standard", Unit: "count", UnitQuantity: 1, Calories: 120},
+			"Optimum Nutrition protein shake": {Name: "Optimum Nutrition Gold Standard", Form: nutrition.FormLiquid, Unit: "ml", UnitQuantity: 100, Calories: 40},
 		},
 	}
 	verifier := &fakeVerifier{verdict: true} // would wrongly say yes if called
 	matcher := &Matcher{foodService: fake, verifier: verifier}
 
-	results := matcher.ResolveItems(context.Background(), []ItemRequest{brandedItem("Optimum Nutrition")})
+	results := matcher.ResolveItems(context.Background(), 1, []ItemRequest{brandedItem("Optimum Nutrition")})
 
 	if results[0].MatchedFood != nil {
 		t.Fatalf("expected the wrong-brand candidate to be rejected, got matched food %+v", results[0].MatchedFood)
 	}
-	if results[0].UnconfirmedFood == nil {
+	if results[0].Draft == nil {
 		t.Fatal("expected fallthrough to external lookup with brand preserved")
 	}
 }
@@ -246,7 +269,7 @@ func TestMatcher_ResolveItems_AmbiguousBrandUsesLLMVerifier(t *testing.T) {
 	}}
 	matcher := &Matcher{foodService: fake, verifier: &fakeVerifier{verdict: true}}
 
-	results := matcher.ResolveItems(context.Background(), []ItemRequest{brandedItem("Opti Nutrition")})
+	results := matcher.ResolveItems(context.Background(), 1, []ItemRequest{brandedItem("Opti Nutrition")})
 
 	if results[0].MatchedFood == nil {
 		t.Fatal("expected the LLM verifier's yes verdict to confirm the match")
@@ -259,7 +282,7 @@ func TestMatcher_ResolveItems_AmbiguousBrandRejectedOnLLMNo(t *testing.T) {
 	}}
 	matcher := &Matcher{foodService: fake, verifier: &fakeVerifier{verdict: false}}
 
-	results := matcher.ResolveItems(context.Background(), []ItemRequest{brandedItem("Opti Nutrition")})
+	results := matcher.ResolveItems(context.Background(), 1, []ItemRequest{brandedItem("Opti Nutrition")})
 
 	if results[0].MatchedFood != nil {
 		t.Fatal("expected the LLM verifier's no verdict to reject the match")
@@ -270,14 +293,95 @@ func TestMatcher_ResolveItems_NoMatchAnywhereReportsError(t *testing.T) {
 	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{}}
 	matcher := &Matcher{foodService: fake}
 
-	results := matcher.ResolveItems(context.Background(), []ItemRequest{
-		{FoodName: "nonexistent food", Quantity: 100, Unit: "grams"},
+	results := matcher.ResolveItems(context.Background(), 1, []ItemRequest{
+		{FoodName: "nonexistent food", Quantity: 100, Unit: "g"},
 	})
 
 	if results[0].Error == "" {
 		t.Error("expected an error when nothing matches locally or externally")
 	}
-	if results[0].UnconfirmedFood != nil {
-		t.Error("expected no unconfirmed food when no external provider had a match")
+	if results[0].Draft != nil {
+		t.Error("expected no draft when no external provider had a match")
+	}
+	if results[0].ErrorKind != "not_found" {
+		t.Errorf("error kind = %q, want not_found", results[0].ErrorKind)
+	}
+}
+
+func TestMatcher_PassesUserIDToSearch(t *testing.T) {
+	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{"chicken": {{Food: chickenThigh(), Similarity: 0.9}}}}
+	matcher := &Matcher{foodService: fake}
+
+	matcher.ResolveItems(context.Background(), 7, []ItemRequest{{FoodName: "chicken", Quantity: 100, Unit: "g"}})
+
+	if len(fake.seenUserIDs) != 1 || fake.seenUserIDs[0] != 7 {
+		t.Errorf("search saw user IDs %v, want [7]", fake.seenUserIDs)
+	}
+}
+
+func TestMatcher_ConvertsCountToGrams(t *testing.T) {
+	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{"egg": {{Food: egg(), Similarity: 0.9}}}}
+	matcher := &Matcher{foodService: fake}
+
+	r := matcher.ResolveItems(context.Background(), 1, []ItemRequest{{FoodName: "egg", Quantity: 2, Unit: "count"}})[0]
+
+	if r.Quantity != 100 || r.Unit != "g" {
+		t.Errorf("got %v %s, want 100 g", r.Quantity, r.Unit)
+	}
+	if r.ParsedQuantity != 2 || r.ParsedUnit != "count" {
+		t.Errorf("parsed %v %s, want 2 count", r.ParsedQuantity, r.ParsedUnit)
+	}
+	if r.Nutrition == nil || r.Nutrition.Calories != 143 {
+		t.Errorf("nutrition %+v, want 143 kcal", r.Nutrition)
+	}
+}
+
+func TestMatcher_ConversionErrorIsPerItem(t *testing.T) {
+	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{
+		"chicken": {{Food: chickenThigh(), Similarity: 0.9}},
+		"egg":     {{Food: egg(), Similarity: 0.9}},
+	}}
+	matcher := &Matcher{foodService: fake}
+
+	rs := matcher.ResolveItems(context.Background(), 1, []ItemRequest{
+		{FoodName: "chicken", Quantity: 250, Unit: "ml"},
+		{FoodName: "egg", Quantity: 1, Unit: "count"},
+	})
+
+	if rs[0].ErrorKind != "unit_conversion" || rs[0].MatchedFood == nil || rs[0].Nutrition != nil {
+		t.Errorf("item 0 = %+v, want matched food with unit_conversion error and no nutrition", rs[0])
+	}
+	if rs[1].Error != "" || rs[1].Quantity != 50 {
+		t.Errorf("item 1 = %+v, want resolved 50 g", rs[1])
+	}
+}
+
+func TestMatcher_DraftGetsQuantityAndNutrition(t *testing.T) {
+	draft := &nutrition.Food{Name: "Whey Protein", Form: nutrition.FormSolid, Unit: "g", UnitQuantity: 100, Calories: 400, Source: "llm"}
+	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{}, externalByQuery: map[string]*nutrition.Food{"whey protein": draft}}
+	matcher := &Matcher{foodService: fake}
+
+	r := matcher.ResolveItems(context.Background(), 1, []ItemRequest{{FoodName: "whey protein", Quantity: 30, Unit: "g"}})[0]
+
+	if r.Draft == nil || r.Quantity != 30 || r.Unit != "g" || r.Nutrition == nil || r.Nutrition.Calories != 120 {
+		t.Errorf("got %+v, want draft at 30 g with 120 kcal", r)
+	}
+}
+
+func TestMatcher_AmbiguousCandidatesCarryConvertedQuantity(t *testing.T) {
+	fake := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{
+		"chicken": {{Food: chickenThigh(), Similarity: 0.42}, {Food: chickenBreast(), Similarity: 0.40}},
+	}}
+	matcher := &Matcher{foodService: fake}
+
+	r := matcher.ResolveItems(context.Background(), 1, []ItemRequest{{FoodName: "chicken", Quantity: 4, Unit: "oz"}})[0]
+
+	if !r.Ambiguous || len(r.Candidates) != 2 {
+		t.Fatalf("want 2 ambiguous candidates, got %+v", r)
+	}
+	for _, c := range r.Candidates {
+		if c.Unit != "g" || c.Quantity != 4*28.3495 || c.Nutrition == nil {
+			t.Errorf("candidate %s: %v %s nutrition %+v, want 113.398 g with nutrition", c.Food.Name, c.Quantity, c.Unit, c.Nutrition)
+		}
 	}
 }

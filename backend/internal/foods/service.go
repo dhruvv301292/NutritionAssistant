@@ -22,20 +22,19 @@ type ExternalLookup interface {
 // concrete provider clients — main.go wires concrete *fooddata.USDAClient /
 // *fooddata.FatSecretClient in, since both already satisfy this shape.
 type ExternalResult struct {
-	Name            string
-	Calories        float64
-	Protein         float64
-	Carbs           float64
-	Fat             float64
-	Fiber           float64
-	Sodium          float64
-	GramsPerServing *float64
-	// Unit/UnitQuantity, when set, are used as-is instead of the
-	// GramsPerServing-based inference below — the AI estimator picks these
-	// itself (grams/100 vs count/1) rather than always defaulting to a
-	// 100g basis.
-	Unit         string
-	UnitQuantity float64
+	Name     string
+	Calories float64
+	Protein  float64
+	Carbs    float64
+	Fat      float64
+	Fiber    float64
+	Sodium   float64
+	// Values above are per 100 g (solid) or per 100 ml (liquid).
+	Form        string
+	ServingSize *float64
+	PieceSize   *float64
+	// Source is the provider name stored on the food: llm, usda, fatsecret.
+	Source string
 }
 
 // store is the subset of *Repository the service uses, so tests can fake it.
@@ -145,39 +144,27 @@ func (s *Service) FetchExternal(ctx context.Context, query, brand string) *nutri
 			continue
 		}
 
+		form := result.Form
+		if form != nutrition.FormLiquid {
+			form = nutrition.FormSolid
+		}
 		food := nutrition.Food{
-			Name:     result.Name,
-			Calories: result.Calories,
-			Protein:  result.Protein,
-			Carbs:    result.Carbs,
-			Fat:      result.Fat,
-			Fiber:    result.Fiber,
-			Sodium:   result.Sodium,
+			Name:         result.Name,
+			Calories:     result.Calories,
+			Protein:      result.Protein,
+			Carbs:        result.Carbs,
+			Fat:          result.Fat,
+			Fiber:        result.Fiber,
+			Sodium:       result.Sodium,
+			Form:         form,
+			Unit:         nutrition.UnitForForm(form),
+			UnitQuantity: 100,
+			ServingSize:  result.ServingSize,
+			PieceSize:    result.PieceSize,
+			Source:       result.Source,
 		}
 		if brand != "" {
 			food.Brand = &brand
-		}
-		switch {
-		case result.Unit != "":
-			food.Unit = result.Unit
-			food.UnitQuantity = result.UnitQuantity
-		case result.GramsPerServing != nil:
-			food.Unit = "count"
-			food.UnitQuantity = 1
-		default:
-			food.Unit = "grams"
-			food.UnitQuantity = 100
-		}
-		// PieceSize is independent of which basis (Unit/UnitQuantity) the
-		// values above are expressed on — a food can be reported per-100g
-		// AND still have a known per-piece weight (e.g. one slice of bread
-		// ≈ 40g even though macros are given per 100g). The switch above
-		// only picks Unit/UnitQuantity; this must always run when the
-		// provider supplied a per-piece weight, or it's silently dropped
-		// whenever result.Unit is set (which it always is from the AI
-		// estimator — see EstimateNutrition's grams_per_unit field).
-		if result.GramsPerServing != nil {
-			food.PieceSize = result.GramsPerServing
 		}
 		return &food
 	}
@@ -189,8 +176,8 @@ func (s *Service) FetchExternal(ctx context.Context, query, brand string) *nutri
 // external providers or writes anything — matcher.resolveItem calls
 // FetchExternal separately when this comes up empty, so it can surface the
 // result as an unconfirmed draft instead of silently trusting it.
-func (s *Service) Resolve(ctx context.Context, query string) ([]ScoredFood, error) {
-	return s.SearchWithScore(ctx, query)
+func (s *Service) Resolve(ctx context.Context, userID int, query string) ([]ScoredFood, error) {
+	return s.repo.SearchWithScore(ctx, userID, strings.TrimSpace(query))
 }
 
 // ResolveBranded is the read-only two-stage lookup for a query that
@@ -199,6 +186,6 @@ func (s *Service) Resolve(ctx context.Context, query string) ([]ScoredFood, erro
 // so the caller (Matcher) can apply the hard brand filter / ambiguous-zone
 // LLM-verification logic — see repository.SearchBranded's doc comment for
 // why that decision doesn't belong here.
-func (s *Service) ResolveBranded(ctx context.Context, brand, productName string) ([]ScoredFood, error) {
-	return s.repo.SearchBranded(ctx, noUser, strings.TrimSpace(brand), strings.TrimSpace(productName))
+func (s *Service) ResolveBranded(ctx context.Context, userID int, brand, productName string) ([]ScoredFood, error) {
+	return s.repo.SearchBranded(ctx, userID, strings.TrimSpace(brand), strings.TrimSpace(productName))
 }

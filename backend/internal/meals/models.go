@@ -18,21 +18,45 @@ type CalculateRequest struct {
 	Items []ItemRequest `json:"items"`
 }
 
+// ItemResult is one parsed food after matching. Quantity/Unit are in the
+// matched food's basis (g for solids, ml for liquids); ParsedQuantity/
+// ParsedUnit are what the user said. Exactly one of MatchedFood (a saved
+// food), Draft (an unsaved AI/external food) or Candidates (ambiguous) is
+// usually set; ErrorKind explains a problem on the item.
 type ItemResult struct {
-	FoodName        string               `json:"food_name"`
-	Brand           *string              `json:"brand,omitempty"`
-	Quantity        float64              `json:"quantity"`
-	Unit            string               `json:"unit"`
-	MatchedFood     *nutrition.Food      `json:"matched_food,omitempty"`
-	Nutrition       *nutrition.Nutrition `json:"nutrition,omitempty"`
-	Ambiguous       bool                 `json:"ambiguous"`
-	Candidates      []nutrition.Food     `json:"candidates,omitempty"`
-	Error           string               `json:"error,omitempty"`
-	UnconfirmedFood *nutrition.Food      `json:"unconfirmed_food,omitempty"`
+	FoodName       string               `json:"food_name"`
+	Brand          *string              `json:"brand,omitempty"`
+	Quantity       float64              `json:"quantity"`
+	Unit           string               `json:"unit"`
+	ParsedQuantity float64              `json:"parsed_quantity"`
+	ParsedUnit     string               `json:"parsed_unit"`
+	MatchedFood    *nutrition.Food      `json:"matched_food,omitempty"`
+	Draft          *nutrition.Food      `json:"draft,omitempty"`
+	Nutrition      *nutrition.Nutrition `json:"nutrition,omitempty"`
+	Ambiguous      bool                 `json:"ambiguous"`
+	Candidates     []Candidate          `json:"candidates,omitempty"`
+	Error          string               `json:"error,omitempty"`
+	ErrorKind      string               `json:"error_kind,omitempty"`
 }
 
+// Candidate is one option for an ambiguous item, with the item's quantity
+// already converted for that food.
+type Candidate struct {
+	Food      nutrition.Food       `json:"food"`
+	Quantity  float64              `json:"quantity"`
+	Unit      string               `json:"unit"`
+	Nutrition *nutrition.Nutrition `json:"nutrition,omitempty"`
+	Error     string               `json:"error,omitempty"`
+}
+
+const (
+	ErrorKindUnitConversion = "unit_conversion"
+	ErrorKindNotFound       = "not_found"
+	ErrorKindLookupFailed   = "lookup_failed"
+)
+
 type CalculateResponse struct {
-	Items []ItemResult      `json:"items"`
+	Items []ItemResult        `json:"items"`
 	Total nutrition.Nutrition `json:"total"`
 }
 
@@ -70,9 +94,9 @@ var ValidSlots = map[string]bool{
 }
 
 type DailySummary struct {
-	Date  string            `json:"date"`
+	Date  string              `json:"date"`
 	Total nutrition.Nutrition `json:"total"`
-	Meals []Log             `json:"meals"`
+	Meals []Log               `json:"meals"`
 }
 
 // ItemUpdate is one existing meal_log_items row to keep, with its new

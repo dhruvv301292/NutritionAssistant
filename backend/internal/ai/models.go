@@ -29,19 +29,15 @@ type NutritionEstimate struct {
 	// Create can persist it and future lookups for the same branded product
 	// match by brand instead of silently creating a near-duplicate row with
 	// brand=NULL (see foods/repository.go's brand-based matching).
-	Brand        *string `json:"brand,omitempty"`
-	Calories     float64 `json:"calories"`
-	Protein      float64 `json:"protein"`
-	Carbs        float64 `json:"carbs"`
-	Fat          float64 `json:"fat"`
-	Fiber        float64 `json:"fiber"`
-	Sodium       float64 `json:"sodium"`
-	Unit         string  `json:"unit"`
-	UnitQuantity float64 `json:"unitquantity"`
-	// GramsPerUnit is only meaningful when Unit is "count" — how many grams
-	// one of that count-based unit weighs (e.g. one slice of sourdough ≈
-	// 50g). The model's guess here is a starting point, not authoritative;
-	// the user reviews and can correct it before it's saved (see
-	// EstimateFoodForm), same trust boundary as the macro values.
-	GramsPerUnit *float64 `json:"grams_per_unit,omitempty"`
+	Brand    *string `json:"brand,omitempty"`
+	Calories float64 `json:"calories"`
+	Protein  float64 `json:"protein"`
+	Carbs    float64 `json:"carbs"`
+	Fat      float64 `json:"fat"`
+	Fiber    float64 `json:"fiber"`
+	Sodium   float64 `json:"sodium"`
+	// Values above are per 100 g (Form solid) or per 100 ml (Form liquid).
+	Form        string   `json:"form"`
+	ServingSize *float64 `json:"serving_size,omitempty"`
+	PieceSize   *float64 `json:"piece_size,omitempty"`
 }

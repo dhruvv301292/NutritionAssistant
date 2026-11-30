@@ -36,8 +36,8 @@ func NewService(repo *Repository, matcher *Matcher, foodService *foods.Service, 
 	return &Service{repo: repo, matcher: matcher, foodService: foodService, titleGen: titleGen}
 }
 
-func (s *Service) Calculate(ctx context.Context, items []ItemRequest) CalculateResponse {
-	results := s.matcher.ResolveItems(ctx, items)
+func (s *Service) Calculate(ctx context.Context, userID int, items []ItemRequest) CalculateResponse {
+	results := s.matcher.ResolveItems(ctx, userID, items)
 
 	total := nutrition.Nutrition{}
 	for _, r := range results {
@@ -63,7 +63,7 @@ func (s *Service) Save(ctx context.Context, userID int, slot string, items []Ite
 		return Log{}, nil, ErrInvalidSlot
 	}
 
-	results := s.matcher.ResolveItems(ctx, items)
+	results := s.matcher.ResolveItems(ctx, userID, items)
 
 	logItems := make([]LogItem, 0, len(results))
 	ingredients := make([]string, 0, len(results))

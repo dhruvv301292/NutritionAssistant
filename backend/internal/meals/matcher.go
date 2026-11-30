@@ -24,8 +24,8 @@ const brandAmbiguousLow = 0.4
 // searcher is the subset of foods.Service the matcher depends on. Defined
 // here (not in foods) so tests can supply a fake without touching the DB.
 type searcher interface {
-	Resolve(ctx context.Context, query string) ([]foods.ScoredFood, error)
-	ResolveBranded(ctx context.Context, brand, productName string) ([]foods.ScoredFood, error)
+	Resolve(ctx context.Context, userID int, query string) ([]foods.ScoredFood, error)
+	ResolveBranded(ctx context.Context, userID int, brand, productName string) ([]foods.ScoredFood, error)
 	FetchExternal(ctx context.Context, query, brand string) *nutrition.Food
 }
 
@@ -47,14 +47,14 @@ func NewMatcher(foodService *foods.Service, verifier brandVerifier) *Matcher {
 // ResolveItems matches every requested item against the food catalog
 // concurrently — one goroutine per item — and returns results in the same
 // order as the input, regardless of which goroutine finishes first.
-func (m *Matcher) ResolveItems(ctx context.Context, items []ItemRequest) []ItemResult {
+func (m *Matcher) ResolveItems(ctx context.Context, userID int, items []ItemRequest) []ItemResult {
 	results := make([]ItemResult, len(items))
 
 	g, ctx := errgroup.WithContext(ctx)
 	for i, item := range items {
 		i, item := i, item // capture loop variables per-goroutine
 		g.Go(func() error {
-			results[i] = m.resolveItem(ctx, item)
+			results[i] = m.resolveItem(ctx, userID, item)
 			return nil
 		})
 	}
@@ -91,45 +91,92 @@ func brandOf(item ItemRequest) string {
 	return *item.Brand
 }
 
-func (m *Matcher) resolveItem(ctx context.Context, item ItemRequest) ItemResult {
+func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest) ItemResult {
 	result := ItemResult{
-		FoodName: item.FoodName,
-		Brand:    item.Brand,
-		Quantity: item.Quantity,
-		Unit:     item.Unit,
+		FoodName:       item.FoodName,
+		Brand:          item.Brand,
+		ParsedQuantity: item.Quantity,
+		ParsedUnit:     item.Unit,
 	}
 
 	brand := brandOf(item)
 	if brand != "" {
-		return m.resolveBrandedItem(ctx, item, brand, result)
+		return m.resolveBrandedItem(ctx, userID, item, brand, result)
 	}
 
 	query := searchQuery(item)
 
-	candidates, err := m.foodService.Resolve(ctx, query)
+	candidates, err := m.foodService.Resolve(ctx, userID, query)
 	if err != nil {
 		result.Error = "lookup failed: " + err.Error()
+		result.ErrorKind = ErrorKindLookupFailed
 		return result
 	}
 
 	if len(candidates) == 0 {
-		if externalFood := m.foodService.FetchExternal(ctx, query, ""); externalFood != nil {
-			result.UnconfirmedFood = externalFood
-			return result
-		}
-		result.Error = "no matching food found"
-		return result
+		return m.fallbackToDraft(ctx, result, item, query, "")
 	}
 
 	if isAmbiguous(candidates) {
-		result.Ambiguous = true
-		for _, c := range candidates {
-			result.Candidates = append(result.Candidates, c.Food)
-		}
-		return result
+		return ambiguous(result, candidates, item)
 	}
 
 	return finalizeMatch(result, candidates[0].Food, item)
+}
+
+// fallbackToDraft asks the external providers (the AI estimator today) for
+// an unsaved draft, converted like a matched food.
+func (m *Matcher) fallbackToDraft(ctx context.Context, result ItemResult, item ItemRequest, query, brand string) ItemResult {
+	draft := m.foodService.FetchExternal(ctx, query, brand)
+	if draft == nil {
+		result.Error = "no matching food found"
+		result.ErrorKind = ErrorKindNotFound
+		return result
+	}
+	result.Draft = draft
+	return applyQuantity(result, *draft, item)
+}
+
+func ambiguous(result ItemResult, candidates []foods.ScoredFood, item ItemRequest) ItemResult {
+	result.Ambiguous = true
+	for _, c := range candidates {
+		cand := Candidate{Food: c.Food}
+		q, n, err := convert(c.Food, item)
+		if err != nil {
+			cand.Error = err.Error()
+		} else {
+			cand.Quantity, cand.Unit, cand.Nutrition = q, c.Food.Unit, &n
+		}
+		result.Candidates = append(result.Candidates, cand)
+	}
+	return result
+}
+
+// convert turns the item's parsed quantity into the food's basis and
+// computes its nutrition.
+func convert(food nutrition.Food, item ItemRequest) (float64, nutrition.Nutrition, error) {
+	q, err := nutrition.ToBasis(item.Quantity, item.Unit, food)
+	if err != nil {
+		return 0, nutrition.Nutrition{}, err
+	}
+	n, err := nutrition.CalculateNutrition(food, q, food.Unit)
+	return q, n, err
+}
+
+// applyQuantity fills Quantity/Unit/Nutrition for the chosen food, or marks
+// a per-item unit_conversion error (the food stays attached so the user can
+// set the amount by hand).
+func applyQuantity(result ItemResult, food nutrition.Food, item ItemRequest) ItemResult {
+	result.Unit = food.Unit
+	q, n, err := convert(food, item)
+	if err != nil {
+		result.Error = err.Error()
+		result.ErrorKind = ErrorKindUnitConversion
+		return result
+	}
+	result.Quantity = q
+	result.Nutrition = &n
+	return result
 }
 
 // resolveBrandedItem implements the two-stage retrieval + verification flow
@@ -147,18 +194,19 @@ func (m *Matcher) resolveItem(ctx context.Context, item ItemRequest) ItemResult 
 //     - brand_sim >= brandHardThreshold: accept.
 //     - brand_sim < brandAmbiguousLow: reject outright, no LLM call.
 //     - otherwise (the ambiguous middle): ask the LLM verifier, since this
-//       is exactly the misspelling/abbreviation zone trigram similarity
-//       can't resolve on its own.
+//     is exactly the misspelling/abbreviation zone trigram similarity
+//     can't resolve on its own.
 //
 // Falls through to FetchExternal (with brand preserved) when nothing in our
 // own database survives verification, same unconfirmed-draft-then-human-
 // review contract as the unbranded path.
-func (m *Matcher) resolveBrandedItem(ctx context.Context, item ItemRequest, brand string, result ItemResult) ItemResult {
+func (m *Matcher) resolveBrandedItem(ctx context.Context, userID int, item ItemRequest, brand string, result ItemResult) ItemResult {
 	productName := searchQuery(item)
 
-	candidates, err := m.foodService.ResolveBranded(ctx, brand, productName)
+	candidates, err := m.foodService.ResolveBranded(ctx, userID, brand, productName)
 	if err != nil {
 		result.Error = "lookup failed: " + err.Error()
+		result.ErrorKind = ErrorKindLookupFailed
 		return result
 	}
 
@@ -186,32 +234,17 @@ func (m *Matcher) resolveBrandedItem(ctx context.Context, item ItemRequest, bran
 	}
 
 	if len(verified) == 0 {
-		if externalFood := m.foodService.FetchExternal(ctx, brand+" "+productName, brand); externalFood != nil {
-			result.UnconfirmedFood = externalFood
-			return result
-		}
-		result.Error = "no matching food found"
-		return result
+		return m.fallbackToDraft(ctx, result, item, brand+" "+productName, brand)
 	}
 
 	if isAmbiguous(verified) {
-		result.Ambiguous = true
-		for _, c := range verified {
-			result.Candidates = append(result.Candidates, c.Food)
-		}
-		return result
+		return ambiguous(result, verified, item)
 	}
 
 	return finalizeMatch(result, verified[0].Food, item)
 }
 
 func finalizeMatch(result ItemResult, food nutrition.Food, item ItemRequest) ItemResult {
-	calculated, err := nutrition.CalculateNutrition(food, item.Quantity, item.Unit)
-	if err != nil {
-		result.Error = err.Error()
-		return result
-	}
 	result.MatchedFood = &food
-	result.Nutrition = &calculated
-	return result
+	return applyQuantity(result, food, item)
 }

@@ -218,7 +218,7 @@ func (h *Handler) CalculateMeal(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "items must not be empty", http.StatusBadRequest)
 		return
 	}
-	response := h.mealService.Calculate(r.Context(), req.Items)
+	response := h.mealService.Calculate(r.Context(), callerID(r), req.Items)
 	json.NewEncoder(w).Encode(response)
 }
 
@@ -256,6 +256,13 @@ func (h *Handler) SaveMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(log)
+}
+
+// callerID is the signed-in user, or 0 (shared foods only) on routes that
+// aren't behind auth yet.
+func callerID(r *http.Request) int {
+	id, _ := auth.UserIDFromContext(r.Context())
+	return id
 }
 
 // mealIDParam reads the {id} path segment of /meals/{id}.
@@ -460,7 +467,7 @@ type ChatMealResponse struct {
 // if they were complete.
 func needsClarification(items []meals.ItemResult) bool {
 	for _, item := range items {
-		if item.Ambiguous || item.Error != "" || item.UnconfirmedFood != nil {
+		if item.Ambiguous || item.Error != "" || item.Draft != nil {
 			return true
 		}
 	}
@@ -498,7 +505,7 @@ func (h *Handler) ChatMeal(w http.ResponseWriter, r *http.Request) {
 		items[i] = meals.ItemRequest{FoodName: p.Name, Quantity: p.Quantity, Unit: p.Unit, Preparation: p.Preparation, Brand: p.Brand}
 	}
 
-	result := h.mealService.Calculate(r.Context(), items)
+	result := h.mealService.Calculate(r.Context(), callerID(r), items)
 	json.NewEncoder(w).Encode(ChatMealResponse{
 		Parsed:             parsed.Items,
 		Result:             result,

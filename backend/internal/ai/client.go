@@ -42,7 +42,7 @@ func (c *Client) ParseMeal(ctx context.Context, text string) (ParsedMeal, error)
 					"properties": map[string]any{
 						"name":        map[string]any{"type": "string", "description": "the food's name, as plainly as possible — strip subjective/filler words (e.g. 'chicken thigh', not 'delicious chicken'), but KEEP words that distinguish one product variant from another, since e.g. 'diet'/'zero'/'zero sugar'/'light' change the nutrition values and must not be dropped. IMPORTANT: name and brand are concatenated as 'brand name' later — name must NEVER repeat the brand or any word/spelling that IS the brand under a different name (Coke/Coca-Cola, Coors/Coors, Bud/Budweiser are the same brand). Correct: brand='Coca-Cola', name='Zero Sugar' (for coke zero) or name='Diet' (for diet coke) or name='' (for plain coke, nothing to add beyond the brand itself). Wrong: name='Diet Coke' or name='Cola' when brand is already 'Coca-Cola' — that duplicates to 'Coca-Cola Diet Coke' / 'Coca-Cola Cola'. If brand is null, name stands alone and should include the generic category word (e.g. name='cola')."},
 						"quantity":    map[string]any{"type": "number"},
-						"unit":        map[string]any{"type": "string", "enum": []string{"grams", "ounces", "count"}, "description": "grams/ounces for weight, count for discrete items (eggs, bottles, bars) — always convert other units (cups, tbsp, etc.) to your best estimate in grams"},
+						"unit":        map[string]any{"type": "string", "enum": []string{"g", "ml", "oz", "count", "serving"}, "description": "g for solid foods by weight, ml for drinks and other liquids by volume, oz only when the user said ounces for a solid. count for discrete pieces/containers (eggs, slices, bars, cans, bottles). serving only when the user said serving/scoop/portion and gave no weight or volume. Always convert other units (cups, tbsp, etc.) to your best estimate in g (solids) or ml (liquids)."},
 						"preparation": map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'raw', 'grilled', 'cooked' — null if not specified"},
 						"brand":       map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'Quest'. Expand common brand abbreviations/initialisms to the full brand name (e.g. 'ON' or 'on' before a protein product means 'Optimum Nutrition', not the word \"on\" — don't fold it into name or drop it as a filler word). Null only if no brand is mentioned at all."},
 					},
@@ -102,18 +102,18 @@ func (c *Client) ParseMeal(ctx context.Context, text string) (ParsedMeal, error)
 func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) (NutritionEstimate, error) {
 	tool := anthropic.ToolUnionParamOfTool(anthropic.ToolInputSchemaParam{
 		Properties: map[string]any{
-			"name":           map[string]any{"type": "string", "description": "cleaned-up food name"},
-			"calories":       map[string]any{"type": "number", "description": "typical calories for the given unit/unit_quantity"},
-			"protein":        map[string]any{"type": "number", "description": "grams"},
-			"carbs":          map[string]any{"type": "number", "description": "grams"},
-			"fat":            map[string]any{"type": "number", "description": "grams"},
-			"fiber":          map[string]any{"type": "number", "description": "grams"},
-			"sodium":         map[string]any{"type": "number", "description": "milligrams"},
-			"unit":           map[string]any{"type": "string", "enum": []string{"grams", "count"}, "description": "grams for a 100g basis, count for a discrete item/serving/package"},
-			"unitquantity":   map[string]any{"type": "number", "description": "must be exactly 100 when unit is \"grams\". When unit is \"count\", this is how many individual pieces the values below cover — use the food's REAL official serving/package size (e.g. 8 for an \"8 piece\" nugget order, 12 for a \"12 piece\", 30 for a \"30 piece\"), never force it to 1 for a multi-piece food. Only use 1 when the food is naturally a single discrete unit (one egg, one bar, one can). Never 0."},
-			"grams_per_unit": map[string]any{"type": "number", "description": "Your best estimate of how many grams a SINGLE discrete piece of this food weighs (e.g. one slice of bread ≈ 40, one egg ≈ 50, one nugget ≈ 16) — provide this whenever the food is naturally eaten/counted as discrete pieces/slices/items, REGARDLESS of whether you chose \"grams\" or \"count\" for the unit field above. Only omit entirely for foods with no natural discrete-piece size (a scoop of rice, a pool of sauce, a puddle of oil)."},
+			"name":         map[string]any{"type": "string", "description": "cleaned-up food name"},
+			"calories":     map[string]any{"type": "number", "description": "kcal per 100 g (solid) or per 100 ml (liquid)"},
+			"protein":      map[string]any{"type": "number", "description": "grams per 100 g/ml"},
+			"carbs":        map[string]any{"type": "number", "description": "grams per 100 g/ml"},
+			"fat":          map[string]any{"type": "number", "description": "grams per 100 g/ml"},
+			"fiber":        map[string]any{"type": "number", "description": "grams per 100 g/ml"},
+			"sodium":       map[string]any{"type": "number", "description": "milligrams per 100 g/ml"},
+			"form":         map[string]any{"type": "string", "enum": []string{"solid", "liquid"}, "description": "liquid for drinks, shakes, milk, soups eaten as a drink; solid otherwise (yogurt, oatmeal and other spoonable foods are solid). Sets whether values are per 100 g or per 100 ml."},
+			"serving_size": map[string]any{"type": "number", "description": "the product label's serving size in g (solid) or ml (liquid), e.g. 31 for one scoop of whey; for unbranded foods a typical single serving"},
+			"piece_size":   map[string]any{"type": "number", "description": "size of ONE discrete piece/container in g or ml (one egg ≈ 50, one slice of bread ≈ 40, one can ≈ 330). Omit for foods without a natural piece (rice, sauce, oil)."},
 		},
-		Required: []string{"name", "calories", "protein", "carbs", "fat", "fiber", "sodium", "unit", "unitquantity"},
+		Required: []string{"name", "calories", "protein", "carbs", "fat", "fiber", "sodium", "form", "serving_size"},
 	}, estimateNutritionToolName)
 	// Cache breakpoints on both the tool schema and the system instructions
 	// below: neither changes between calls, only the food name does. Once
