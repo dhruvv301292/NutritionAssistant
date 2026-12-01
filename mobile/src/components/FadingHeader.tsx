@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import EdgeFade from './EdgeFade';
 
-// Height of the fade at the bottom of the header, partly over the header's
+// Height of the fade at the bottom of the header, mostly over the header's
 // own bottom padding plus `extra` below it.
-const FADE = 20;
+const FADE = 56;
 
 // A screen header that floats over its scroll content: solid black behind
 // the header, fading to transparent over its last FADE points, so content
