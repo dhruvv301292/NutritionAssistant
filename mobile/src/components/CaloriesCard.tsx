@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, numberText, radius } from '../theme';
-import { fmtNum } from '../macros';
+import { caloriesDanger, fmtNum } from '../macros';
 import ProgressRing, { FLAME_ICON, PathIcon } from './ProgressRing';
 
 type Props = {
@@ -13,9 +13,15 @@ export default function CaloriesCard({ calories, goal, onPress }: Props) {
   const remaining = goal - calories;
   const remainingText = remaining >= 0 ? `${fmtNum(remaining)} kcal left` : `${fmtNum(-remaining)} kcal over`;
   const pct = goal > 0 ? (calories / goal) * 100 : 0;
+  const danger = caloriesDanger(calories, goal);
 
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Calories breakdown" style={styles.card}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Calories breakdown${danger ? ', needs attention' : ''}`}
+      style={[styles.card, danger && styles.danger]}
+    >
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.label}>Calories</Text>
         <Text style={[styles.sub, remaining < 0 && styles.over]}>{remainingText}</Text>
@@ -42,6 +48,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+  },
+  // Same red glow as the macro tiles (MacroTile dangerGlow/dangerBorder).
+  danger: {
+    borderWidth: 1.5,
+    borderColor: colors.danger,
+    shadowColor: colors.danger,
+    shadowOpacity: 0.9,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 10,
   },
   label: { fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4, color: colors.ink },
   sub: { fontFamily: fonts.medium, fontSize: 13, color: colors.inkMuted, marginTop: 2 },

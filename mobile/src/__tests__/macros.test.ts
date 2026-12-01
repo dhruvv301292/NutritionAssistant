@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tileDanger } from '../macros.ts';
+import { caloriesDanger, tileDanger } from '../macros.ts';
 
 const at = (h: number) => new Date(2026, 10, 30, h, 0);
 
@@ -31,4 +31,10 @@ test('low fiber does not glow on past days', () => {
 test('protein and carbs never glow', () => {
   assert.equal(tileDanger('protein', 999, 140, at(20)), false);
   assert.equal(tileDanger('carbs', 999, 200, at(20)), false);
+});
+
+test('calories glow only when more than 20% over the goal', () => {
+  assert.equal(caloriesDanger(2400, 2000), false);
+  assert.equal(caloriesDanger(2401, 2000), true);
+  assert.equal(caloriesDanger(3000, 0), false);
 });
