@@ -33,10 +33,10 @@ export function basisLabel(food: Food): string {
   return hasServing(food) ? `per ${r(food.serving_size!)}${food.unit} serving` : `per 100${food.unit}`;
 }
 
-// "124 kcal / serving" (or "400 kcal / 100g") — the tappable values chip.
+// "124 kcal" (per serving; or "400 kcal / 100g") — the tappable values chip.
 export function valuesChipText(food: Food): string {
   const kcal = r(shownValues(food).calories);
-  return hasServing(food) ? `${kcal} kcal / serving` : `${kcal} kcal / 100${food.unit}`;
+  return hasServing(food) ? `${kcal} kcal` : `${kcal} kcal / 100${food.unit}`;
 }
 
 export type MacroItem = { key: TrackedMacro; label: string; value: number };

@@ -13,7 +13,7 @@ const row = (food: Food | null, quantity: number, extra: Partial<ResultRow> = {}
 const wheyScoop: Food = { ...whey, serving_size: 31 };
 
 test('values chip shows kcal per serving when the food has a serving size', () => {
-  assert.equal(valuesChipText(wheyScoop), '124 kcal / serving');
+  assert.equal(valuesChipText(wheyScoop), '124 kcal');
 });
 
 test('values chip falls back to kcal per 100 of the unit without a serving size', () => {
