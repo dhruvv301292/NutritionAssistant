@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, numberText, radius } from '../theme';
-import { fmtNum, sodiumDanger, type MacroDef } from '../macros';
+import { fmtNum, tileDanger, type MacroDef } from '../macros';
 import ProgressRing, { PathIcon } from './ProgressRing';
 
 type Props = {
@@ -9,9 +9,11 @@ type Props = {
   goal: number;
   fullWidth?: boolean; // last tile of an odd count spans both columns
   onPress?: () => void;
+  // Current time on Today; omitted for past days (skips time-based glows).
+  now?: Date;
 };
 
-export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Props) {
+export default function MacroTile({ macro, value, goal, fullWidth, onPress, now }: Props) {
   const s = macro.style;
   const left = goal - value;
   const subText =
@@ -23,7 +25,7 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Pr
   // pager page is still off-screen (width 0) and shrinks the text to nothing.
   // Half-width tiles step down for longer values like "150g".
   const valueText = `${fmtNum(value)}${macro.unit}`;
-  const danger = macro.key === 'sodium' && sodiumDanger(value, goal);
+  const danger = tileDanger(macro.key, value, goal, now ?? null);
 
   return (
     // The red glow sits on a wrapper: the tile clips its content, which
@@ -32,7 +34,7 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Pr
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${macro.label} breakdown${danger ? ', well over limit' : ''}`}
+        accessibilityLabel={`${macro.label} breakdown${danger ? ', needs attention' : ''}`}
         style={[styles.tile, { backgroundColor: s.tileBg }, danger && styles.dangerBorder]}
       >
       <View>
@@ -82,7 +84,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
     elevation: 10,
   },
-  dangerBorder: { borderWidth: 3, borderColor: colors.danger },
+  dangerBorder: { borderWidth: 1.5, borderColor: colors.danger },
   label: { fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4 },
   sub: { fontFamily: fonts.medium, fontSize: 13, marginTop: 2 },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },

@@ -52,7 +52,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
           </Pressable>
         )}
         {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
-        {summary && goals && <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} onChanged={load} />}
+        {summary && goals && <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} onChanged={load} now={now} />}
       </ScrollView>
 
       <View style={styles.floating} pointerEvents="box-none">

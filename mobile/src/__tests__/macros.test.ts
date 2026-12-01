@@ -1,13 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sodiumDanger } from '../macros.ts';
+import { tileDanger } from '../macros.ts';
 
-test('sodium is in danger only when more than 20% over the goal', () => {
-  assert.equal(sodiumDanger(2400, 2000), false);
-  assert.equal(sodiumDanger(2401, 2000), true);
-  assert.equal(sodiumDanger(1500, 2000), false);
+const at = (h: number) => new Date(2026, 10, 30, h, 0);
+
+test('sodium and fat glow only when more than 20% over the limit', () => {
+  for (const key of ['sodium', 'fat'] as const) {
+    assert.equal(tileDanger(key, 2400, 2000, null), false);
+    assert.equal(tileDanger(key, 2401, 2000, null), true);
+    assert.equal(tileDanger(key, 5000, 0, null), false);
+  }
 });
 
-test('no danger without a goal', () => {
-  assert.equal(sodiumDanger(5000, 0), false);
+test('fiber glows above 55 g', () => {
+  assert.equal(tileDanger('fiber', 55, 35, null), false);
+  assert.equal(tileDanger('fiber', 56, 35, null), true);
+});
+
+test('fiber glows from dinner time today when under 30% of the goal', () => {
+  assert.equal(tileDanger('fiber', 10, 35, at(16)), true);
+  assert.equal(tileDanger('fiber', 10, 35, at(23)), true);
+  assert.equal(tileDanger('fiber', 11, 35, at(18)), false); // 31%
+  assert.equal(tileDanger('fiber', 0, 35, at(15)), false); // before dinner
+});
+
+test('low fiber does not glow on past days', () => {
+  assert.equal(tileDanger('fiber', 0, 35, null), false);
+});
+
+test('protein and carbs never glow', () => {
+  assert.equal(tileDanger('protein', 999, 140, at(20)), false);
+  assert.equal(tileDanger('carbs', 999, 200, at(20)), false);
 });

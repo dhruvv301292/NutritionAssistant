@@ -121,7 +121,13 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
           </View>
         )}
         {summary && goals && (summary.meals.length > 0 || selectedDate === todayKey) && (
-          <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} onChanged={() => load(selectedDate)} />
+          <Dashboard
+            summary={summary}
+            goals={goals}
+            onOpenMacro={setActiveMacro}
+            onChanged={() => load(selectedDate)}
+            now={selectedDate === todayKey ? new Date() : undefined}
+          />
         )}
       </ScrollView>
 

@@ -12,11 +12,14 @@ export default function Dashboard({
   goals,
   onOpenMacro,
   onChanged,
+  now,
 }: {
   summary: DailySummary;
   goals: Goals;
   onOpenMacro: (m: MacroDef | CaloriesDef) => void;
   onChanged: () => void;
+  // Current time when the day shown is today; enables time-based tile glows.
+  now?: Date;
 }) {
   const tracked = trackedMacroDefs(goals.tracked_macros);
   return (
@@ -36,6 +39,7 @@ export default function Dashboard({
               goal={macroGoal(m, goals)}
               fullWidth={tracked.length % 2 === 1 && i === tracked.length - 1}
               onPress={() => onOpenMacro(m)}
+              now={now}
             />
           ))}
         </View>

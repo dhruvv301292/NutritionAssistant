@@ -108,11 +108,26 @@ export function fmtNum(n: number): string {
   return Math.round(n).toLocaleString('en-US');
 }
 
-// Sodium past this share of its limit gets the red danger glow on its tile.
-// 20%: for a 2,000 mg limit that's 2,400 mg, just past the 2,300 mg daily
-// maximum most guidelines give.
-export const SODIUM_DANGER_RATIO = 1.2;
+// Red danger glow on a Today/History tile:
+// - sodium and fat: more than 20% over the limit (for a 2,000 mg sodium
+//   limit that's 2,400 mg, just past the 2,300 mg daily maximum most
+//   guidelines give);
+// - fiber: above 55 g, or, on today from dinner time (4 pm), under 30% of
+//   the goal. `now` is null for past days, which skips the time rule.
+export const LIMIT_DANGER_RATIO = 1.2;
+export const FIBER_DANGER_MAX = 55;
+export const FIBER_DINNER_MIN_RATIO = 0.3;
+const DINNER_HOUR = 16;
 
-export function sodiumDanger(value: number, goal: number): boolean {
-  return goal > 0 && value > goal * SODIUM_DANGER_RATIO;
+export function tileDanger(key: TrackedMacro, value: number, goal: number, now: Date | null): boolean {
+  switch (key) {
+    case 'sodium':
+    case 'fat':
+      return goal > 0 && value > goal * LIMIT_DANGER_RATIO;
+    case 'fiber':
+      if (value > FIBER_DANGER_MAX) return true;
+      return !!now && now.getHours() >= DINNER_HOUR && goal > 0 && value < goal * FIBER_DINNER_MIN_RATIO;
+    default:
+      return false;
+  }
 }
