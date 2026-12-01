@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, numberText, radius } from '../theme';
-import { fmtNum, tileDanger, type MacroDef } from '../macros';
-import ProgressRing, { PathIcon } from './ProgressRing';
+import { fmtNum, overLimitWarning, tileDanger, type MacroDef } from '../macros';
+import ProgressRing, { PathIcon, WARNING_ICON } from './ProgressRing';
 
 type Props = {
   macro: MacroDef;
@@ -26,6 +26,7 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress, now 
   // Half-width tiles step down for longer values like "150g".
   const valueText = `${fmtNum(value)}${macro.unit}`;
   const danger = tileDanger(macro.key, value, goal, now ?? null);
+  const warn = overLimitWarning(macro.key, value, goal);
 
   return (
     // The red glow sits on a wrapper: the tile clips its content, which
@@ -48,7 +49,9 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress, now 
           {valueText}
         </Text>
         <ProgressRing size={58} radius={24} strokeWidth={4} pct={pct} color={s.ring} discColor={colors.white}>
-          {s.icon && (
+          {warn ? (
+            <PathIcon d={WARNING_ICON} size={22} color={colors.danger} strokeWidth={3} />
+          ) : s.icon && (
             // Scale the stroke down for larger icons so every icon keeps the
             // same on-screen line weight (2.1 units at 22pt).
             <PathIcon d={s.icon} size={s.iconSize ?? 22} color={colors.ink} strokeWidth={(2.1 * 22) / (s.iconSize ?? 22)} />

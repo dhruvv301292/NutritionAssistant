@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, numberText, radius } from '../theme';
-import { caloriesDanger, fmtNum } from '../macros';
-import ProgressRing, { FLAME_ICON, PathIcon } from './ProgressRing';
+import { caloriesDanger, fmtNum, overLimitWarning } from '../macros';
+import ProgressRing, { FLAME_ICON, PathIcon, WARNING_ICON } from './ProgressRing';
 
 type Props = {
   calories: number;
@@ -14,6 +14,7 @@ export default function CaloriesCard({ calories, goal, onPress }: Props) {
   const remainingText = remaining >= 0 ? `${fmtNum(remaining)} kcal left` : `${fmtNum(-remaining)} kcal over`;
   const pct = goal > 0 ? (calories / goal) * 100 : 0;
   const danger = caloriesDanger(calories, goal);
+  const warn = overLimitWarning('calories', calories, goal);
 
   return (
     <Pressable
@@ -31,7 +32,11 @@ export default function CaloriesCard({ calories, goal, onPress }: Props) {
         </View>
       </View>
       <ProgressRing size={84} radius={34} strokeWidth={6} pct={pct} color={colors.white} discColor={colors.ink}>
-        <PathIcon d={FLAME_ICON} size={24} color={colors.white} strokeWidth={2.2} />
+        {warn ? (
+          <PathIcon d={WARNING_ICON} size={26} color={colors.danger} strokeWidth={3} />
+        ) : (
+          <PathIcon d={FLAME_ICON} size={24} color={colors.white} strokeWidth={2.2} />
+        )}
       </ProgressRing>
     </Pressable>
   );

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caloriesDanger, tileDanger } from '../macros.ts';
+import { caloriesDanger, overLimitWarning, tileDanger } from '../macros.ts';
 
 const at = (h: number) => new Date(2026, 10, 30, h, 0);
 
@@ -37,4 +37,18 @@ test('calories glow only when more than 20% over the goal', () => {
   assert.equal(caloriesDanger(2400, 2000), false);
   assert.equal(caloriesDanger(2401, 2000), true);
   assert.equal(caloriesDanger(3000, 0), false);
+});
+
+test('calories, fat and sodium show the warning icon once over the goal', () => {
+  for (const key of ['calories', 'fat', 'sodium'] as const) {
+    assert.equal(overLimitWarning(key, 2000, 2000), false);
+    assert.equal(overLimitWarning(key, 2001, 2000), true);
+    assert.equal(overLimitWarning(key, 50, 0), false);
+  }
+});
+
+test('targets never show the warning icon', () => {
+  for (const key of ['protein', 'fiber', 'carbs'] as const) {
+    assert.equal(overLimitWarning(key, 999, 10), false);
+  }
 });
