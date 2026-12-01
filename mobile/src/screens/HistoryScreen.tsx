@@ -102,7 +102,7 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
           )}
         </ScrollView>
 
-        <BottomFade height={35} even />
+        <BottomFade height={30} even />
         <FadingHeader onHeight={setHeaderHeight} extra={10}>
             <ScreenHeader title="History" subtitle={subtitle} />
 

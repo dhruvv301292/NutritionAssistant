@@ -61,7 +61,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
           <ScreenHeader title="Today" subtitle={formatDateLabel(now)} />
         </FadingHeader>
 
-        <BottomFade height={145} />
+        <BottomFade height={140} />
         <View style={styles.floating} pointerEvents="box-none">
           <InputModeButtons size={60} onPick={openSheet} />
         </View>
