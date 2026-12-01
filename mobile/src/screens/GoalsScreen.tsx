@@ -261,8 +261,9 @@ const styles = StyleSheet.create({
     gap: 10,
     overflow: 'hidden',
   },
-  // Switched off: just the name and switch, so no fixed height.
-  tileOff: { minHeight: 0, justifyContent: 'center' },
+  // Switched off: just the name and switch, so no fixed height, and it
+  // doesn't stretch to match a switched-on neighbour in its row.
+  tileOff: { minHeight: 0, justifyContent: 'center', alignSelf: 'flex-start' },
   // Two per row: each grows to fill half the row minus the 10pt gap.
   half: { flexGrow: 1, flexBasis: '40%' },
   full: { width: '100%' },
