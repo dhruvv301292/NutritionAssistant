@@ -318,10 +318,14 @@ func (h *Handler) DailySummary(w http.ResponseWriter, r *http.Request) {
 
 type ChatMealRequest struct {
 	Text string `json:"text"`
+	// CurrentItems are the rows already on the meal card. When present the
+	// text is read as an edit (add / update / remove) against them.
+	CurrentItems []ai.CurrentItem `json:"current_items"`
 }
 
 type ChatMealResponse struct {
 	Parsed             []ai.ParsedItem         `json:"parsed"`
+	Changes            []ai.MealChange         `json:"changes,omitempty"`
 	Result             meals.CalculateResponse `json:"result"`
 	NeedsClarification bool                    `json:"needs_clarification"`
 }
@@ -389,6 +393,11 @@ func (h *Handler) ChatMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(req.CurrentItems) > 0 {
+		h.chatMealEdit(w, r, userID, req)
+		return
+	}
+
 	parsed, err := h.aiClient.ParseMeal(r.Context(), req.Text)
 	if err != nil {
 		http.Error(w, "failed to parse meal text", http.StatusBadGateway)
@@ -401,12 +410,37 @@ func (h *Handler) ChatMeal(w http.ResponseWriter, r *http.Request) {
 
 	items := make([]meals.ItemRequest, len(parsed.Items))
 	for i, p := range parsed.Items {
-		items[i] = meals.ItemRequest{FoodName: p.Name, Quantity: p.Quantity, Unit: p.Unit, Preparation: p.Preparation, Brand: p.Brand}
+		items[i] = toItemRequest(p)
 	}
 
 	result := h.mealService.Calculate(r.Context(), userID, items)
 	json.NewEncoder(w).Encode(ChatMealResponse{
 		Parsed:             parsed.Items,
+		Result:             result,
+		NeedsClarification: needsClarification(result.Items),
+	})
+}
+
+// chatMealEdit handles a follow-up message against the rows on the card:
+// only added foods are looked up; updates/removes go back for the app to
+// apply. An empty result is a valid answer (nothing to change).
+func (h *Handler) chatMealEdit(w http.ResponseWriter, r *http.Request, userID int, req ChatMealRequest) {
+	changes, err := h.aiClient.EditMeal(r.Context(), req.Text, req.CurrentItems)
+	if err != nil {
+		http.Error(w, "failed to parse meal text", http.StatusBadGateway)
+		return
+	}
+	edits, adds := splitChanges(changes, req.CurrentItems)
+	result := meals.CalculateResponse{Items: []meals.ItemResult{}}
+	if len(adds) > 0 {
+		result = h.mealService.Calculate(r.Context(), userID, adds)
+	}
+	if edits == nil {
+		edits = []ai.MealChange{}
+	}
+	json.NewEncoder(w).Encode(ChatMealResponse{
+		Parsed:             []ai.ParsedItem{},
+		Changes:            edits,
 		Result:             result,
 		NeedsClarification: needsClarification(result.Items),
 	})
