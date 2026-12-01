@@ -125,7 +125,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
           )}
         </ScrollView>
 
-        <BottomFade height={40} even />
+        <BottomFade height={35} even />
         <FadingHeader onHeight={setHeaderHeight}>
           <ScreenHeader title="Goals" subtitle="Daily targets and limits" />
         </FadingHeader>
