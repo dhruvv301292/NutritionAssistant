@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ringLaps, pointOnRing } from '../ringMath.ts';
+import { darken, ringLaps, pointOnRing } from '../ringMath.ts';
 
 test('under the goal the ring fills partway, no second lap', () => {
   assert.deepEqual(ringLaps(50), { base: 50, overflow: null });
@@ -21,4 +21,13 @@ test('pointOnRing starts at 12 o\'clock and runs clockwise', () => {
   assert.ok(Math.abs(top.x - 50) < 1e-9 && Math.abs(top.y - 10) < 1e-9);
   const right = pointOnRing(50, 40, 25);
   assert.ok(Math.abs(right.x - 90) < 1e-9 && Math.abs(right.y - 50) < 1e-9);
+});
+
+test('darken scales each channel toward black', () => {
+  assert.equal(darken('#ffffff', 0.5), '#808080');
+  assert.equal(darken('#7B2FBE', 0.6), '#4a1c72');
+});
+
+test('darken leaves non-hex colours alone', () => {
+  assert.equal(darken('rgba(1,2,3,0.5)', 0.5), 'rgba(1,2,3,0.5)');
 });

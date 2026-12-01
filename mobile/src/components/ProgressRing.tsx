@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import { pointOnRing, ringLaps } from '../ringMath';
+import { darken, pointOnRing, ringLaps } from '../ringMath';
 
 type Props = {
   size: number;
@@ -14,6 +14,9 @@ type Props = {
   children?: ReactNode;
 };
 
+// Second lap is drawn at this share of the ring colour's brightness.
+const SECOND_LAP_SHADE = 0.55;
+
 // Circular progress ring on a solid disc, with an icon (or anything) centred.
 // Past 100% the ring stays full and the rest runs on as a second lap whose
 // end casts a soft shadow onto the ring beneath it, so going over the goal
@@ -23,12 +26,12 @@ export default function ProgressRing({ size, radius, strokeWidth, pct, color, di
   const c = size / 2;
   const circumference = 2 * Math.PI * radius;
   const { base, overflow } = ringLaps(pct);
-  const arc = (p: number) => ({
+  const arc = (p: number, stroke = color) => ({
     cx: c,
     cy: c,
     r: radius,
     fill: 'none',
-    stroke: color,
+    stroke,
     strokeWidth,
     strokeLinecap: 'round' as const,
     strokeDasharray: `${(circumference * p) / 100} ${circumference}`,
@@ -64,7 +67,7 @@ export default function ProgressRing({ size, radius, strokeWidth, pct, color, di
         {shadow && (
           <Circle cx={shadow.x} cy={shadow.y} r={strokeWidth * 1.4} fill={`url(#shade${id})`} clipPath={`url(#ring${id})`} />
         )}
-        {overflow !== null && <Circle {...arc(overflow)} />}
+        {overflow !== null && <Circle {...arc(overflow, darken(color, SECOND_LAP_SHADE))} />}
       </Svg>
       {children}
     </View>

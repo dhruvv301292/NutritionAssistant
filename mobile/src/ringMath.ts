@@ -18,3 +18,14 @@ export function pointOnRing(c: number, radius: number, pct: number): { x: number
   const angle = (pct / 100) * 2 * Math.PI - Math.PI / 2;
   return { x: c + radius * Math.cos(angle), y: c + radius * Math.sin(angle) };
 }
+
+// Darker shade of a #rrggbb colour (factor 0..1 of each channel). Used for
+// the second lap so it reads apart from the full first lap. Other colour
+// formats come back unchanged.
+export function darken(hex: string, factor: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const ch = (shift: number) => Math.round(((n >> shift) & 0xff) * factor).toString(16).padStart(2, '0');
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}
