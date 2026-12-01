@@ -1,7 +1,7 @@
 # Import the calorie goal from Fitness
 
 Date: 2026-12-01
-Status: draft, awaiting approval
+Status: approved
 
 ## Why
 
