@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
 import Dashboard from '../components/Dashboard';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
+import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import type { CaloriesDef, MacroDef } from '../macros';
@@ -101,6 +102,7 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
           )}
         </ScrollView>
 
+        <BottomFade height={80} />
         <FadingHeader onHeight={setHeaderHeight} extra={10}>
             <ScreenHeader title="History" subtitle={subtitle} />
 
@@ -161,7 +163,8 @@ const styles = StyleSheet.create({
   dateChipSelected: { backgroundColor: colors.white },
   weekday: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.44, opacity: 0.7 },
   dateNum: { fontFamily: fonts.bold, ...numberText(19) },
-  scrollContent: { paddingHorizontal: 12, paddingBottom: 12 },
+  // Room to scroll the last cards clear of the bottom fade.
+  scrollContent: { paddingHorizontal: 12, paddingBottom: 72 },
   emptyDay: {
     backgroundColor: colors.surfaceSunken,
     borderWidth: 1,

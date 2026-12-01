@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getGoals, putGoals } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import { CALORIES_MACRO, MACROS, type MacroStyle } from '../macros';
@@ -124,6 +125,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
           )}
         </ScrollView>
 
+        <BottomFade height={80} />
         <FadingHeader onHeight={setHeaderHeight}>
           <ScreenHeader title="Goals" subtitle="Daily targets and limits" />
         </FadingHeader>
@@ -241,7 +243,8 @@ function withAlpha(hex: string, alpha: number): string {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 12, paddingBottom: 12 },
+  // Room to scroll the last cards clear of the bottom fade.
+  scrollContent: { paddingHorizontal: 12, paddingBottom: 72 },
   errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, marginBottom: 10, paddingHorizontal: 8 },
   // Same 10pt gap between columns and rows.
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
