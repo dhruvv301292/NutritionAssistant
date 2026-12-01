@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius } from '../theme';
 
 export type InputMode = 'keyboard' | 'mic';
@@ -33,9 +33,9 @@ export default function InputModeButtons({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Type your meal"
-        style={[styles.button, circle, { backgroundColor: colors.surfaceRaised }]}
+        style={[styles.button, styles.dark, circle, { backgroundColor: colors.surfaceRaised }]}
       >
-        <Feather name="type" size={icon} color={colors.text} />
+        <MaterialCommunityIcons name="keyboard-outline" size={Math.round(icon * 1.15)} color={colors.text} />
       </Pressable>
     </View>
   );
@@ -43,12 +43,16 @@ export default function InputModeButtons({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center', gap: 18 },
+  // Lifted look: a deep shadow below, and a faint light rim on the dark
+  // button so it separates from the black background.
   button: {
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.7,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
   },
+  dark: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
 });
