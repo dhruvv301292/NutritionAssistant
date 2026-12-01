@@ -6,16 +6,33 @@ import { colors } from '../theme';
 // Black scrim that fades to transparent away from a screen edge, so content
 // scrolling underneath fades out instead of crowding what sits on top.
 // `solid` is the share of the height (from the edge) that stays fully black.
-export default function EdgeFade({ edge, height, solid = 0 }: { edge: 'top' | 'bottom'; height?: number; solid?: number }) {
+export default function EdgeFade({
+  edge,
+  height,
+  solid = 0,
+  even = false,
+}: {
+  edge: 'top' | 'bottom';
+  height?: number;
+  solid?: number;
+  // One even ramp from black to clear over the whole height, instead of
+  // staying mostly dark through the first half.
+  even?: boolean;
+}) {
   const id = `fade${useId().replace(/:/g, '')}`;
   const position = edge === 'top' ? { top: 0 } : { bottom: 0 };
   // Stops run from the edge (opaque) outwards (transparent).
-  const stops = [
-    { offset: 0, opacity: 1 },
-    { offset: solid, opacity: 1 },
-    { offset: solid + (1 - solid) * 0.5, opacity: 0.85 },
-    { offset: 1, opacity: 0 },
-  ];
+  const stops = even
+    ? [
+        { offset: 0, opacity: 1 },
+        { offset: 1, opacity: 0 },
+      ]
+    : [
+        { offset: 0, opacity: 1 },
+        { offset: solid, opacity: 1 },
+        { offset: solid + (1 - solid) * 0.5, opacity: 0.85 },
+        { offset: 1, opacity: 0 },
+      ];
   return (
     <View pointerEvents="none" style={[styles.wrap, position, height !== undefined ? { height } : styles.fill]}>
       <Svg width="100%" height="100%">
