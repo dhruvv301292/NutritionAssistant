@@ -29,3 +29,21 @@ export function darken(hex: string, factor: number): string {
   const ch = (shift: number) => Math.round(((n >> shift) & 0xff) * factor).toString(16).padStart(2, '0');
   return `#${ch(16)}${ch(8)}${ch(0)}`;
 }
+
+// SVG can't stroke a gradient around a circle, so the second lap is drawn
+// as `steps` short arcs (percent of the ring, from..to) whose shade goes
+// from 1 (the ring colour) down to `darkest`. Each arc runs a little into
+// the next so no hairline seams show between them.
+export function gradientSegments(
+  overflow: number,
+  steps: number,
+  darkest: number
+): { from: number; to: number; shade: number }[] {
+  const size = overflow / steps;
+  const overlap = Math.min(0.4, size / 2);
+  return Array.from({ length: steps }, (_, i) => ({
+    from: i * size,
+    to: i === steps - 1 ? overflow : (i + 1) * size + overlap,
+    shade: steps === 1 ? darkest : 1 - ((1 - darkest) * i) / (steps - 1),
+  }));
+}

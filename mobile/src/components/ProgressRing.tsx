@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import { darken, pointOnRing, ringLaps } from '../ringMath';
+import { darken, gradientSegments, pointOnRing, ringLaps } from '../ringMath';
 
 type Props = {
   size: number;
@@ -14,18 +14,33 @@ type Props = {
   children?: ReactNode;
 };
 
-// Second lap is drawn at this share of the ring colour's brightness.
-const SECOND_LAP_SHADE = 0.55;
+// The second lap fades from the ring colour down to this share of its
+// brightness at the tip, drawn in this many short arcs.
+const SECOND_LAP_DARKEST = 0.5;
+const SECOND_LAP_STEPS = 24;
 
 // Circular progress ring on a solid disc, with an icon (or anything) centred.
-// Past 100% the ring stays full and the rest runs on as a second lap whose
-// end casts a soft shadow onto the ring beneath it, so going over the goal
+// Past 100% the ring stays full and the rest runs on as a second lap that
+// darkens from the ring colour towards its tip, which casts a soft shadow onto the ring beneath it, so going over the goal
 // is visible at a glance (like Apple's Activity rings).
 export default function ProgressRing({ size, radius, strokeWidth, pct, color, discColor, trackOpacity = 0.18, children }: Props) {
   const id = useId().replace(/:/g, '');
   const c = size / 2;
   const circumference = 2 * Math.PI * radius;
   const { base, overflow } = ringLaps(pct);
+  // A stroke from `from` to `to` percent around the ring.
+  const span = (from: number, to: number, stroke: string, cap: 'round' | 'butt') => ({
+    cx: c,
+    cy: c,
+    r: radius,
+    fill: 'none',
+    stroke,
+    strokeWidth,
+    strokeLinecap: cap,
+    strokeDasharray: `${(circumference * (to - from)) / 100} ${circumference}`,
+    strokeDashoffset: -(circumference * from) / 100,
+    transform: `rotate(-90 ${c} ${c})`,
+  });
   const arc = (p: number, stroke = color) => ({
     cx: c,
     cy: c,
@@ -67,7 +82,14 @@ export default function ProgressRing({ size, radius, strokeWidth, pct, color, di
         {shadow && (
           <Circle cx={shadow.x} cy={shadow.y} r={strokeWidth * 1.4} fill={`url(#shade${id})`} clipPath={`url(#ring${id})`} />
         )}
-        {overflow !== null && <Circle {...arc(overflow, darken(color, SECOND_LAP_SHADE))} />}
+        {overflow !== null &&
+          gradientSegments(overflow, SECOND_LAP_STEPS, SECOND_LAP_DARKEST).map((seg, i) => (
+            <Circle key={i} {...span(seg.from, seg.to, darken(color, seg.shade), 'butt')} />
+          ))}
+        {overflow !== null && (
+          // Rounded tip in the darkest shade.
+          <Circle {...span(Math.max(0, overflow - 0.01), overflow, darken(color, SECOND_LAP_DARKEST), 'round')} />
+        )}
       </Svg>
       {children}
     </View>
