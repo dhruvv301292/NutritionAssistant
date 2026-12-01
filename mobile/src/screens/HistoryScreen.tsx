@@ -37,15 +37,35 @@ export default function HistoryScreen({
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
   const weekPagerRef = useRef<PagerView>(null);
 
+  // Days already loaded, so swiping between days shows data straight away
+  // instead of flashing a spinner mid-slide. Each visit still refreshes it.
+  const cacheRef = useRef(new Map<string, DailySummary>());
+  const selectedRef = useRef(selectedDate);
+  selectedRef.current = selectedDate;
+
   const load = useCallback((date: string) => {
     setError(null);
-    setSummary(null);
+    const cached = cacheRef.current.get(date);
+    setSummary(cached ?? null);
     Promise.all([dailySummary(date), getGoals()])
       .then(([s, g]) => {
+        cacheRef.current.set(date, s);
+        if (selectedRef.current !== date) return;
         setSummary(s);
         setGoals(g);
       })
-      .catch(() => setError('Could not load that day.'));
+      .catch(() => {
+        if (selectedRef.current === date && !cached) setError('Could not load that day.');
+      });
+    // Preload the neighbouring days a swipe would land on.
+    const [y, m, d] = date.split('-').map(Number);
+    for (const offset of [-1, 1]) {
+      const key = dateKey(new Date(y, m - 1, d + offset));
+      if (key > dateKey(new Date()) || cacheRef.current.has(key)) continue;
+      dailySummary(key)
+        .then((s) => cacheRef.current.set(key, s))
+        .catch(() => {});
+    }
   }, []);
 
   useEffect(() => { if (focused) load(selectedDate); }, [focused, load, selectedDate]);
