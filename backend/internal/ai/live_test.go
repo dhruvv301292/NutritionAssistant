@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -58,3 +59,26 @@ func TestLive_EditMealSoupLarge(t *testing.T) {
 		t.Errorf("want update r1 > 227 g/ml, got %+v", ch)
 	}
 }
+
+// TestLive_ReadLabelMatcha reads the Japanese matcha langue de chat label
+// (photo path in LABEL_IMAGE, a JPEG).
+func TestLive_ReadLabelMatcha(t *testing.T) {
+	path := os.Getenv("LABEL_IMAGE")
+	if os.Getenv("AI_LIVE_TEST") != "1" || os.Getenv("ANTHROPIC_API_KEY") == "" || path == "" {
+		t.Skip("set AI_LIVE_TEST=1, ANTHROPIC_API_KEY and LABEL_IMAGE to run")
+	}
+	img, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := NewClient().ReadLabel(context.Background(), img, "image/jpeg", "I had 2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("label: %+v size=%v salt=%v", l, deref(l.BasisSize), deref(l.SaltG))
+	if l.Basis != "piece" || l.Calories != 64 || l.SaltG == nil || *l.SaltG != 0.03 ||
+		!strings.Contains(strings.ToLower(l.Name), "matcha") || l.AmountQuantity != 2 || l.AmountUnit != "count" {
+		t.Errorf("unexpected reading: %+v", l)
+	}
+}
+
