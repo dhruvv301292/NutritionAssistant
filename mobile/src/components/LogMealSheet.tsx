@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import {
+  ActionSheetIOS,
   ActivityIndicator,
+  Image,
   Keyboard,
   Modal,
   Pressable,
@@ -13,7 +15,8 @@ import {
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { chatMeal, saveMeal } from '../api/client';
+import { chatLabel, chatMeal, NoLabelError, saveMeal } from '../api/client';
+import { PhotoPermissionDenied, pickLabelPhoto } from '../labelPhoto';
 import { colors, fonts, radius } from '../theme';
 import { SLOT_LABEL, SLOT_ORDER, suggestedSlot } from '../slots';
 import type { Candidate, Food, Slot, TrackedMacro } from '../types/api';
@@ -23,13 +26,13 @@ import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
 import { currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
 import { createInFlight } from '../inFlight';
-import { applyEditReply, type MealDraft } from '../mealDraft';
+import { appendRows, applyEditReply, type MealDraft, type MealMessage } from '../mealDraft';
 import { SheetCloseButton } from './AccountButton';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 
-type Bottom = 'idle' | InputMode;
+type Bottom = 'idle' | 'keyboard' | 'mic';
 
 // Which row an editor sheet is open for.
 type Editing = { meal: number; key: string; kind: 'quantity' | 'values' } | null;
@@ -45,6 +48,9 @@ type Props = {
 };
 
 const NOTHING_TO_CHANGE = 'Nothing to change — try naming the food';
+const NO_LABEL = "Couldn't read a nutrition label in that photo";
+
+type Photo = { base64: string; uri: string };
 
 export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode }: Props) {
   const insets = useSafeAreaInsets();
@@ -56,6 +62,9 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const [volume, setVolume] = useState(0);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // A label photo waiting for its "how much did you have" line.
+  const [pendingPhoto, setPendingPhotoState] = useState<Photo | null>(null);
+  const pendingPhotoRef = useRef<Photo | null>(null);
   const [slot, setSlot] = useState<Slot>(() => suggestedSlot(new Date()));
   const [editing, setEditing] = useState<Editing>(null);
   const textInputRef = useRef<TextInput>(null);
@@ -74,6 +83,11 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   // The current dictation has already been sent (final result or end).
   const micSentRef = useRef(false);
 
+  function setPendingPhoto(p: Photo | null) {
+    pendingPhotoRef.current = p;
+    setPendingPhotoState(p);
+  }
+
   function setBottom(b: Bottom) {
     bottomRef.current = b;
     setBottomState(b);
@@ -83,6 +97,20 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     setMeals((prev) => prev.map((m, i) => (i === index ? fn(m) : m)));
   }
 
+  // Adds a message to the active meal (a new meal if the last one was
+  // logged) and returns where it went plus the rows it should edit.
+  function beginMessage(msg: MealMessage): { index: number; rows: ResultRow[] } {
+    const list = mealsRef.current;
+    const last = list[list.length - 1];
+    const startNew = !last || last.saved;
+    const index = startNew ? list.length : list.length - 1;
+    const fresh: MealDraft = { messages: [msg], rows: [], started: false, saved: false, saving: false, savedSlot: null };
+    setMeals((prev) =>
+      startNew ? [...prev, fresh] : prev.map((m, i) => (i === index ? { ...m, messages: [...m.messages, msg] } : m))
+    );
+    return { index, rows: startNew ? [] : last.rows };
+  }
+
   async function send(raw: string) {
     const text = raw.trim();
     if (!text || sendingRef.current) return;
@@ -90,18 +118,19 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     setSending(true);
     setNotice(null);
     const session = sessionRef.current;
-
-    const list = mealsRef.current;
-    const last = list[list.length - 1];
-    const startNew = !last || last.saved;
-    const index = startNew ? list.length : list.length - 1;
-    const rows = startNew ? [] : last.rows;
-    const fresh: MealDraft = { messages: [text], rows: [], started: false, saved: false, saving: false, savedSlot: null };
-    setMeals((prev) =>
-      startNew ? [...prev, fresh] : prev.map((m, i) => (i === index ? { ...m, messages: [...m.messages, text] } : m))
-    );
+    const photo = pendingPhotoRef.current;
+    setPendingPhoto(null);
 
     try {
+      if (photo) {
+        // The text is the amount for the label photo.
+        const { index } = beginMessage({ kind: 'photo', uri: photo.uri, amount: text });
+        const item = await chatLabel(photo.base64, text);
+        if (session !== sessionRef.current) return;
+        updateMeal(index, (m) => appendRows(m, [item]));
+        return;
+      }
+      const { index, rows } = beginMessage({ kind: 'text', text });
       const res = await chatMeal(text, currentItems(rows));
       if (session !== sessionRef.current) return;
       if (rows.length > 0) {
@@ -111,8 +140,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       } else {
         updateMeal(index, (m) => ({ ...m, rows: rowsFromItems(res.result.items), started: true }));
       }
-    } catch {
-      if (session === sessionRef.current) setNotice('Could not reach the server.');
+    } catch (e) {
+      if (session === sessionRef.current) setNotice(e instanceof NoLabelError ? NO_LABEL : 'Could not reach the server.');
     } finally {
       if (session === sessionRef.current) {
         sendingRef.current = false;
@@ -207,8 +236,34 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     send(text);
   }
 
+  // --- camera ----------------------------------------------------------
+
+  function startCamera() {
+    if (sendingRef.current) return;
+    setNotice(null);
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options: ['Take photo', 'Choose from photos', 'Cancel'], cancelButtonIndex: 2 },
+      (i) => {
+        if (i === 0) takeLabelPhoto('camera');
+        else if (i === 1) takeLabelPhoto('library');
+      }
+    );
+  }
+
+  async function takeLabelPhoto(source: 'camera' | 'library') {
+    const session = sessionRef.current;
+    try {
+      const photo = await pickLabelPhoto(source);
+      if (photo && session === sessionRef.current) setPendingPhoto(photo);
+    } catch (e) {
+      if (session !== sessionRef.current) return;
+      setNotice(e instanceof PhotoPermissionDenied ? 'Camera access is off. Turn it on in Settings.' : 'Could not open the photo.');
+    }
+  }
+
   function pick(m: InputMode) {
     if (m === 'mic') startMic();
+    else if (m === 'camera') startCamera();
     else startKeyboard();
   }
 
@@ -254,6 +309,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     setVolume(0);
     setSending(false);
     setNotice(null);
+    setPendingPhoto(null);
     setSlot(suggestedSlot(new Date()));
     onClose();
   }
@@ -296,12 +352,15 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         >
           {meals.map((meal, mi) => (
             <View key={mi} style={styles.meal}>
-              {meal.messages.map((text, ti) => {
-                const latest = mi === meals.length - 1 && ti === meal.messages.length - 1 && bottom === 'idle';
+              {meal.messages.map((msg, ti) => {
+                const latest =
+                  mi === meals.length - 1 && ti === meal.messages.length - 1 && bottom === 'idle' && !pendingPhoto;
+                const text = msg.kind === 'text' ? msg.text : msg.amount;
                 return (
-                  <Text key={ti} style={[styles.big, !latest && styles.bigOld]}>
-                    {text}
-                  </Text>
+                  <View key={ti} style={styles.message}>
+                    {msg.kind === 'photo' && <Image source={{ uri: msg.uri }} style={styles.thumb} />}
+                    <Text style={[styles.big, !latest && styles.bigOld]}>{text}</Text>
+                  </View>
                 );
               })}
               {meal.saved ? (
@@ -330,6 +389,12 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             </View>
           ))}
 
+          {pendingPhoto && (
+            <View style={styles.message}>
+              <Image source={{ uri: pendingPhoto.uri }} style={styles.thumb} />
+              {bottom === 'idle' && <Text style={[styles.big, styles.prompt]}>How much did you have?</Text>}
+            </View>
+          )}
           {sending && <ActivityIndicator color={colors.text} style={styles.spinner} />}
           {notice && <Text style={styles.notice}>{notice}</Text>}
 
@@ -342,7 +407,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               onBlur={() => {
                 if (!draftText.trim() && bottomRef.current === 'keyboard') setBottom('idle');
               }}
-              placeholder="What did you eat?"
+              placeholder={pendingPhoto ? 'How much did you have?' : 'What did you eat?'}
               placeholderTextColor={colors.textFaint}
               accessibilityLabel="Describe what you ate"
               multiline
@@ -351,7 +416,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             />
           )}
           {bottom === 'mic' && (
-            <Text style={[styles.big, !transcript && { color: colors.textFaint }]}>{transcript || 'What did you eat?'}</Text>
+            <Text style={[styles.big, !transcript && { color: colors.textFaint }]}>{transcript || (pendingPhoto ? 'How much did you have?' : 'What did you eat?')}</Text>
           )}
         </ScrollView>
 
@@ -361,7 +426,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             { paddingBottom: keyboardHeight > 0 ? 10 : Math.max(insets.bottom, 12) + 8 },
           ]}
         >
-          {bottom === 'idle' && <InputModeButtons size={48} onPick={pick} disabled={sending} />}
+          {bottom === 'idle' && <InputModeButtons size={48} onPick={pick} disabled={sending} camera={!pendingPhoto} />}
           {bottom === 'mic' && <ListeningMic volume={volume} onPress={() => ExpoSpeechRecognitionModule.stop()} />}
           {bottom === 'keyboard' && (
             <View style={styles.sendRow}>
@@ -431,6 +496,9 @@ const styles = StyleSheet.create({
   // Messages are large plain text (no bubble); older ones are muted.
   big: { fontFamily: fonts.semiBold, fontSize: 26, lineHeight: 33, letterSpacing: -0.3, color: colors.text, padding: 0 },
   bigOld: { color: colors.textMuted },
+  prompt: { color: colors.textFaint },
+  message: { gap: 10 },
+  thumb: { width: 72, height: 72, borderRadius: 14, backgroundColor: colors.surface },
   spinner: { alignSelf: 'flex-start' },
   notice: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint },
   loggedCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14 },

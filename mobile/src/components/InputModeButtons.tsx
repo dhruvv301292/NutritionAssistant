@@ -1,20 +1,26 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius } from '../theme';
+import { cameraAvailable } from '../labelPhoto';
 
-export type InputMode = 'keyboard' | 'mic';
+export type InputMode = 'keyboard' | 'mic' | 'camera';
 
-// The round mic (left) and keyboard (right) buttons that start a message.
+// The round mic, camera and keyboard buttons that start a message.
 // Used floating on Today (60pt) and in the Log a meal sheet when idle (48pt).
 export default function InputModeButtons({
   size,
   onPick,
   disabled,
+  camera = true,
 }: {
   size: number;
   onPick: (mode: InputMode) => void;
   disabled?: boolean;
+  // Offer the camera (label photo) button; it's also hidden on builds
+  // without the native picker.
+  camera?: boolean;
 }) {
+  const showCamera = camera && cameraAvailable();
   const circle = { width: size, height: size, borderRadius: radius.pill };
   const icon = Math.round(size * 0.38);
   return (
@@ -28,6 +34,17 @@ export default function InputModeButtons({
       >
         <Feather name="mic" size={icon} color={colors.ink} />
       </Pressable>
+      {showCamera && (
+        <Pressable
+          onPress={() => onPick('camera')}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel="Photograph a nutrition label"
+          style={[styles.button, styles.dark, circle, { backgroundColor: colors.surfaceRaised }]}
+        >
+          <Feather name="camera" size={icon} color={colors.text} />
+        </Pressable>
+      )}
       <Pressable
         onPress={() => onPick('keyboard')}
         disabled={disabled}

@@ -46,7 +46,15 @@
       "expo-font",
       "expo-secure-store",
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow Nutrition Assistant to use the camera to read nutrition labels.",
+          "photosPermission": "Allow Nutrition Assistant to read nutrition labels from your photos.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "eas": {
