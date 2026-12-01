@@ -30,9 +30,9 @@ export default function InputModeButtons({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Speak your meal"
-        style={[styles.button, circle, { backgroundColor: colors.white }]}
+        style={[styles.button, styles.dark, circle, { backgroundColor: colors.surfaceRaised }]}
       >
-        <Feather name="mic" size={icon} color={colors.ink} />
+        <Feather name="mic" size={icon} color={colors.text} />
       </Pressable>
       {showCamera && (
         <Pressable

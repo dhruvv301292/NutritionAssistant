@@ -119,7 +119,9 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
                     const key = dateKey(day);
                     const isSelected = key === selectedDate;
                     const isFuture = key > todayKey;
-                    const color = isSelected ? colors.ink : colors.text;
+                    // Today, when selected, is red (like Calendar); other days white.
+                    const isSelectedToday = isSelected && key === todayKey;
+                    const color = isSelectedToday ? colors.white : isSelected ? colors.ink : colors.text;
                     return (
                       <Pressable
                         key={key}
@@ -127,7 +129,7 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
                         onPress={() => setSelectedDate(key)}
                         accessibilityLabel={day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
                         accessibilityState={{ selected: isSelected, disabled: isFuture }}
-                        style={[styles.dateChip, isSelected && styles.dateChipSelected, isFuture && { opacity: 0.35 }]}
+                        style={[styles.dateChip, isSelected && styles.dateChipSelected, isSelectedToday && styles.dateChipToday, isFuture && { opacity: 0.35 }]}
                       >
                         <Text style={[styles.weekday, { color }]}>{WEEKDAY_LABELS[wi]}</Text>
                         <Text style={[styles.dateNum, { color }]}>{day.getDate()}</Text>
@@ -161,6 +163,7 @@ const styles = StyleSheet.create({
   dateRow: { flexDirection: 'row', paddingHorizontal: 10, gap: 4 },
   dateChip: { flex: 1, alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 9, borderRadius: radius.pill },
   dateChipSelected: { backgroundColor: colors.white },
+  dateChipToday: { backgroundColor: colors.danger },
   weekday: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.44, opacity: 0.7 },
   dateNum: { fontFamily: fonts.bold, ...numberText(19) },
   // Room to scroll the last cards clear of the bottom fade.
