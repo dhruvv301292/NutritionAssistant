@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getGoals, putGoals } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
-import { CALORIES_MACRO, MACROS, type MacroStyle } from '../macros';
+import { CALORIES_MACRO, fmtNum, MACROS, type MacroStyle } from '../macros';
+import { readFitnessGoalInputs, healthAvailable } from '../fitnessData';
+import { fitnessCalorieGoal } from '../fitnessGoal';
 import { colors, fonts, numberText, radius } from '../theme';
 import type { Goals, TrackedMacro } from '../types/api';
 
@@ -33,6 +36,9 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<Goals | null>(null);
+  // Calorie goal offered by "Import from Fitness", waiting for confirmation.
+  const [fitnessOffer, setFitnessOffer] = useState<{ moveGoal: number; restingAvg: number; total: number } | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(() => {
     setError(null);
@@ -75,6 +81,27 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
     update({ ...goals, [key]: Math.max(0, goals[key] + delta) });
   }
 
+  async function importFromFitness() {
+    if (importing) return;
+    setImporting(true);
+    setError(null);
+    try {
+      const { moveGoal, restingDailyTotals } = await readFitnessGoalInputs(new Date());
+      const offer = fitnessCalorieGoal(moveGoal, restingDailyTotals);
+      if (offer) setFitnessOffer(offer);
+      else setError("Couldn't find resting/Move data in Health");
+    } catch {
+      setError("Couldn't find resting/Move data in Health");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function applyFitnessGoal() {
+    if (goals && fitnessOffer) update({ ...goals, calorie_goal: fitnessOffer.total });
+    setFitnessOffer(null);
+  }
+
   function toggleMacro(key: TrackedMacro) {
     if (!goals) return;
     const tracked = goals.tracked_macros.includes(key)
@@ -102,6 +129,23 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                   fullWidth
                   onDec={() => adjust('calorie_goal', -STEP.calorie_goal)}
                   onInc={() => adjust('calorie_goal', STEP.calorie_goal)}
+                  footer={
+                    healthAvailable() ? (
+                      <Pressable
+                        onPress={importFromFitness}
+                        disabled={importing}
+                        accessibilityRole="button"
+                        style={styles.importButton}
+                      >
+                        {importing ? (
+                          <ActivityIndicator color={colors.ink} size="small" />
+                        ) : (
+                          <Feather name="activity" size={15} color={colors.ink} />
+                        )}
+                        <Text style={styles.importText}>Import from Fitness</Text>
+                      </Pressable>
+                    ) : null
+                  }
                 />
                 {MACROS.map((m) => (
                   <GoalTile
@@ -125,6 +169,26 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
           )}
         </ScrollView>
 
+        <Modal visible={!!fitnessOffer} transparent animationType="fade" onRequestClose={() => setFitnessOffer(null)}>
+          <View style={styles.offerBackdrop}>
+            {fitnessOffer && (
+              <View style={styles.offerCard}>
+                <Text style={styles.offerTitle}>Calorie goal from Fitness</Text>
+                <Text style={styles.offerMath}>
+                  Move goal {fmtNum(fitnessOffer.moveGoal)} + resting avg {fmtNum(fitnessOffer.restingAvg)} ={' '}
+                  {fmtNum(fitnessOffer.total)} kcal
+                </Text>
+                <Pressable onPress={applyFitnessGoal} accessibilityRole="button" style={styles.offerUse}>
+                  <Text style={styles.offerUseText}>Use {fmtNum(fitnessOffer.total)}</Text>
+                </Pressable>
+                <Pressable onPress={() => setFitnessOffer(null)} accessibilityRole="button" style={styles.offerCancel}>
+                  <Text style={styles.offerCancelText}>Cancel</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        </Modal>
+
         <BottomFade height={30} even />
         <FadingHeader onHeight={setHeaderHeight}>
           <ScreenHeader title="Goals" subtitle="Daily targets and limits" />
@@ -146,9 +210,11 @@ type GoalTileProps = {
   onToggle?: () => void;
   onDec: () => void;
   onInc: () => void;
+  // Extra content under the stepper (the Calories card's Fitness import).
+  footer?: ReactNode;
 };
 
-function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = true, onToggle, onDec, onInc }: GoalTileProps) {
+function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = true, onToggle, onDec, onInc, footer }: GoalTileProps) {
   const on = enabled;
   // Enabled tiles are a dark shade of the macro's colour, with the full
   // colour on the outline and buttons and a lighter tint for text so it
@@ -229,6 +295,7 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
           </Pressable>
         </View>
       )}
+      {on && footer}
     </View>
   );
 }
@@ -246,6 +313,26 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 const styles = StyleSheet.create({
+  importButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.07)',
+  },
+  importText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.ink },
+  offerBackdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: 24 },
+  offerCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, gap: 12 },
+  offerTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
+  offerMath: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.textMuted },
+  offerUse: { backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
+  offerUseText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
+  offerCancel: { paddingVertical: 8, alignItems: 'center' },
+  offerCancelText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.textMuted },
   container: { flex: 1, backgroundColor: colors.bg },
   // Room to scroll the last cards clear of the bottom fade.
   scrollContent: { paddingHorizontal: 12, paddingBottom: 40 },

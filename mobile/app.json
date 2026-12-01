@@ -53,6 +53,14 @@
           "cameraPermission": "Allow Nutrition Assistant to use the camera to read nutrition labels.",
           "photosPermission": "Allow Nutrition Assistant to read nutrition labels from your photos."
         }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Allow Nutrition Assistant to read your Move goal and resting calories to suggest a calorie goal.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
       ]
     ],
     "extra": {
