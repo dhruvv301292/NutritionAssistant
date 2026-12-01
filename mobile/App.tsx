@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -64,21 +64,34 @@ function MainTabs() {
     pagerRef.current?.setPage(i);
   }
 
+  // History locks the pager's swiping (it uses horizontal swipes to change
+  // day). The pager skips its slide animation while locked, so a handover
+  // to Today first unlocks it, then slides once that has taken effect.
+  const [handingOver, setHandingOver] = useState(false);
+  useEffect(() => {
+    if (!handingOver) return;
+    const frame = requestAnimationFrame(() => pagerRef.current?.setPage(TODAY_PAGE));
+    return () => cancelAnimationFrame(frame);
+  }, [handingOver]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <PagerView
         ref={pagerRef}
         style={{ flex: 1 }}
         initialPage={INITIAL_PAGE}
-        onPageSelected={(e) => setActiveIndex(e.nativeEvent.position)}
+        onPageSelected={(e) => {
+          setActiveIndex(e.nativeEvent.position);
+          setHandingOver(false);
+        }}
         // On History, horizontal swipes change the day; History hands over
         // to Today itself when swiping left past today.
-        scrollEnabled={activeIndex !== HISTORY_PAGE}
+        scrollEnabled={activeIndex !== HISTORY_PAGE || handingOver}
       >
         {PAGES.map((page, i) => (
           <View key={page.key} style={{ flex: 1 }}>
             {page.key === 'History' ? (
-              <HistoryScreen focused={activeIndex === i} onSwipeToToday={() => selectPage(TODAY_PAGE)} />
+              <HistoryScreen focused={activeIndex === i} onSwipeToToday={() => setHandingOver(true)} />
             ) : (
               <page.Screen focused={activeIndex === i} />
             )}
