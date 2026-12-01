@@ -107,3 +107,12 @@ export function macroExceeded(m: MacroDef | CaloriesDef, value: number, goals: G
 export function fmtNum(n: number): string {
   return Math.round(n).toLocaleString('en-US');
 }
+
+// Sodium past this share of its limit gets the red danger glow on its tile.
+// 20%: for a 2,000 mg limit that's 2,400 mg, just past the 2,300 mg daily
+// maximum most guidelines give.
+export const SODIUM_DANGER_RATIO = 1.2;
+
+export function sodiumDanger(value: number, goal: number): boolean {
+  return goal > 0 && value > goal * SODIUM_DANGER_RATIO;
+}

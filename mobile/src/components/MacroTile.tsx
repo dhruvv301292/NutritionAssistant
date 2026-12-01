@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, numberText, radius } from '../theme';
-import { fmtNum, type MacroDef } from '../macros';
+import { fmtNum, sodiumDanger, type MacroDef } from '../macros';
 import ProgressRing, { PathIcon } from './ProgressRing';
 
 type Props = {
@@ -23,14 +23,18 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Pr
   // pager page is still off-screen (width 0) and shrinks the text to nothing.
   // Half-width tiles step down for longer values like "150g".
   const valueText = `${fmtNum(value)}${macro.unit}`;
+  const danger = macro.key === 'sodium' && sodiumDanger(value, goal);
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${macro.label} breakdown`}
-      style={[styles.tile, fullWidth ? styles.full : styles.half, { backgroundColor: s.tileBg }]}
-    >
+    // The red glow sits on a wrapper: the tile clips its content, which
+    // would also clip a shadow drawn on the tile itself.
+    <View style={[fullWidth ? styles.full : styles.half, danger && styles.dangerGlow]}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${macro.label} breakdown${danger ? ', well over limit' : ''}`}
+        style={[styles.tile, { backgroundColor: s.tileBg }, danger && styles.dangerBorder]}
+      >
       <View>
         <Text style={[styles.label, { color: s.fg }]}>{macro.label}</Text>
         <Text style={[styles.sub, { color: s.sub }]} numberOfLines={1}>
@@ -49,7 +53,8 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress }: Pr
           )}
         </ProgressRing>
       </View>
-    </Pressable>
+      </Pressable>
+    </View>
   );
 }
 
@@ -61,6 +66,7 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     paddingLeft: 18,
     minHeight: 168,
+    flexGrow: 1,
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
@@ -68,6 +74,15 @@ const styles = StyleSheet.create({
   // Two per row: each grows to fill half the row minus the 10pt gap.
   half: { flexGrow: 1, flexBasis: '40%' },
   full: { width: '100%' },
+  dangerGlow: {
+    borderRadius: radius.lg,
+    shadowColor: colors.danger,
+    shadowOpacity: 0.9,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 10,
+  },
+  dangerBorder: { borderWidth: 3, borderColor: colors.danger },
   label: { fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4 },
   sub: { fontFamily: fonts.medium, fontSize: 13, marginTop: 2 },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
