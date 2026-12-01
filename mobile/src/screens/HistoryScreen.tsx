@@ -102,7 +102,7 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
           )}
         </ScrollView>
 
-        <BottomFade height={80} />
+        <BottomFade height={40} />
         <FadingHeader onHeight={setHeaderHeight} extra={10}>
             <ScreenHeader title="History" subtitle={subtitle} />
 
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   weekday: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.44, opacity: 0.7 },
   dateNum: { fontFamily: fonts.bold, ...numberText(19) },
   // Room to scroll the last cards clear of the bottom fade.
-  scrollContent: { paddingHorizontal: 12, paddingBottom: 72 },
+  scrollContent: { paddingHorizontal: 12, paddingBottom: 40 },
   emptyDay: {
     backgroundColor: colors.surfaceSunken,
     borderWidth: 1,

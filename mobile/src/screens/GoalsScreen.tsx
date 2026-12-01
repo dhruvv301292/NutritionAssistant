@@ -125,7 +125,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
           )}
         </ScrollView>
 
-        <BottomFade height={80} />
+        <BottomFade height={40} />
         <FadingHeader onHeight={setHeaderHeight}>
           <ScreenHeader title="Goals" subtitle="Daily targets and limits" />
         </FadingHeader>
@@ -244,7 +244,7 @@ function withAlpha(hex: string, alpha: number): string {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   // Room to scroll the last cards clear of the bottom fade.
-  scrollContent: { paddingHorizontal: 12, paddingBottom: 72 },
+  scrollContent: { paddingHorizontal: 12, paddingBottom: 40 },
   errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, marginBottom: 10, paddingHorizontal: 8 },
   // Same 10pt gap between columns and rows.
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
