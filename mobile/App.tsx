@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { Feather } from '@expo/vector-icons';
 import {
@@ -16,6 +16,7 @@ import TodayScreen from './src/screens/TodayScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import GoalsScreen from './src/screens/GoalsScreen';
 import LoginScreen from './src/screens/LoginScreen';
+import { tabPill } from './src/tabPill';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { colors, fonts } from './src/theme';
 
@@ -26,13 +27,42 @@ const PAGES = [
 ];
 const INITIAL_PAGE = 1; // Today
 
-function TabBar({ activeIndex, onSelect }: { activeIndex: number; onSelect: (i: number) => void }) {
+const TAB_PADDING = 5;
+const TAB_GAP = 4;
+
+// The white pill slides under the tabs, following the pager while swiping;
+// a tab's icon and label turn dark once the pill is more than halfway onto it.
+function TabBar({ progress, onSelect }: { progress: Animated.Value; onSelect: (i: number) => void }) {
   const insets = useSafeAreaInsets();
+  const [barWidth, setBarWidth] = useState(0);
+  const [highlighted, setHighlighted] = useState(INITIAL_PAGE);
+  useEffect(() => {
+    const id = progress.addListener(({ value }) => {
+      const nearest = Math.round(value);
+      setHighlighted((prev) => (prev === nearest ? prev : nearest));
+    });
+    return () => progress.removeListener(id);
+  }, [progress]);
+
+  const last = PAGES.length - 1;
+  const pill = tabPill(0, barWidth, PAGES.length, TAB_PADDING, TAB_GAP);
+  const translateX = progress.interpolate({
+    inputRange: [0, last],
+    outputRange: [0, tabPill(last, barWidth, PAGES.length, TAB_PADDING, TAB_GAP).x],
+    extrapolate: 'clamp',
+  });
+
   return (
     <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      <View style={styles.tabBar}>
+      <View style={styles.tabBar} onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
+        {barWidth > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.tabPill, { width: pill.width, transform: [{ translateX }] }]}
+          />
+        )}
         {PAGES.map((page, i) => {
-          const active = i === activeIndex;
+          const active = i === highlighted;
           const color = active ? colors.ink : colors.textMuted;
           return (
             <Pressable
@@ -41,7 +71,7 @@ function TabBar({ activeIndex, onSelect }: { activeIndex: number; onSelect: (i: 
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={page.key}
-              style={[styles.tabItem, active && styles.tabItemActive]}
+              style={styles.tabItem}
             >
               <Feather name={page.icon} size={21} color={color} />
               <Text style={[styles.tabLabel, { color }]}>{page.key}</Text>
@@ -58,6 +88,8 @@ const TODAY_PAGE = 1;
 
 function MainTabs() {
   const [activeIndex, setActiveIndex] = useState(INITIAL_PAGE);
+  // Live pager position (page + swipe offset) for the tab bar's pill.
+  const progress = useRef(new Animated.Value(INITIAL_PAGE)).current;
   const pagerRef = useRef<PagerView>(null);
 
   function selectPage(i: number) {
@@ -80,6 +112,7 @@ function MainTabs() {
         ref={pagerRef}
         style={{ flex: 1 }}
         initialPage={INITIAL_PAGE}
+        onPageScroll={(e) => progress.setValue(e.nativeEvent.position + e.nativeEvent.offset)}
         onPageSelected={(e) => {
           setActiveIndex(e.nativeEvent.position);
           setHandingOver(false);
@@ -98,7 +131,7 @@ function MainTabs() {
           </View>
         ))}
       </PagerView>
-      <TabBar activeIndex={activeIndex} onSelect={selectPage} />
+      <TabBar progress={progress} onSelect={selectPage} />
     </View>
   );
 }
@@ -150,10 +183,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: colors.surface,
     borderRadius: 999,
-    padding: 5,
-    gap: 4,
+    padding: TAB_PADDING,
+    gap: TAB_GAP,
   },
   tabItem: { flex: 1, alignItems: 'center', gap: 3, paddingTop: 9, paddingBottom: 7, borderRadius: 999 },
-  tabItemActive: { backgroundColor: colors.white },
+  tabPill: {
+    position: 'absolute',
+    top: TAB_PADDING,
+    bottom: TAB_PADDING,
+    left: TAB_PADDING,
+    borderRadius: 999,
+    backgroundColor: colors.white,
+  },
   tabLabel: { fontFamily: fonts.semiBold, fontSize: 11 },
 });
