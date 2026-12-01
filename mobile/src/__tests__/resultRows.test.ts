@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows.ts';
+import { amountChipText, applyChanges, basisLabel, currentItems, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows.ts';
 import type { Food } from '../types/api.ts';
 
 const whey: Food = { id: 1, name: 'Whey Protein', calories: 400, protein: 80, carbs: 10, fat: 5, fiber: 1.4, sodium: 210,
@@ -96,4 +96,57 @@ test('pickCandidate resolves an ambiguous row', () => {
   assert.equal(picked.food?.id, 1);
   assert.equal(picked.quantity, 113);
   assert.equal(picked.candidates, undefined);
+});
+
+const k = (key: string, r: ResultRow): ResultRow => ({ ...r, key });
+
+test('applyChanges removes the referenced row', () => {
+  const rows = [k('a', row(whey, 30)), k('b', row(coke, 355))];
+  assert.deepEqual(applyChanges(rows, [{ op: 'remove', ref: 'b' }], []).map((r) => r.key), ['a']);
+});
+
+test('applyChanges updates an amount in the food unit', () => {
+  const rows = [k('a', row(whey, 30, { errorKind: 'unit_conversion' }))];
+  const out = applyChanges(rows, [{ op: 'update', ref: 'a', quantity: 425, unit: 'g' }], []);
+  assert.equal(out[0].quantity, 425);
+  assert.equal(out[0].errorKind, undefined);
+});
+
+test('applyChanges marks set amount when the unit cannot convert', () => {
+  const rows = [k('a', row(whey, 30))];
+  const out = applyChanges(rows, [{ op: 'update', ref: 'a', quantity: 1, unit: 'serving' }], []);
+  assert.equal(out[0].food, whey);
+  assert.equal(out[0].quantity, 0);
+  assert.equal(out[0].errorKind, 'unit_conversion');
+});
+
+test('applyChanges ignores updates to rows without a food and unknown refs', () => {
+  const rows = [k('a', row(null, 0))];
+  const out = applyChanges(rows, [{ op: 'update', ref: 'a', quantity: 5, unit: 'g' }, { op: 'remove', ref: 'zz' }], []);
+  assert.equal(out.length, 1);
+  assert.equal(out[0], rows[0]);
+});
+
+test('applyChanges leaves untouched rows as the same objects', () => {
+  const picked = k('a', row(whey, 40));
+  const typed = k('b', row(coke, 500));
+  const draft = k('c', row({ ...whey, id: 0, name: 'Draft' }, 20, { isDraft: true }));
+  const rows = [picked, typed, draft, k('d', row(whey, 10))];
+  const out = applyChanges(rows, [{ op: 'remove', ref: 'd' }], []);
+  assert.equal(out[0], picked);
+  assert.equal(out[1], typed);
+  assert.equal(out[2], draft);
+});
+
+test('applyChanges appends added items after existing rows', () => {
+  const rows = [k('a', row(whey, 30))];
+  const added = [{ food_name: 'cookie', quantity: 40, unit: 'g', parsed_quantity: 1, parsed_unit: 'count', draft: { ...whey, name: 'cookie' }, ambiguous: false }];
+  const out = applyChanges(rows, [], added as never);
+  assert.deepEqual(out.map((r) => r.name), ['Whey Protein', 'cookie']);
+  assert.equal(out[1].quantity, 40);
+});
+
+test('currentItems sends ref, name, amount and sizes', () => {
+  const rows = [k('a', row({ ...whey, serving_size: 31 }, 62))];
+  assert.deepEqual(currentItems(rows), [{ ref: 'a', name: 'Whey Protein', quantity: 62, unit: 'g', serving_size: 31, piece_size: null }]);
 });

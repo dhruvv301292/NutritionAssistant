@@ -1,5 +1,5 @@
 import { getStoredToken } from '../auth/tokenStorage';
-import type { ChatMealResponse, DailySummary, Food, FoodForm, Goals, MealLog, Nutrition, Slot, User } from '../types/api';
+import type { ChatMealResponse, CurrentItem, DailySummary, Food, FoodForm, Goals, MealLog, Nutrition, Slot, User } from '../types/api';
 
 // Defaults to the deployed backend so the app works without any local setup.
 // For local backend development, set EXPO_PUBLIC_API_BASE_URL to your
@@ -50,8 +50,10 @@ export function getMe(): Promise<User> {
   return request('/me');
 }
 
-export function chatMeal(text: string): Promise<ChatMealResponse> {
-  return request('/chat/meal', { method: 'POST', body: JSON.stringify({ text }) });
+// With current items the text is read as an edit to the card.
+export function chatMeal(text: string, current: CurrentItem[] = []): Promise<ChatMealResponse> {
+  const body = current.length > 0 ? { text, current_items: current } : { text };
+  return request('/chat/meal', { method: 'POST', body: JSON.stringify(body) });
 }
 
 // Each item is a saved food or an unsaved draft; quantity is in that

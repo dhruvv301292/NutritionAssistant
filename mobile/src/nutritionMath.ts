@@ -37,3 +37,23 @@ export function foodPer100(food: Food): Nutrition {
     sodium: food.sodium,
   };
 }
+
+const GRAMS_PER_OUNCE = 28.3495;
+
+// Amount in parse units (g/ml/oz/count/serving) -> the food's g or ml.
+// Mirrors Go nutrition.ToBasis; null when it can't convert.
+export function toBasis(quantity: number, unit: string, food: Food): number | null {
+  switch (unit) {
+    case 'g':
+    case 'ml':
+      return unit === food.unit ? quantity : null;
+    case 'oz':
+      return food.unit === 'g' ? quantity * GRAMS_PER_OUNCE : null;
+    case 'count':
+      return food.piece_size ? quantity * food.piece_size : null;
+    case 'serving':
+      return food.serving_size ? quantity * food.serving_size : null;
+    default:
+      return null;
+  }
+}

@@ -73,8 +73,32 @@ export type ParsedItem = {
   brand: string | null;
 };
 
+// A row already on the meal card, sent with an edit message.
+export type CurrentItem = {
+  ref: string;
+  name: string;
+  quantity: number;
+  unit: BasisUnit;
+  serving_size: number | null;
+  piece_size: number | null;
+};
+
+// One edit from /chat/meal: add (parsed item fields), update (ref +
+// quantity + unit in parse units) or remove (ref). Adds come back matched
+// in result.items.
+export type MealChange = {
+  op: 'add' | 'update' | 'remove';
+  ref?: string;
+  name?: string;
+  quantity?: number;
+  unit?: string;
+  preparation?: string | null;
+  brand?: string | null;
+};
+
 export type ChatMealResponse = {
   parsed: ParsedItem[];
+  changes?: MealChange[];
   result: CalculateResponse;
   needs_clarification: boolean;
 };

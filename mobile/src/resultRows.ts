@@ -1,7 +1,7 @@
 // Pure display rules for the Log a meal result card (layout B). Kept free of
 // React so they can be unit tested with `npm test`.
-import { foodPer100, per100ToPerServing, scale } from './nutritionMath.ts';
-import type { BasisUnit, Candidate, Food, ItemResult, Nutrition, TrackedMacro } from './types/api';
+import { foodPer100, per100ToPerServing, scale, toBasis } from './nutritionMath.ts';
+import type { BasisUnit, Candidate, CurrentItem, Food, ItemResult, MealChange, Nutrition, TrackedMacro } from './types/api';
 
 export type ResultRow = {
   key: string;
@@ -98,4 +98,36 @@ export function rowsFromItems(items: ItemResult[]): ResultRow[] {
 
 export function pickCandidate(row: ResultRow, c: Candidate): ResultRow {
   return { ...row, food: c.food, isDraft: false, quantity: c.quantity, unit: c.unit, candidates: undefined, errorKind: undefined };
+}
+
+// What the edit AI sees of each row: ref (the row key), name, amount and
+// the sizes it needs to reason about "2 scoops" or "the large bowl".
+export function currentItems(rows: ResultRow[]): CurrentItem[] {
+  return rows.map((r) => ({
+    ref: r.key,
+    name: r.food?.name ?? r.name,
+    quantity: r.quantity,
+    unit: r.unit,
+    serving_size: r.food?.serving_size ?? null,
+    piece_size: r.food?.piece_size ?? null,
+  }));
+}
+
+// Applies an edit message: removes, then amount updates (converted to the
+// row's g/ml here, not by the AI), then appends added foods. Rows the
+// message didn't touch are returned as the same objects.
+export function applyChanges(rows: ResultRow[], changes: MealChange[], added: ItemResult[]): ResultRow[] {
+  const removed = new Set(changes.filter((c) => c.op === 'remove').map((c) => c.ref));
+  const updates = new Map(changes.filter((c) => c.op === 'update').map((c) => [c.ref, c]));
+  const kept = rows
+    .filter((r) => !removed.has(r.key))
+    .map((r) => {
+      const u = updates.get(r.key);
+      if (!u || !r.food || !(typeof u.quantity === 'number') || !u.unit) return r;
+      const q = toBasis(u.quantity, u.unit, r.food);
+      return q !== null && q > 0
+        ? { ...r, quantity: q, errorKind: undefined }
+        : { ...r, quantity: 0, errorKind: 'unit_conversion' };
+    });
+  return [...kept, ...rowsFromItems(added)];
 }

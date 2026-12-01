@@ -1,7 +1,8 @@
 // Run: node --test src/__tests__/nutritionMath.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { foodPer100, per100ToPerServing, perServingToPer100, scale } from '../nutritionMath.ts';
+import { foodPer100, per100ToPerServing, perServingToPer100, scale, toBasis } from '../nutritionMath.ts';
+import type { Food } from '../types/api.ts';
 
 const n = (calories: number, protein = 0, carbs = 0, fat = 0, fiber = 0, sodium = 0) =>
   ({ calories, protein, carbs, fat, fiber, sodium });
@@ -34,4 +35,21 @@ test('foodPer100 reads nutrient fields from a food', () => {
   const food = { id: 1, name: 'x', calories: 5, protein: 1, carbs: 2, fat: 3, fiber: 4, sodium: 6,
     form: 'solid', unit: 'g', unitquantity: 100, source: 'llm' } as const;
   assert.deepEqual(foodPer100(food), n(5, 1, 2, 3, 4, 6));
+});
+
+const whey: Food = { id: 1, name: 'Whey', calories: 400, protein: 80, carbs: 10, fat: 5, fiber: 0, sodium: 0,
+  form: 'solid', unit: 'g', unitquantity: 100, source: 'llm' };
+const coke: Food = { ...whey, id: 2, name: 'Coke', form: 'liquid', unit: 'ml' };
+
+test('toBasis converts parse units to the food g/ml', () => {
+  assert.equal(toBasis(100, 'g', whey), 100);
+  close(toBasis(2, 'oz', whey) as number, 56.699);
+  assert.equal(toBasis(2, 'serving', { ...whey, serving_size: 31 }), 62);
+  assert.equal(toBasis(1, 'count', { ...coke, piece_size: 355 }), 355);
+});
+
+test('toBasis is null when it cannot convert', () => {
+  assert.equal(toBasis(1, 'serving', whey), null);
+  assert.equal(toBasis(100, 'ml', whey), null);
+  assert.equal(toBasis(1, 'cup', whey), null);
 });
