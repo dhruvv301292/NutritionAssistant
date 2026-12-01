@@ -68,7 +68,12 @@ export default function HistoryScreen({
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-      onPanResponderMove: (_, g) => dragX.setValue(g.dx * 0.6),
+      onPanResponderMove: (_, g) => {
+        // On today a left swipe hands over to the Today tab, whose own pager
+        // animation moves the whole screen; don't drag the tiles first.
+        const onToday = swipeRef.current.selectedDate >= dateKey(new Date());
+        dragX.setValue(onToday && g.dx < 0 ? 0 : g.dx * 0.6);
+      },
       onPanResponderTerminate: () => Animated.spring(dragX, { toValue: 0, useNativeDriver: true }).start(),
       onPanResponderRelease: (_, g) => {
         const settle = () => Animated.spring(dragX, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
@@ -76,7 +81,7 @@ export default function HistoryScreen({
         const { selectedDate: current, onSwipeToToday: toToday } = swipeRef.current;
         const result = daySwipe(current, g.dx > 0 ? 'right' : 'left', dateKey(new Date()));
         if ('todayTab' in result) {
-          settle();
+          dragX.setValue(0);
           toToday?.();
           return;
         }
