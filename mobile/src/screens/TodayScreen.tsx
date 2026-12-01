@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import InputModeButtons, { type InputMode } from '../components/InputModeButtons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
+import BottomFade from '../components/BottomFade';
 import Dashboard from '../components/Dashboard';
 import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
@@ -55,6 +56,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
         {summary && goals && <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} onChanged={load} now={now} />}
       </ScrollView>
 
+      <BottomFade height={150} />
       <View style={styles.floating} pointerEvents="box-none">
         <InputModeButtons size={60} onPick={openSheet} />
       </View>
