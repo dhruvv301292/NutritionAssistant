@@ -10,7 +10,7 @@ import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
-import { dateKey, daySwipe, shiftSelection, startOfWeek, weekDates } from '../dateUtils';
+import { dateKey, daySwipe, historyLastDay, shiftSelection, startOfWeek, weekDates } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
 
 const WEEKDAY_LABELS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -29,8 +29,12 @@ export default function HistoryScreen({
   onSwipeToToday?: () => void;
 }) {
   const [headerHeight, setHeaderHeight] = useState(0);
-  const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  // History is past days only; it opens on yesterday.
+  const [selectedDate, setSelectedDate] = useState(() => historyLastDay(new Date()));
+  const [weekStart, setWeekStart] = useState(() => {
+    const [y, m, d] = historyLastDay(new Date()).split('-').map(Number);
+    return startOfWeek(new Date(y, m - 1, d));
+  });
   // The last loaded day, tagged with its date so a render never shows one
   // day's tiles under another day's selection.
   const [loaded, setLoaded] = useState<{ date: string; data: DailySummary } | null>(null);
@@ -63,7 +67,7 @@ export default function HistoryScreen({
     const [y, m, d] = date.split('-').map(Number);
     for (const offset of [-1, 1]) {
       const key = dateKey(new Date(y, m - 1, d + offset));
-      if (key > dateKey(new Date()) || cacheRef.current.has(key)) continue;
+      if (key > historyLastDay(new Date()) || cacheRef.current.has(key)) continue;
       dailySummary(key)
         .then((s) => cacheRef.current.set(key, s))
         .catch(() => {});
@@ -75,7 +79,7 @@ export default function HistoryScreen({
   const summary =
     loaded?.date === selectedDate ? loaded.data : cacheRef.current.get(selectedDate) ?? null;
 
-  const todayKey = dateKey(new Date());
+  const lastDay = historyLastDay(new Date());
 
   // Keep the week strip on the selected day's week when a day swipe crosses
   // into another week.
@@ -115,15 +119,15 @@ export default function HistoryScreen({
       onPanResponderMove: (_, g) => {
         // On today a left swipe hands over to the Today tab, whose own pager
         // animation moves the whole screen; don't drag the tiles first.
-        const onToday = swipeRef.current.selectedDate >= dateKey(new Date());
-        dragX.setValue(onToday && g.dx < 0 ? 0 : g.dx * 0.6);
+        const onLastDay = swipeRef.current.selectedDate >= historyLastDay(new Date());
+        dragX.setValue(onLastDay && g.dx < 0 ? 0 : g.dx * 0.6);
       },
       onPanResponderTerminate: () => Animated.spring(dragX, { toValue: 0, useNativeDriver: true }).start(),
       onPanResponderRelease: (_, g) => {
         const settle = () => Animated.spring(dragX, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
         if (Math.abs(g.dx) < SWIPE_DISTANCE) return settle();
         const { selectedDate: current, onSwipeToToday: toToday } = swipeRef.current;
-        const result = daySwipe(current, g.dx > 0 ? 'right' : 'left', dateKey(new Date()));
+        const result = daySwipe(current, g.dx > 0 ? 'right' : 'left', historyLastDay(new Date()));
         if ('todayTab' in result) {
           dragX.setValue(0);
           toToday?.();
@@ -162,16 +166,13 @@ export default function HistoryScreen({
       return next;
     });
     // Keep the selection at the same weekday in the new week.
-    setSelectedDate((prev) => shiftSelection(prev, delta, dateKey(new Date())));
+    setSelectedDate((prev) => shiftSelection(prev, delta, historyLastDay(new Date())));
     requestAnimationFrame(() => weekPagerRef.current?.setPageWithoutAnimation(WEEK_PAGER_CENTER));
   }
 
   const [y, mo, da] = selectedDate.split('-').map(Number);
   const sel = new Date(y, mo - 1, da);
-  const subtitle =
-    selectedDate === todayKey
-      ? `Today · ${sel.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-      : sel.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const subtitle = sel.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
   const weeks = [-7, 0, 7].map((offset) => {
     const d = new Date(weekStart);
@@ -186,20 +187,19 @@ export default function HistoryScreen({
           <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
             {error && <Text style={styles.errorText}>{error}</Text>}
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
-            {summary && goals && summary.meals.length === 0 && selectedDate !== todayKey && (
+            {summary && goals && summary.meals.length === 0 && (
               <View style={styles.emptyDay}>
                 <Text style={styles.emptyTitle}>Nothing logged</Text>
                 <Text style={styles.emptySub}>No meals were logged on this day.</Text>
               </View>
             )}
-            {summary && goals && (summary.meals.length > 0 || selectedDate === todayKey) && (
+            {summary && goals && summary.meals.length > 0 && (
               <Dashboard
                 summary={summary}
                 goals={goals}
                 onOpenMacro={setActiveMacro}
                 onChanged={() => load(selectedDate)}
-                now={selectedDate === todayKey ? new Date() : undefined}
-              faded
+                faded
               />
             )}
           </ScrollView>
@@ -221,10 +221,9 @@ export default function HistoryScreen({
                   {week.map((day, wi) => {
                     const key = dateKey(day);
                     const isSelected = key === selectedDate;
-                    const isFuture = key > todayKey;
-                    // Today, when selected, is red (like Calendar); other days white.
-                    const isSelectedToday = isSelected && key === todayKey;
-                    const color = isSelectedToday ? colors.white : isSelected ? colors.ink : colors.text;
+                    // Today and later aren't selectable: today lives on the Today tab.
+                    const isFuture = key > lastDay;
+                    const color = isSelected ? colors.ink : colors.text;
                     return (
                       <Pressable
                         key={key}
@@ -232,7 +231,7 @@ export default function HistoryScreen({
                         onPress={() => setSelectedDate(key)}
                         accessibilityLabel={day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
                         accessibilityState={{ selected: isSelected, disabled: isFuture }}
-                        style={[styles.dateChip, isSelected && styles.dateChipSelected, isSelectedToday && styles.dateChipToday, isFuture && { opacity: 0.35 }]}
+                        style={[styles.dateChip, isSelected && styles.dateChipSelected, isFuture && { opacity: 0.35 }]}
                       >
                         <Text style={[styles.weekday, { color }]}>{WEEKDAY_LABELS[wi]}</Text>
                         <Text style={[styles.dateNum, { color }]}>{day.getDate()}</Text>
@@ -266,7 +265,6 @@ const styles = StyleSheet.create({
   dateRow: { flexDirection: 'row', paddingHorizontal: 10, gap: 4 },
   dateChip: { flex: 1, alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 9, borderRadius: radius.pill },
   dateChipSelected: { backgroundColor: colors.white },
-  dateChipToday: { backgroundColor: colors.danger },
   weekday: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.44, opacity: 0.7 },
   dateNum: { fontFamily: fonts.bold, ...numberText(19) },
   // Room to scroll the last cards clear of the bottom fade.

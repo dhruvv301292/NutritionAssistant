@@ -57,3 +57,9 @@ export function daySwipe(
   const [y, m, d] = selected.split('-').map(Number);
   return { date: dateKey(new Date(y, m - 1, d + (direction === 'right' ? -1 : 1))) };
 }
+
+// History shows past days only (today lives on the Today tab): its last
+// selectable day is yesterday.
+export function historyLastDay(now: Date): string {
+  return dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+}
