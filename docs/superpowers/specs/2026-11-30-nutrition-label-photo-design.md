@@ -1,7 +1,7 @@
 # Log a food from a photo of its nutrition label
 
 Date: 2026-11-30
-Status: draft, awaiting approval
+Status: approved
 
 ## Why
 
