@@ -31,7 +31,9 @@ export default function HistoryScreen({
   const [headerHeight, setHeaderHeight] = useState(0);
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
-  const [summary, setSummary] = useState<DailySummary | null>(null);
+  // The last loaded day, tagged with its date so a render never shows one
+  // day's tiles under another day's selection.
+  const [loaded, setLoaded] = useState<{ date: string; data: DailySummary } | null>(null);
   const [goals, setGoals] = useState<Goals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
@@ -46,12 +48,12 @@ export default function HistoryScreen({
   const load = useCallback((date: string) => {
     setError(null);
     const cached = cacheRef.current.get(date);
-    setSummary(cached ?? null);
+    if (cached) setLoaded({ date, data: cached });
     Promise.all([dailySummary(date), getGoals()])
       .then(([s, g]) => {
         cacheRef.current.set(date, s);
         if (selectedRef.current !== date) return;
-        setSummary(s);
+        setLoaded({ date, data: s });
         setGoals(g);
       })
       .catch(() => {
@@ -69,6 +71,9 @@ export default function HistoryScreen({
   }, []);
 
   useEffect(() => { if (focused) load(selectedDate); }, [focused, load, selectedDate]);
+
+  const summary =
+    loaded?.date === selectedDate ? loaded.data : cacheRef.current.get(selectedDate) ?? null;
 
   const todayKey = dateKey(new Date());
 
