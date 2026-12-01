@@ -174,15 +174,16 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
         styles.tile,
         fullWidth ? styles.full : styles.half,
         on ? { backgroundColor: tileBg, borderColor: accent } : { backgroundColor: colors.surface, borderColor: colors.surface },
+        !on && styles.tileOff,
       ]}
     >
       <View style={styles.tileTop}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.tileLabel, { color: fg }]}>
             {label}
-            <Text style={[styles.tileUnit, { color: sub }]}> ({unit})</Text>
+            {on && <Text style={[styles.tileUnit, { color: sub }]}> ({unit})</Text>}
           </Text>
-          <Text style={[styles.tileKind, { color: sub }]}>{kind}</Text>
+          {on && <Text style={[styles.tileKind, { color: sub }]}>{kind}</Text>}
         </View>
         {onToggle && (
           <Pressable
@@ -198,33 +199,36 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
         )}
       </View>
 
-      <View style={styles.stepperRow}>
-        <Pressable
-          onPress={onDec}
-          disabled={!on}
-          accessibilityRole="button"
-          accessibilityLabel={`Decrease ${label.toLowerCase()}`}
-          hitSlop={4}
-          style={[styles.stepButton, { backgroundColor: minusBg }]}
-        >
-          <Text style={[styles.stepText, { color: minusFg }]}>−</Text>
-        </Pressable>
-        <View style={styles.valueWrap}>
-          <Text style={[styles.value, { color: fg }]} numberOfLines={1}>
-            {value}
-          </Text>
+      {/* A switched-off goal shows only its name and switch. */}
+      {on && (
+        <View style={styles.stepperRow}>
+          <Pressable
+            onPress={onDec}
+            disabled={!on}
+            accessibilityRole="button"
+            accessibilityLabel={`Decrease ${label.toLowerCase()}`}
+            hitSlop={4}
+            style={[styles.stepButton, { backgroundColor: minusBg }]}
+          >
+            <Text style={[styles.stepText, { color: minusFg }]}>−</Text>
+          </Pressable>
+          <View style={styles.valueWrap}>
+            <Text style={[styles.value, { color: fg }]} numberOfLines={1}>
+              {value}
+            </Text>
+          </View>
+          <Pressable
+            onPress={onInc}
+            disabled={!on}
+            accessibilityRole="button"
+            accessibilityLabel={`Increase ${label.toLowerCase()}`}
+            hitSlop={4}
+            style={[styles.stepButton, { backgroundColor: plusBg }]}
+          >
+            <Text style={[styles.stepText, { color: plusFg }]}>+</Text>
+          </Pressable>
         </View>
-        <Pressable
-          onPress={onInc}
-          disabled={!on}
-          accessibilityRole="button"
-          accessibilityLabel={`Increase ${label.toLowerCase()}`}
-          hitSlop={4}
-          style={[styles.stepButton, { backgroundColor: plusBg }]}
-        >
-          <Text style={[styles.stepText, { color: plusFg }]}>+</Text>
-        </Pressable>
-      </View>
+      )}
     </View>
   );
 }
@@ -257,6 +261,8 @@ const styles = StyleSheet.create({
     gap: 10,
     overflow: 'hidden',
   },
+  // Switched off: just the name and switch, so no fixed height.
+  tileOff: { minHeight: 0, justifyContent: 'center' },
   // Two per row: each grows to fill half the row minus the 10pt gap.
   half: { flexGrow: 1, flexBasis: '40%' },
   full: { width: '100%' },
