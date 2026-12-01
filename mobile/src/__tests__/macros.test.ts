@@ -39,10 +39,11 @@ test('calories glow only when more than 20% over the goal', () => {
   assert.equal(caloriesDanger(3000, 0), false);
 });
 
-test('calories, fat and sodium show the warning icon once over the goal', () => {
+test('calories, fat and sodium show the warning icon only past the danger line (20% over)', () => {
   for (const key of ['calories', 'fat', 'sodium'] as const) {
-    assert.equal(overLimitWarning(key, 2000, 2000), false);
-    assert.equal(overLimitWarning(key, 2001, 2000), true);
+    assert.equal(overLimitWarning(key, 2001, 2000), false);
+    assert.equal(overLimitWarning(key, 2400, 2000), false);
+    assert.equal(overLimitWarning(key, 2401, 2000), true);
     assert.equal(overLimitWarning(key, 50, 0), false);
   }
 });

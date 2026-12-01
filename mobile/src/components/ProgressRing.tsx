@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, ClipPath, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { darken, gradientSegments, pointOnRing, ringLaps } from '../ringMath';
 
@@ -107,5 +108,7 @@ export function PathIcon({ d, size, color, strokeWidth = 2.1 }: { d: string; siz
 
 export const FLAME_ICON = 'M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z';
 
-// "!" shown inside a limit's ring once it's over the goal.
-export const WARNING_ICON = 'M12 5v9M12 18.5v.5';
+// Filled alert circle shown inside a limit's ring past the danger line.
+export function WarningIcon({ size, color }: { size: number; color: string }) {
+  return <MaterialCommunityIcons name="alert-circle" size={size} color={color} />;
+}

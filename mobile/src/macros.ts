@@ -140,8 +140,9 @@ export function tileDanger(key: TrackedMacro, value: number, goal: number, now: 
   }
 }
 
-// Calories, fat and sodium are limits: once over the goal at all, their
-// ring shows a "!" instead of the usual icon (the red glow adds on at 20%).
+// Calories, fat and sodium are limits: past the danger line (20% over, the
+// same point the red glow starts) their ring shows a warning icon instead
+// of the usual one.
 export function overLimitWarning(key: TrackedMacro | 'calories', value: number, goal: number): boolean {
-  return (key === 'calories' || key === 'fat' || key === 'sodium') && goal > 0 && value > goal;
+  return (key === 'calories' || key === 'fat' || key === 'sodium') && overLimit(value, goal);
 }

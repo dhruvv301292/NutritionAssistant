@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, numberText, radius } from '../theme';
 import { fmtNum, overLimitWarning, tileDanger, type MacroDef } from '../macros';
-import ProgressRing, { PathIcon, WARNING_ICON } from './ProgressRing';
+import ProgressRing, { PathIcon, WarningIcon } from './ProgressRing';
 
 type Props = {
   macro: MacroDef;
@@ -50,7 +50,7 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress, now 
         </Text>
         <ProgressRing size={58} radius={24} strokeWidth={4} pct={pct} color={s.ring} discColor={colors.white}>
           {warn ? (
-            <PathIcon d={WARNING_ICON} size={22} color={colors.danger} strokeWidth={3} />
+            <WarningIcon size={44} color={colors.danger} />
           ) : s.icon && (
             // Scale the stroke down for larger icons so every icon keeps the
             // same on-screen line weight (2.1 units at 22pt).
