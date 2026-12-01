@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
@@ -10,13 +10,24 @@ import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
-import { dateKey, shiftSelection, startOfWeek, weekDates } from '../dateUtils';
+import { dateKey, daySwipe, shiftSelection, startOfWeek, weekDates } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
 
 const WEEKDAY_LABELS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const WEEK_PAGER_CENTER = 1;
 
-export default function HistoryScreen({ focused }: { focused: boolean }) {
+// Horizontal distance (pt) a swipe must travel to change the day.
+const SWIPE_DISTANCE = 60;
+
+export default function HistoryScreen({
+  focused,
+  onSwipeToToday,
+}: {
+  focused: boolean;
+  // Called when the user swipes left while today is shown (the tab pager
+  // is locked on History, so this screen hands the gesture over).
+  onSwipeToToday?: () => void;
+}) {
   const [headerHeight, setHeaderHeight] = useState(0);
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
@@ -40,6 +51,45 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
   useEffect(() => { if (focused) load(selectedDate); }, [focused, load, selectedDate]);
 
   const todayKey = dateKey(new Date());
+
+  // Keep the week strip on the selected day's week when a day swipe crosses
+  // into another week.
+  useEffect(() => {
+    const [sy, sm, sd] = selectedDate.split('-').map(Number);
+    const week = startOfWeek(new Date(sy, sm - 1, sd));
+    setWeekStart((prev) => (dateKey(prev) === dateKey(week) ? prev : week));
+  }, [selectedDate]);
+
+  // Day swipes on the content: it follows the finger, then slides out and
+  // the new day slides in.
+  const dragX = useRef(new Animated.Value(0)).current;
+  const swipeRef = useRef({ selectedDate, onSwipeToToday });
+  swipeRef.current = { selectedDate, onSwipeToToday };
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderMove: (_, g) => dragX.setValue(g.dx * 0.6),
+      onPanResponderTerminate: () => Animated.spring(dragX, { toValue: 0, useNativeDriver: true }).start(),
+      onPanResponderRelease: (_, g) => {
+        const settle = () => Animated.spring(dragX, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+        if (Math.abs(g.dx) < SWIPE_DISTANCE) return settle();
+        const { selectedDate: current, onSwipeToToday: toToday } = swipeRef.current;
+        const result = daySwipe(current, g.dx > 0 ? 'right' : 'left', dateKey(new Date()));
+        if ('todayTab' in result) {
+          settle();
+          toToday?.();
+          return;
+        }
+        const width = Dimensions.get('window').width;
+        const out = g.dx > 0 ? width : -width;
+        Animated.timing(dragX, { toValue: out, duration: 140, useNativeDriver: true }).start(() => {
+          setSelectedDate(result.date);
+          dragX.setValue(-out * 0.35);
+          settle();
+        });
+      },
+    })
+  ).current;
   const currentWeekStart = startOfWeek(new Date());
   const isCurrentWeek = dateKey(weekStart) === dateKey(currentWeekStart);
 
@@ -82,25 +132,27 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
-          {error && <Text style={styles.errorText}>{error}</Text>}
-          {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
-          {summary && goals && summary.meals.length === 0 && selectedDate !== todayKey && (
-            <View style={styles.emptyDay}>
-              <Text style={styles.emptyTitle}>Nothing logged</Text>
-              <Text style={styles.emptySub}>No meals were logged on this day.</Text>
-            </View>
-          )}
-          {summary && goals && (summary.meals.length > 0 || selectedDate === todayKey) && (
-            <Dashboard
-              summary={summary}
-              goals={goals}
-              onOpenMacro={setActiveMacro}
-              onChanged={() => load(selectedDate)}
-              now={selectedDate === todayKey ? new Date() : undefined}
-            />
-          )}
-        </ScrollView>
+        <Animated.View style={{ flex: 1, transform: [{ translateX: dragX }] }} {...pan.panHandlers}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
+            {error && <Text style={styles.errorText}>{error}</Text>}
+            {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
+            {summary && goals && summary.meals.length === 0 && selectedDate !== todayKey && (
+              <View style={styles.emptyDay}>
+                <Text style={styles.emptyTitle}>Nothing logged</Text>
+                <Text style={styles.emptySub}>No meals were logged on this day.</Text>
+              </View>
+            )}
+            {summary && goals && (summary.meals.length > 0 || selectedDate === todayKey) && (
+              <Dashboard
+                summary={summary}
+                goals={goals}
+                onOpenMacro={setActiveMacro}
+                onChanged={() => load(selectedDate)}
+                now={selectedDate === todayKey ? new Date() : undefined}
+              />
+            )}
+          </ScrollView>
+        </Animated.View>
 
         <BottomFade height={30} even />
         <FadingHeader onHeight={setHeaderHeight} extra={10}>

@@ -53,6 +53,9 @@ function TabBar({ activeIndex, onSelect }: { activeIndex: number; onSelect: (i: 
   );
 }
 
+const HISTORY_PAGE = 0;
+const TODAY_PAGE = 1;
+
 function MainTabs() {
   const [activeIndex, setActiveIndex] = useState(INITIAL_PAGE);
   const pagerRef = useRef<PagerView>(null);
@@ -68,10 +71,17 @@ function MainTabs() {
         style={{ flex: 1 }}
         initialPage={INITIAL_PAGE}
         onPageSelected={(e) => setActiveIndex(e.nativeEvent.position)}
+        // On History, horizontal swipes change the day; History hands over
+        // to Today itself when swiping left past today.
+        scrollEnabled={activeIndex !== HISTORY_PAGE}
       >
         {PAGES.map((page, i) => (
           <View key={page.key} style={{ flex: 1 }}>
-            <page.Screen focused={activeIndex === i} />
+            {page.key === 'History' ? (
+              <HistoryScreen focused={activeIndex === i} onSwipeToToday={() => selectPage(TODAY_PAGE)} />
+            ) : (
+              <page.Screen focused={activeIndex === i} />
+            )}
           </View>
         ))}
       </PagerView>

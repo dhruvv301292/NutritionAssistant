@@ -44,3 +44,16 @@ export function shiftSelection(selected: string, days: number, today: string): s
   const thisWeek = dateKey(startOfWeek(new Date(ty, tm - 1, td)));
   return dateKey(startOfWeek(next)) === thisWeek || dateKey(next) > today ? today : dateKey(next);
 }
+
+// A horizontal swipe on History's day view: right goes back a day, left
+// goes forward a day until today, and left on today hands over to the
+// Today tab.
+export function daySwipe(
+  selected: string,
+  direction: 'left' | 'right',
+  today: string
+): { date: string } | { todayTab: true } {
+  if (direction === 'left' && selected >= today) return { todayTab: true };
+  const [y, m, d] = selected.split('-').map(Number);
+  return { date: dateKey(new Date(y, m - 1, d + (direction === 'right' ? -1 : 1))) };
+}

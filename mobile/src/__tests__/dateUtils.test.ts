@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shiftSelection } from '../dateUtils.ts';
+import { daySwipe, shiftSelection } from '../dateUtils.ts';
 
 test('swiping a week keeps the same weekday selected', () => {
   assert.equal(shiftSelection('2026-11-26', -7, '2026-11-30'), '2026-11-19');
@@ -18,4 +18,14 @@ test('a future day in the current week falls back to today', () => {
 test('arriving at the current week selects today, even for an earlier weekday', () => {
   // Today is Thursday Dec 3; Monday Nov 23 + 7 lands on Monday Nov 30, in this week.
   assert.equal(shiftSelection('2026-11-23', 7, '2026-12-03'), '2026-12-03');
+});
+
+test('swiping right on History goes to the previous day', () => {
+  assert.deepEqual(daySwipe('2026-11-30', 'right', '2026-11-30'), { date: '2026-11-29' });
+  assert.deepEqual(daySwipe('2026-12-01', 'right', '2026-12-05'), { date: '2026-11-30' });
+});
+
+test('swiping left goes to the next day until today, then to the Today tab', () => {
+  assert.deepEqual(daySwipe('2026-11-28', 'left', '2026-11-30'), { date: '2026-11-29' });
+  assert.deepEqual(daySwipe('2026-11-30', 'left', '2026-11-30'), { todayTab: true });
 });
