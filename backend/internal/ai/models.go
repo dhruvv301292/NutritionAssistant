@@ -41,3 +41,24 @@ type NutritionEstimate struct {
 	ServingSize *float64 `json:"serving_size,omitempty"`
 	PieceSize   *float64 `json:"piece_size,omitempty"`
 }
+
+// CurrentItem is one row already on the user's meal card, sent with an edit
+// message so the model can refer to it by Ref.
+type CurrentItem struct {
+	Ref         string   `json:"ref"`
+	Name        string   `json:"name"`
+	Quantity    float64  `json:"quantity"`
+	Unit        string   `json:"unit"`
+	ServingSize *float64 `json:"serving_size"`
+	PieceSize   *float64 `json:"piece_size"`
+}
+
+// MealChange is one edit the model asks for. "add" uses the embedded
+// ParsedItem fields; "update" uses Ref + Quantity + Unit (parse units — the
+// app converts to g/ml, the model never does nutrition math); "remove"
+// uses Ref.
+type MealChange struct {
+	Op  string `json:"op"`
+	Ref string `json:"ref,omitempty"`
+	ParsedItem
+}

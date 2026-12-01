@@ -38,15 +38,9 @@ func (c *Client) ParseMeal(ctx context.Context, text string) (ParsedMeal, error)
 			"items": map[string]any{
 				"type": "array",
 				"items": map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"name":        map[string]any{"type": "string", "description": "the food's name, as plainly as possible — strip subjective/filler words (e.g. 'chicken thigh', not 'delicious chicken'), but KEEP words that distinguish one product variant from another, since e.g. 'diet'/'zero'/'zero sugar'/'light' change the nutrition values and must not be dropped. IMPORTANT: name and brand are concatenated as 'brand name' later — name must NEVER repeat the brand or any word/spelling that IS the brand under a different name (Coke/Coca-Cola, Coors/Coors, Bud/Budweiser are the same brand). Correct: brand='Coca-Cola', name='Zero Sugar' (for coke zero) or name='Diet' (for diet coke) or name='' (for plain coke, nothing to add beyond the brand itself). Wrong: name='Diet Coke' or name='Cola' when brand is already 'Coca-Cola' — that duplicates to 'Coca-Cola Diet Coke' / 'Coca-Cola Cola'. If brand is null, name stands alone and should include the generic category word (e.g. name='cola')."},
-						"quantity":    map[string]any{"type": "number"},
-						"unit":        map[string]any{"type": "string", "enum": []string{"g", "ml", "oz", "count", "serving"}, "description": "g for solid foods by weight, ml for drinks and other liquids by volume, oz only when the user said ounces for a solid. count for discrete pieces/containers (eggs, slices, bars, cans, bottles). serving only when the user said serving/scoop/portion and gave no weight or volume. Always convert other units (cups, tbsp, etc.) to your best estimate in g (solids) or ml (liquids)."},
-						"preparation": map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'raw', 'grilled', 'cooked' — null if not specified"},
-						"brand":       map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'Quest'. Expand common brand abbreviations/initialisms to the full brand name (e.g. 'ON' or 'on' before a protein product means 'Optimum Nutrition', not the word \"on\" — don't fold it into name or drop it as a filler word). Null only if no brand is mentioned at all."},
-					},
-					"required": []string{"name", "quantity", "unit", "preparation", "brand"},
+					"type":       "object",
+					"properties": parsedItemProperties(),
+					"required":   []string{"name", "quantity", "unit", "preparation", "brand"},
 				},
 			},
 		},
@@ -315,4 +309,16 @@ func extractEstimate(message *anthropic.Message) (NutritionEstimate, bool) {
 		return estimate, true
 	}
 	return NutritionEstimate{}, false
+}
+
+// parsedItemProperties is the JSON schema for one parsed food item, shared
+// by ParseMeal and EditMeal's "add" changes.
+func parsedItemProperties() map[string]any {
+	return map[string]any{
+		"name":        map[string]any{"type": "string", "description": "the food's name, as plainly as possible — strip subjective/filler words (e.g. 'chicken thigh', not 'delicious chicken'), but KEEP words that distinguish one product variant from another, since e.g. 'diet'/'zero'/'zero sugar'/'light' change the nutrition values and must not be dropped. IMPORTANT: name and brand are concatenated as 'brand name' later — name must NEVER repeat the brand or any word/spelling that IS the brand under a different name (Coke/Coca-Cola, Coors/Coors, Bud/Budweiser are the same brand). Correct: brand='Coca-Cola', name='Zero Sugar' (for coke zero) or name='Diet' (for diet coke) or name='' (for plain coke, nothing to add beyond the brand itself). Wrong: name='Diet Coke' or name='Cola' when brand is already 'Coca-Cola' — that duplicates to 'Coca-Cola Diet Coke' / 'Coca-Cola Cola'. If brand is null, name stands alone and should include the generic category word (e.g. name='cola')."},
+		"quantity":    map[string]any{"type": "number"},
+		"unit":        map[string]any{"type": "string", "enum": []string{"g", "ml", "oz", "count", "serving"}, "description": "g for solid foods by weight, ml for drinks and other liquids by volume, oz only when the user said ounces for a solid. count for discrete pieces/containers (eggs, slices, bars, cans, bottles). serving only when the user said serving/scoop/portion and gave no weight or volume. Always convert other units (cups, tbsp, etc.) to your best estimate in g (solids) or ml (liquids). Size words with no number (large/small/bowl/cup/plate/regular) mean your best estimate of that size in g or ml, not serving."},
+		"preparation": map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'raw', 'grilled', 'cooked' — null if not specified"},
+		"brand":       map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'Quest'. Expand common brand abbreviations/initialisms to the full brand name (e.g. 'ON' or 'on' before a protein product means 'Optimum Nutrition', not the word \"on\" — don't fold it into name or drop it as a filler word). Null only if no brand is mentioned at all."},
+	}
 }

@@ -36,3 +36,25 @@ func deref(p *float64) float64 {
 	}
 	return *p
 }
+
+// TestLive_EditMealSoupLarge: the spec's example — a size correction on an
+// existing row comes back as one update with a larger g/ml amount.
+func TestLive_EditMealSoupLarge(t *testing.T) {
+	if os.Getenv("AI_LIVE_TEST") != "1" || os.Getenv("ANTHROPIC_API_KEY") == "" {
+		t.Skip("set AI_LIVE_TEST=1 and ANTHROPIC_API_KEY to run")
+	}
+	serving := 227.0
+	current := []CurrentItem{{Ref: "r1", Name: "Chick-fil-A Chicken Tortilla Soup", Quantity: 227, Unit: "g", ServingSize: &serving}}
+	changes, err := NewClient().EditMeal(context.Background(), "make the soup the large bowl", current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("changes: %+v", changes)
+	if len(changes) != 1 {
+		t.Fatalf("want 1 change, got %d", len(changes))
+	}
+	ch := changes[0]
+	if ch.Op != "update" || ch.Ref != "r1" || (ch.Unit != "g" && ch.Unit != "ml") || ch.Quantity <= 227 {
+		t.Errorf("want update r1 > 227 g/ml, got %+v", ch)
+	}
+}
