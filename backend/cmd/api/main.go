@@ -106,6 +106,7 @@ func main() {
 		r.Use(authSigner.RequireAuth)
 		r.Get("/me", handler.Me)
 		r.Post("/chat/meal", handler.ChatMeal)
+		r.Post("/chat/label", handler.ChatLabel)
 		r.Post("/meals/calculate", handler.CalculateMeal)
 		r.Put("/foods/values", handler.SaveFoodValues)
 		r.Post("/meals", handler.SaveMeal)
