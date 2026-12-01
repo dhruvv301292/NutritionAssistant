@@ -88,6 +88,25 @@ export default function HistoryScreen({
   // Day swipes on the content: it follows the finger, then slides out and
   // the new day slides in.
   const dragX = useRef(new Animated.Value(0)).current;
+  const slideInFrom = useRef<number | null>(null);
+  useEffect(() => {
+    const from = slideInFrom.current;
+    if (from === null) return;
+    slideInFrom.current = null;
+    // One frame after the new day is on screen (still off to the side),
+    // slide it in.
+    let started = false;
+    const frame = requestAnimationFrame(() => {
+      started = true;
+      dragX.setValue(from);
+      Animated.spring(dragX, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      // Never leave the content parked off-screen.
+      if (!started) dragX.setValue(0);
+    };
+  }, [selectedDate, dragX]);
   const swipeRef = useRef({ selectedDate, onSwipeToToday });
   swipeRef.current = { selectedDate, onSwipeToToday };
   const pan = useRef(
@@ -113,9 +132,10 @@ export default function HistoryScreen({
         const width = Dimensions.get('window').width;
         const out = g.dx > 0 ? width : -width;
         Animated.timing(dragX, { toValue: out, duration: 140, useNativeDriver: true }).start(() => {
+          // Stay off-screen until the new day has rendered (see the effect
+          // below); sliding in now would bring the old day's tiles back.
+          slideInFrom.current = -out * 0.35;
           setSelectedDate(result.date);
-          dragX.setValue(-out * 0.35);
-          settle();
         });
       },
     })
