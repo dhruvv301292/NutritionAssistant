@@ -29,6 +29,7 @@ import ValuesEditorSheet from './ValuesEditorSheet';
 import { mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
 import { createInFlight } from '../inFlight';
 import { SheetCloseButton } from './AccountButton';
+import type { InputMode } from './InputModeButtons';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 
 type AssistantEntry = {
@@ -50,15 +51,16 @@ type Props = {
   onClose: () => void;
   onMealSaved: () => void;
   trackedMacros: TrackedMacro[];
-  // Opened from the mic button on Today: start dictation straight away
-  // instead of focusing the text field.
-  autoListen?: boolean;
+  // Which button opened the sheet: mic starts dictation straight away,
+  // keyboard focuses the text.
+  mode: InputMode;
 };
 
 const MIN_INPUT_HEIGHT = 46;
 const MAX_INPUT_HEIGHT = 110;
 
-export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, autoListen }: Props) {
+export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode }: Props) {
+  const autoListen = mode === 'mic';
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const [input, setInput] = useState('');
