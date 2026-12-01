@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getGoals, putGoals } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import { CALORIES_MACRO, MACROS, type MacroStyle } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
@@ -25,6 +26,7 @@ const STEP: Record<NumericGoalKey, number> = {
 const SAVE_DELAY_MS = 600;
 
 export default function GoalsScreen({ focused }: { focused: boolean }) {
+  const [headerHeight, setHeaderHeight] = useState(0);
   const { state } = useAuth();
   const [goals, setGoals] = useState<Goals | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,46 +84,50 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScreenHeader title="Goals" subtitle="Daily targets and limits" />
+      <View style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
+          {error && <Text style={styles.errorText}>{error}</Text>}
+          {!goals && !error && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
-        {error && <Text style={styles.errorText}>{error}</Text>}
-        {!goals && !error && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
-
-        {goals && (
-          <>
-            <View style={styles.grid}>
-              <GoalTile
-                label={CALORIES_MACRO.label}
-                kind="Daily target"
-                unit="kcal"
-                value={goals.calorie_goal}
-                style={CALORIES_MACRO.style}
-                fullWidth
-                onDec={() => adjust('calorie_goal', -STEP.calorie_goal)}
-                onInc={() => adjust('calorie_goal', STEP.calorie_goal)}
-              />
-              {MACROS.map((m) => (
+          {goals && (
+            <>
+              <View style={styles.grid}>
                 <GoalTile
-                  key={m.key}
-                  label={m.label}
-                  kind={m.key === 'sodium' ? 'Daily limit' : 'Daily target'}
-                  unit={m.unit}
-                  value={goals[m.goalKey]}
-                  style={m.style}
-                  fullWidth={m.key === 'sodium'}
-                  enabled={goals.tracked_macros.includes(m.key)}
-                  onToggle={() => toggleMacro(m.key)}
-                  onDec={() => adjust(m.goalKey, -STEP[m.goalKey])}
-                  onInc={() => adjust(m.goalKey, STEP[m.goalKey])}
+                  label={CALORIES_MACRO.label}
+                  kind="Daily target"
+                  unit="kcal"
+                  value={goals.calorie_goal}
+                  style={CALORIES_MACRO.style}
+                  fullWidth
+                  onDec={() => adjust('calorie_goal', -STEP.calorie_goal)}
+                  onInc={() => adjust('calorie_goal', STEP.calorie_goal)}
                 />
-              ))}
-            </View>
+                {MACROS.map((m) => (
+                  <GoalTile
+                    key={m.key}
+                    label={m.label}
+                    kind={m.key === 'sodium' ? 'Daily limit' : 'Daily target'}
+                    unit={m.unit}
+                    value={goals[m.goalKey]}
+                    style={m.style}
+                    fullWidth={m.key === 'sodium'}
+                    enabled={goals.tracked_macros.includes(m.key)}
+                    onToggle={() => toggleMacro(m.key)}
+                    onDec={() => adjust(m.goalKey, -STEP[m.goalKey])}
+                    onInc={() => adjust(m.goalKey, STEP[m.goalKey])}
+                  />
+                ))}
+              </View>
 
-            {state.status === 'signedIn' && <Text style={styles.accountEmail}>{state.user.email}</Text>}
-          </>
-        )}
-      </ScrollView>
+              {state.status === 'signedIn' && <Text style={styles.accountEmail}>{state.user.email}</Text>}
+            </>
+          )}
+        </ScrollView>
+
+        <FadingHeader onHeight={setHeaderHeight}>
+          <ScreenHeader title="Goals" subtitle="Daily targets and limits" />
+        </FadingHeader>
+      </View>
     </SafeAreaView>
   );
 }

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
 import Dashboard from '../components/Dashboard';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
+import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
@@ -15,6 +16,7 @@ const WEEKDAY_LABELS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const WEEK_PAGER_CENTER = 1;
 
 export default function HistoryScreen({ focused }: { focused: boolean }) {
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [summary, setSummary] = useState<DailySummary | null>(null);
@@ -78,70 +80,74 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScreenHeader title="History" subtitle={subtitle} />
-
-      <View style={styles.weekStrip}>
-        <PagerView
-          ref={weekPagerRef}
-          style={styles.weekPager}
-          initialPage={WEEK_PAGER_CENTER}
-          onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
-        >
-          {weeks.map((week, i) => (
-            <View key={i} style={styles.dateRow}>
-              {week.map((day, wi) => {
-                const key = dateKey(day);
-                const isSelected = key === selectedDate;
-                const isFuture = key > todayKey;
-                const color = isSelected ? colors.ink : colors.text;
-                return (
-                  <Pressable
-                    key={key}
-                    disabled={isFuture}
-                    onPress={() => setSelectedDate(key)}
-                    accessibilityLabel={day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
-                    accessibilityState={{ selected: isSelected, disabled: isFuture }}
-                    style={[styles.dateChip, isSelected && styles.dateChipSelected, isFuture && { opacity: 0.35 }]}
-                  >
-                    <Text style={[styles.weekday, { color }]}>{WEEKDAY_LABELS[wi]}</Text>
-                    <Text style={[styles.dateNum, { color }]}>{day.getDate()}</Text>
-                  </Pressable>
-                );
-              })}
+      <View style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
+          {error && <Text style={styles.errorText}>{error}</Text>}
+          {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
+          {summary && goals && summary.meals.length === 0 && selectedDate !== todayKey && (
+            <View style={styles.emptyDay}>
+              <Text style={styles.emptyTitle}>Nothing logged</Text>
+              <Text style={styles.emptySub}>No meals were logged on this day.</Text>
             </View>
-          ))}
-        </PagerView>
-      </View>
+          )}
+          {summary && goals && (summary.meals.length > 0 || selectedDate === todayKey) && (
+            <Dashboard
+              summary={summary}
+              goals={goals}
+              onOpenMacro={setActiveMacro}
+              onChanged={() => load(selectedDate)}
+              now={selectedDate === todayKey ? new Date() : undefined}
+            />
+          )}
+        </ScrollView>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
-        {error && <Text style={styles.errorText}>{error}</Text>}
-        {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
-        {summary && goals && summary.meals.length === 0 && selectedDate !== todayKey && (
-          <View style={styles.emptyDay}>
-            <Text style={styles.emptyTitle}>Nothing logged</Text>
-            <Text style={styles.emptySub}>No meals were logged on this day.</Text>
+        <FadingHeader onHeight={setHeaderHeight} extra={10}>
+            <ScreenHeader title="History" subtitle={subtitle} />
+
+          <View style={styles.weekStrip}>
+            <PagerView
+              ref={weekPagerRef}
+              style={styles.weekPager}
+              initialPage={WEEK_PAGER_CENTER}
+              onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
+            >
+              {weeks.map((week, i) => (
+                <View key={i} style={styles.dateRow}>
+                  {week.map((day, wi) => {
+                    const key = dateKey(day);
+                    const isSelected = key === selectedDate;
+                    const isFuture = key > todayKey;
+                    const color = isSelected ? colors.ink : colors.text;
+                    return (
+                      <Pressable
+                        key={key}
+                        disabled={isFuture}
+                        onPress={() => setSelectedDate(key)}
+                        accessibilityLabel={day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+                        accessibilityState={{ selected: isSelected, disabled: isFuture }}
+                        style={[styles.dateChip, isSelected && styles.dateChipSelected, isFuture && { opacity: 0.35 }]}
+                      >
+                        <Text style={[styles.weekday, { color }]}>{WEEKDAY_LABELS[wi]}</Text>
+                        <Text style={[styles.dateNum, { color }]}>{day.getDate()}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </PagerView>
           </View>
-        )}
-        {summary && goals && (summary.meals.length > 0 || selectedDate === todayKey) && (
-          <Dashboard
-            summary={summary}
-            goals={goals}
-            onOpenMacro={setActiveMacro}
-            onChanged={() => load(selectedDate)}
-            now={selectedDate === todayKey ? new Date() : undefined}
+        </FadingHeader>
+
+        {summary && activeMacro && (
+          <MacroBreakdownSheet
+            visible={!!activeMacro}
+            onClose={() => setActiveMacro(null)}
+            macro={activeMacro}
+            total={summary.total[activeMacro.key]}
+            meals={summary.meals}
           />
         )}
-      </ScrollView>
-
-      {summary && activeMacro && (
-        <MacroBreakdownSheet
-          visible={!!activeMacro}
-          onClose={() => setActiveMacro(null)}
-          macro={activeMacro}
-          total={summary.total[activeMacro.key]}
-          meals={summary.meals}
-        />
-      )}
+      </View>
     </SafeAreaView>
   );
 }

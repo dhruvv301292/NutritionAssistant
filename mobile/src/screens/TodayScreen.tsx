@@ -7,6 +7,7 @@ import BottomFade from '../components/BottomFade';
 import Dashboard from '../components/Dashboard';
 import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
+import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, radius } from '../theme';
@@ -14,6 +15,7 @@ import { dateKey, formatDateLabel } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
 
 export default function TodayScreen({ focused }: { focused: boolean }) {
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [goals, setGoals] = useState<Goals | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,41 +45,45 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScreenHeader title="Today" subtitle={formatDateLabel(now)} />
+      <View style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
+          {error && (
+            <Pressable onPress={load} style={styles.errorCard}>
+              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.retryText}>Tap to retry</Text>
+            </Pressable>
+          )}
+          {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
+          {summary && goals && <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} onChanged={load} now={now} />}
+        </ScrollView>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
-        {error && (
-          <Pressable onPress={load} style={styles.errorCard}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Text style={styles.retryText}>Tap to retry</Text>
-          </Pressable>
-        )}
-        {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
-        {summary && goals && <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} onChanged={load} now={now} />}
-      </ScrollView>
+        <FadingHeader onHeight={setHeaderHeight}>
+          <ScreenHeader title="Today" subtitle={formatDateLabel(now)} />
+        </FadingHeader>
 
-      <BottomFade height={150} />
-      <View style={styles.floating} pointerEvents="box-none">
-        <InputModeButtons size={60} onPick={openSheet} />
-      </View>
+        <BottomFade height={150} />
+        <View style={styles.floating} pointerEvents="box-none">
+          <InputModeButtons size={60} onPick={openSheet} />
+        </View>
 
-      <LogMealSheet
-        visible={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        onMealSaved={load}
-        trackedMacros={goals?.tracked_macros ?? []}
-        mode={sheetMode}
-      />
-
-      {summary && activeMacro && (
-        <MacroBreakdownSheet
-          visible={!!activeMacro}
-          onClose={() => setActiveMacro(null)}
-          macro={activeMacro}
-          total={summary.total[activeMacro.key]}
-          meals={summary.meals}
+        <LogMealSheet
+          visible={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          onMealSaved={load}
+          trackedMacros={goals?.tracked_macros ?? []}
+          mode={sheetMode}
         />
-      )}
+
+        {summary && activeMacro && (
+          <MacroBreakdownSheet
+            visible={!!activeMacro}
+            onClose={() => setActiveMacro(null)}
+            macro={activeMacro}
+            total={summary.total[activeMacro.key]}
+            meals={summary.meals}
+          />
+        )}
+      </View>
     </SafeAreaView>
   );
 }
