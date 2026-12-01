@@ -8,7 +8,7 @@ import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import ScreenHeader from '../components/ScreenHeader';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
-import { dateKey, startOfWeek, weekDates } from '../dateUtils';
+import { dateKey, shiftSelection, startOfWeek, weekDates } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
 
 const WEEKDAY_LABELS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -58,6 +58,8 @@ export default function HistoryScreen({ focused }: { focused: boolean }) {
       next.setDate(next.getDate() + delta);
       return next;
     });
+    // Keep the selection at the same weekday in the new week.
+    setSelectedDate((prev) => shiftSelection(prev, delta, dateKey(new Date())));
     requestAnimationFrame(() => weekPagerRef.current?.setPageWithoutAnimation(WEEK_PAGER_CENTER));
   }
 

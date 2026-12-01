@@ -34,3 +34,11 @@ export function weekDates(weekStart: Date): Date[] {
     return d;
   });
 }
+
+// Moves a selected day (YYYY-MM-DD) by `days`, keeping its weekday when
+// swiping weeks; a result after today falls back to today.
+export function shiftSelection(selected: string, days: number, today: string): string {
+  const [y, m, d] = selected.split('-').map(Number);
+  const next = dateKey(new Date(y, m - 1, d + days));
+  return next > today ? today : next;
+}
