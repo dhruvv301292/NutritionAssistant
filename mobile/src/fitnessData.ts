@@ -7,6 +7,7 @@
 // confirmed the native side exists.
 import { Platform, TurboModuleRegistry } from 'react-native';
 import type * as HealthKitTypes from '@kingstinct/react-native-healthkit';
+import { restingDaysInWindow } from './fitnessGoal';
 
 export function healthAvailable(): boolean {
   if (Platform.OS !== 'ios') return false;
@@ -42,7 +43,8 @@ export async function readFitnessGoalInputs(
     ['cumulativeSum'],
     windowStart,
     { day: 1 },
-    { filter: { date: { startDate: windowStart, endDate: startOfToday } }, unit: 'kcal' }
+    { filter: { date: { startDate: windowStart, endDate: startOfToday, strictStartDate: true, strictEndDate: true } }, unit: 'kcal' }
   );
-  return { moveGoal, restingDailyTotals: days.map((d) => d.sumQuantity?.quantity ?? 0) };
+  const buckets = days.map((d) => ({ startDate: d.startDate, kcal: d.sumQuantity?.quantity ?? 0 }));
+  return { moveGoal, restingDailyTotals: restingDaysInWindow(buckets, windowStart, startOfToday) };
 }

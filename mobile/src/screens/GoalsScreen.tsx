@@ -89,9 +89,9 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
       const { moveGoal, restingDailyTotals } = await readFitnessGoalInputs(new Date());
       const offer = fitnessCalorieGoal(moveGoal, restingDailyTotals);
       if (offer) setFitnessOffer(offer);
-      else setError("Couldn't find resting/Move data in Health");
+      else setError("Couldn't find resting/Move data in Health. Check Settings › Health › Data Access & Devices › NutriChat.");
     } catch {
-      setError("Couldn't find resting/Move data in Health");
+      setError("Couldn't find resting/Move data in Health. Check Settings › Health › Data Access & Devices › NutriChat.");
     } finally {
       setImporting(false);
     }
