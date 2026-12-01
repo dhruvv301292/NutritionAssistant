@@ -199,6 +199,7 @@ export default function HistoryScreen({
                 onOpenMacro={setActiveMacro}
                 onChanged={() => load(selectedDate)}
                 now={selectedDate === todayKey ? new Date() : undefined}
+              faded
               />
             )}
           </ScrollView>

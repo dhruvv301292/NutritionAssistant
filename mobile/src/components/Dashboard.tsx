@@ -13,6 +13,7 @@ export default function Dashboard({
   onOpenMacro,
   onChanged,
   now,
+  faded,
 }: {
   summary: DailySummary;
   goals: Goals;
@@ -20,36 +21,41 @@ export default function Dashboard({
   onChanged: () => void;
   // Current time when the day shown is today; enables time-based tile glows.
   now?: Date;
+  // History shows the cards faded so it reads differently from Today.
+  faded?: boolean;
 }) {
   const tracked = trackedMacroDefs(goals.tracked_macros);
   return (
     <>
-      <CaloriesCard
-        calories={summary.total.calories}
-        goal={goals.calorie_goal}
-        onPress={() => onOpenMacro(CALORIES_MACRO)}
-      />
-      {tracked.length > 0 && (
-        <View style={styles.grid}>
-          {tracked.map((m, i) => (
-            <MacroTile
-              key={m.key}
-              macro={m}
-              value={summary.total[m.key]}
-              goal={macroGoal(m, goals)}
-              fullWidth={tracked.length % 2 === 1 && i === tracked.length - 1}
-              onPress={() => onOpenMacro(m)}
-              now={now}
-            />
-          ))}
-        </View>
-      )}
+      <View style={faded && styles.faded}>
+        <CaloriesCard
+          calories={summary.total.calories}
+          goal={goals.calorie_goal}
+          onPress={() => onOpenMacro(CALORIES_MACRO)}
+        />
+        {tracked.length > 0 && (
+          <View style={styles.grid}>
+            {tracked.map((m, i) => (
+              <MacroTile
+                key={m.key}
+                macro={m}
+                value={summary.total[m.key]}
+                goal={macroGoal(m, goals)}
+                fullWidth={tracked.length % 2 === 1 && i === tracked.length - 1}
+                onPress={() => onOpenMacro(m)}
+                now={now}
+              />
+            ))}
+          </View>
+        )}
+      </View>
       <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  faded: { opacity: 0.65 },
   // Same 10pt gap between columns and rows.
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
 });
