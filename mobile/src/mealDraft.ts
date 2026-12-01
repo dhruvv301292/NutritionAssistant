@@ -32,3 +32,13 @@ export function appendRows(meal: MealDraft, items: ItemResult[]): MealDraft {
   if (meal.saved) return meal;
   return { ...meal, started: true, rows: [...meal.rows, ...rowsFromItems(items)] };
 }
+
+// Takes back the last message of meal `index` after its request failed;
+// a meal left with no messages and no card is removed.
+export function dropLastMessage(meals: MealDraft[], index: number): MealDraft[] {
+  return meals.flatMap((m, i) => {
+    if (i !== index) return [m];
+    const messages = m.messages.slice(0, -1);
+    return messages.length === 0 && !m.started ? [] : [{ ...m, messages }];
+  });
+}

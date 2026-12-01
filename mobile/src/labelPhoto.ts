@@ -4,12 +4,15 @@
 // imported, and builds installed before this feature don't have it (an OTA
 // update can still reach them). So they're required lazily, and only after
 // cameraAvailable() confirms the native module exists.
+import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import type * as ImagePickerTypes from 'expo-image-picker';
 import type * as ManipulatorTypes from 'expo-image-manipulator';
 
+// iOS only for now: the photo menu uses ActionSheetIOS.
 export function cameraAvailable(): boolean {
-  return requireOptionalNativeModule('ExponentImagePicker') != null &&
+  return Platform.OS === 'ios' &&
+    requireOptionalNativeModule('ExponentImagePicker') != null &&
     requireOptionalNativeModule('ExpoImageManipulator') != null;
 }
 

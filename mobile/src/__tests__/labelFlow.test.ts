@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendRows, type MealDraft } from '../mealDraft.ts';
+import { appendRows, dropLastMessage, type MealDraft } from '../mealDraft.ts';
 import type { ResultRow } from '../resultRows.ts';
 
 const draftFood = { id: 0, name: 'Matcha Langue de Chat', calories: 533, protein: 6, carbs: 57, fat: 31, fiber: 0, sodium: 98,
@@ -27,4 +27,12 @@ test('appendRows adds after existing rows and keeps them', () => {
 test('appendRows leaves a logged meal alone', () => {
   const m = meal({ started: true, saved: true });
   assert.equal(appendRows(m, [item] as never), m);
+});
+
+test('dropLastMessage removes a failed message and an emptied meal', () => {
+  const photo = { kind: 'photo' as const, uri: 'u', amount: '2' };
+  const text = { kind: 'text' as const, text: 'rice' };
+  const kept = dropLastMessage([meal({ messages: [text, photo], started: true })], 0);
+  assert.deepEqual(kept[0].messages, [text]);
+  assert.deepEqual(dropLastMessage([meal({ messages: [photo] })], 0), []);
 });

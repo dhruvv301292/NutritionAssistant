@@ -26,7 +26,7 @@ import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
 import { currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
 import { createInFlight } from '../inFlight';
-import { appendRows, applyEditReply, type MealDraft, type MealMessage } from '../mealDraft';
+import { appendRows, applyEditReply, dropLastMessage, type MealDraft, type MealMessage } from '../mealDraft';
 import { SheetCloseButton } from './AccountButton';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
@@ -125,9 +125,18 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       if (photo) {
         // The text is the amount for the label photo.
         const { index } = beginMessage({ kind: 'photo', uri: photo.uri, amount: text });
-        const item = await chatLabel(photo.base64, text);
-        if (session !== sessionRef.current) return;
-        updateMeal(index, (m) => appendRows(m, [item]));
+        try {
+          const item = await chatLabel(photo.base64, text);
+          if (session !== sessionRef.current) return;
+          updateMeal(index, (m) => appendRows(m, [item]));
+        } catch (e) {
+          if (session !== sessionRef.current) return;
+          // Nothing is added: take the message back. A failed request keeps
+          // the photo so the user can just try the amount again.
+          setMeals((prev) => dropLastMessage(prev, index));
+          if (!(e instanceof NoLabelError)) setPendingPhoto(photo);
+          throw e;
+        }
         return;
       }
       const { index, rows } = beginMessage({ kind: 'text', text });
@@ -391,7 +400,18 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
           {pendingPhoto && (
             <View style={styles.message}>
-              <Image source={{ uri: pendingPhoto.uri }} style={styles.thumb} />
+              <View style={styles.thumbWrap}>
+                <Image source={{ uri: pendingPhoto.uri }} style={styles.thumb} />
+                <Pressable
+                  onPress={() => setPendingPhoto(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove photo"
+                  hitSlop={10}
+                  style={styles.thumbRemove}
+                >
+                  <Feather name="x" size={14} color={colors.ink} />
+                </Pressable>
+              </View>
               {bottom === 'idle' && <Text style={[styles.big, styles.prompt]}>How much did you have?</Text>}
             </View>
           )}
@@ -499,6 +519,18 @@ const styles = StyleSheet.create({
   prompt: { color: colors.textFaint },
   message: { gap: 10 },
   thumb: { width: 72, height: 72, borderRadius: 14, backgroundColor: colors.surface },
+  thumbWrap: { width: 72 },
+  thumbRemove: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
+    width: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   spinner: { alignSelf: 'flex-start' },
   notice: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint },
   loggedCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14 },

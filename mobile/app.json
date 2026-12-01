@@ -51,8 +51,7 @@
         "expo-image-picker",
         {
           "cameraPermission": "Allow Nutrition Assistant to use the camera to read nutrition labels.",
-          "photosPermission": "Allow Nutrition Assistant to read nutrition labels from your photos.",
-          "microphonePermission": false
+          "photosPermission": "Allow Nutrition Assistant to read nutrition labels from your photos."
         }
       ]
     ],
