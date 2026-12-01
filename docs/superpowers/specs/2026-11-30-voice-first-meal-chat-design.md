@@ -1,7 +1,7 @@
 # Voice-first Log a meal, with edits by message
 
 Date: 2026-11-30
-Status: draft, awaiting approval
+Status: approved
 
 ## Why
 
@@ -76,8 +76,9 @@ message today is parsed on its own, so a correction becomes a new food.
 
 - Remove the prompt bar (`TodayScreen.tsx` `promptWrap`/`promptBar`).
 - Two round floating buttons, 60pt, centred side by side above the bottom
-  safe area: keyboard (left, `colors.surfaceRaised`, Feather `type`) and mic
-  (right, `colors.white`, Feather `mic`, ink icon). Dashboard scroll gets
+  safe area: mic (left, `colors.white`, Feather `mic`, ink icon) and
+  keyboard (right, `colors.surfaceRaised`, Feather `type`). Same order
+  wherever the pair appears. Dashboard scroll gets
   bottom padding so the last tiles aren't hidden behind them.
 - Keyboard opens the sheet in keyboard mode; mic in mic mode (the existing
   `autoListen` prop becomes `mode: 'keyboard' | 'mic'`).
