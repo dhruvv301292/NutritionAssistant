@@ -124,7 +124,10 @@ export function applyChanges(rows: ResultRow[], changes: MealChange[], added: It
     .map((r) => {
       const u = updates.get(r.key);
       if (!u || !r.food || !(typeof u.quantity === 'number') || !u.unit) return r;
-      const q = toBasis(u.quantity, u.unit, r.food);
+      // g and ml count as the same amount here: the AI may name either for
+      // a soup or a shake, and failing would wipe a working amount.
+      const unit = u.unit === 'g' || u.unit === 'ml' ? r.food.unit : u.unit;
+      const q = toBasis(u.quantity, unit, r.food);
       return q !== null && q > 0
         ? { ...r, quantity: q, errorKind: undefined }
         : { ...r, quantity: 0, errorKind: 'unit_conversion' };

@@ -21,26 +21,13 @@ import NutritionTags from './NutritionTags';
 import MealResultCard from './MealResultCard';
 import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
-import { applyChanges, currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
+import { currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
 import { createInFlight } from '../inFlight';
+import { applyEditReply, type MealDraft } from '../mealDraft';
 import { SheetCloseButton } from './AccountButton';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
 import { useKeyboardHeight } from '../useKeyboardHeight';
-
-// One meal on the sheet: the messages that built it and its single card.
-// The last meal is the active one; a message after it is logged starts a
-// new meal.
-type MealDraft = {
-  messages: string[];
-  rows: ResultRow[];
-  // true once the first reply arrived and the card should show
-  started: boolean;
-  saved: boolean;
-  saving: boolean;
-  // Slot the meal was actually logged under, captured at save time.
-  savedSlot: Slot | null;
-};
 
 type Bottom = 'idle' | InputMode;
 
@@ -120,7 +107,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       if (rows.length > 0) {
         const changes = res.changes ?? [];
         if (changes.length === 0 && res.result.items.length === 0) setNotice(NOTHING_TO_CHANGE);
-        updateMeal(index, (m) => ({ ...m, rows: applyChanges(m.rows, changes, res.result.items) }));
+        updateMeal(index, (m) => applyEditReply(m, changes, res.result.items));
       } else {
         updateMeal(index, (m) => ({ ...m, rows: rowsFromItems(res.result.items), started: true }));
       }
@@ -178,8 +165,17 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     setTranscript('');
     setNotice(null);
     setBottom('mic');
-    const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-    if (!permission.granted) {
+    const session = sessionRef.current;
+    let granted = false;
+    try {
+      granted = (await ExpoSpeechRecognitionModule.requestPermissionsAsync()).granted;
+    } catch {
+      granted = false;
+    }
+    // The sheet was closed (or the mode changed) while the permission
+    // prompt was up: don't start the mic behind a hidden sheet.
+    if (session !== sessionRef.current || bottomRef.current !== 'mic') return;
+    if (!granted) {
       micSentRef.current = true;
       setBottom('idle');
       setNotice('Microphone access is off. Turn it on in Settings.');
@@ -322,7 +318,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   rows={meal.rows}
                   trackedMacros={trackedMacros}
                   slotLabel={SLOT_LABEL[slot]}
-                  saving={meal.saving}
+                  // Log waits for an edit in flight so the saved meal matches the card.
+                  saving={meal.saving || sending}
                   onEditQuantity={(r) => setEditing({ meal: mi, key: r.key, kind: 'quantity' })}
                   onEditValues={(r) => setEditing({ meal: mi, key: r.key, kind: 'values' })}
                   onRemove={(r) => updateMeal(mi, (m) => ({ ...m, rows: m.rows.filter((x) => x.key !== r.key) }))}

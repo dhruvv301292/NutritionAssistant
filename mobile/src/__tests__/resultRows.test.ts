@@ -150,3 +150,10 @@ test('currentItems sends ref, name, amount and sizes', () => {
   const rows = [k('a', row({ ...whey, serving_size: 31 }, 62))];
   assert.deepEqual(currentItems(rows), [{ ref: 'a', name: 'Whey Protein', quantity: 62, unit: 'g', serving_size: 31, piece_size: null }]);
 });
+
+test('applyChanges treats g and ml as the same amount for an update', () => {
+  const rows = [k('a', row(coke, 227))];
+  const out = applyChanges(rows, [{ op: 'update', ref: 'a', quantity: 425, unit: 'g' }], []);
+  assert.equal(out[0].quantity, 425);
+  assert.equal(out[0].errorKind, undefined);
+});
