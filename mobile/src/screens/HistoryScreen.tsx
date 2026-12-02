@@ -307,7 +307,8 @@ export default function HistoryScreen({
                     const isToday = key === todayKey;
                     const isFuture = key > lastDay && !isToday;
                     // While long-pressed the strip turns white with plain dark
-                    // dates: no selected circle and no today tab.
+                    // dates: no selected circle (today's red tab stays, to show
+                    // how far into the week we are).
                     const lit = !!weekCard;
                     const color = lit ? colors.ink : isSelected ? colors.ink : colors.text;
                     return (
@@ -326,7 +327,7 @@ export default function HistoryScreen({
                         accessibilityState={{ selected: isSelected, disabled: isFuture }}
                         style={[styles.dateChip, isSelected && !lit && styles.dateChipSelected, isFuture && { opacity: 0.35 }]}
                       >
-                        {isToday && !lit && <View style={styles.todayTab} />}
+                        {isToday && <View style={styles.todayTab} />}
                         <Text style={[styles.weekday, { color }]}>{WEEKDAY_LABELS[wi]}</Text>
                         <Text style={[styles.dateNum, { color }]}>{day.getDate()}</Text>
                       </Pressable>
