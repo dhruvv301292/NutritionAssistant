@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import CaloriesCard from './CaloriesCard';
 import MacroTile from './MacroTile';
@@ -15,6 +16,8 @@ export default function Dashboard({
   onChanged,
   now,
   compact,
+  mealsToggle,
+  showMeals = true,
 }: {
   summary: DailySummary;
   goals: Goals;
@@ -24,6 +27,9 @@ export default function Dashboard({
   now?: Date;
   // History shows a compact bar summary instead of the big card and tiles.
   compact?: boolean;
+  // Shown between the summary and the meals (History's show/hide row).
+  mealsToggle?: ReactNode;
+  showMeals?: boolean;
 }) {
   const tracked = trackedMacroDefs(goals.tracked_macros);
   return (
@@ -54,7 +60,8 @@ export default function Dashboard({
           )}
         </>
       )}
-      <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />
+      {mealsToggle}
+      {showMeals && <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />}
     </>
   );
 }

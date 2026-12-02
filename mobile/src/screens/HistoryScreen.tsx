@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Dimensions, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import { dailySummary, getGoals } from '../api/client';
 import Dashboard from '../components/Dashboard';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
@@ -42,6 +43,9 @@ export default function HistoryScreen({
   const [error, setError] = useState<string | null>(null);
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
   const weekPagerRef = useRef<PagerView>(null);
+  // Day cards start collapsed to the summary; once opened, meals stay
+  // open while swiping between days.
+  const [mealsOpen, setMealsOpen] = useState(false);
 
   // Days already loaded, so swiping between days shows data straight away
   // instead of flashing a spinner mid-slide. Each visit still refreshes it.
@@ -203,6 +207,22 @@ export default function HistoryScreen({
                   onOpenMacro={setActiveMacro}
                   onChanged={() => load(selectedDate)}
                   compact
+                  showMeals={mealsOpen}
+                  mealsToggle={
+                    <Pressable
+                      onPress={() => setMealsOpen((o) => !o)}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: mealsOpen }}
+                      accessibilityLabel={mealsOpen ? 'Hide meals' : 'Show meals'}
+                      hitSlop={6}
+                      style={styles.mealsToggle}
+                    >
+                      <Text style={styles.mealsToggleText}>
+                        {summary.meals.length} {summary.meals.length === 1 ? 'meal' : 'meals'}
+                      </Text>
+                      <Feather name={mealsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+                    </Pressable>
+                  }
                 />
               </View>
             )}
@@ -282,6 +302,8 @@ const styles = StyleSheet.create({
   // Room to scroll the last cards clear of the bottom fade.
   scrollContent: { paddingHorizontal: 12, paddingBottom: 40 },
   dayCard: { backgroundColor: colors.surfaceSunken, borderRadius: radius.lg + 8, padding: 8, paddingBottom: 4 },
+  mealsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 10, paddingBottom: 6 },
+  mealsToggleText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   emptyDay: {
     backgroundColor: colors.surfaceSunken,
     borderWidth: 1,
