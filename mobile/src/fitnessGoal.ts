@@ -26,3 +26,15 @@ export function restingDaysInWindow(
     .filter((b) => b.startDate && b.startDate >= windowStart && b.startDate < startOfToday)
     .map((b) => b.kcal);
 }
+
+// Daily change for losing or gaining weight (~0.5 kg / 1 lb a week).
+export const WEIGHT_CHANGE_KCAL = 500;
+
+// The goal choices offered after a Fitness import.
+export function fitnessGoalOptions(maintenance: number): { maintain: number; lose: number; gain: number } {
+  return {
+    maintain: maintenance,
+    lose: Math.max(0, maintenance - WEIGHT_CHANGE_KCAL),
+    gain: maintenance + WEIGHT_CHANGE_KCAL,
+  };
+}

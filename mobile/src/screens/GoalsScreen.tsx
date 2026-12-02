@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getGoals, putGoals } from '../api/client';
@@ -9,7 +9,7 @@ import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import { CALORIES_MACRO, fmtNum, MACROS, type MacroStyle } from '../macros';
 import { readFitnessGoalInputs, healthAvailable } from '../fitnessData';
-import { fitnessCalorieGoal } from '../fitnessGoal';
+import { fitnessCalorieGoal, fitnessGoalOptions } from '../fitnessGoal';
 import { colors, fonts, numberText, radius } from '../theme';
 import type { Goals, TrackedMacro } from '../types/api';
 
@@ -39,6 +39,8 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   // Calorie goal offered by "Import from Fitness", waiting for confirmation.
   const [fitnessOffer, setFitnessOffer] = useState<{ moveGoal: number; restingAvg: number; total: number } | null>(null);
   const [importing, setImporting] = useState(false);
+  // Custom amount being typed in the Fitness sheet (null = showing the options).
+  const [customGoal, setCustomGoal] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -97,9 +99,14 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
     }
   }
 
-  function applyFitnessGoal() {
-    if (goals && fitnessOffer) update({ ...goals, calorie_goal: fitnessOffer.total });
+  function applyFitnessGoal(kcal: number) {
+    if (goals) update({ ...goals, calorie_goal: Math.round(kcal) });
+    closeFitnessSheet();
+  }
+
+  function closeFitnessSheet() {
     setFitnessOffer(null);
+    setCustomGoal(null);
   }
 
   function toggleMacro(key: TrackedMacro) {
@@ -169,24 +176,67 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
           )}
         </ScrollView>
 
-        <Modal visible={!!fitnessOffer} transparent animationType="fade" onRequestClose={() => setFitnessOffer(null)}>
-          <View style={styles.offerBackdrop}>
+        <Modal visible={!!fitnessOffer} transparent animationType="fade" onRequestClose={closeFitnessSheet}>
+          <KeyboardAvoidingView behavior="padding" style={styles.offerBackdrop}>
             {fitnessOffer && (
               <View style={styles.offerCard}>
                 <Text style={styles.offerTitle}>Calorie goal from Fitness</Text>
                 <Text style={styles.offerMath}>
-                  Move goal {fmtNum(fitnessOffer.moveGoal)} + resting avg {fmtNum(fitnessOffer.restingAvg)} ={' '}
-                  {fmtNum(fitnessOffer.total)} kcal
+                  You burn about {fmtNum(fitnessOffer.total)} kcal a day (Move goal {fmtNum(fitnessOffer.moveGoal)} + resting
+                  avg {fmtNum(fitnessOffer.restingAvg)}).
                 </Text>
-                <Pressable onPress={applyFitnessGoal} accessibilityRole="button" style={styles.offerUse}>
-                  <Text style={styles.offerUseText}>Use {fmtNum(fitnessOffer.total)}</Text>
-                </Pressable>
-                <Pressable onPress={() => setFitnessOffer(null)} accessibilityRole="button" style={styles.offerCancel}>
+                {customGoal === null ? (
+                  <>
+                    {(() => {
+                      const o = fitnessGoalOptions(fitnessOffer.total);
+                      const choices: [string, number | null][] = [
+                        ["I'm trying to maintain", o.maintain],
+                        ["I'm trying to lose weight", o.lose],
+                        ["I'm trying to gain weight", o.gain],
+                        ['Set custom goal', null],
+                      ];
+                      return choices.map(([label, kcal]) => (
+                        <Pressable
+                          key={label}
+                          onPress={() => (kcal === null ? setCustomGoal(String(fitnessOffer.total)) : applyFitnessGoal(kcal))}
+                          accessibilityRole="button"
+                          style={styles.offerOption}
+                        >
+                          <Text style={styles.offerOptionText}>{label}</Text>
+                          {kcal !== null && <Text style={styles.offerOptionKcal}>{fmtNum(kcal)} kcal</Text>}
+                        </Pressable>
+                      ));
+                    })()}
+                  </>
+                ) : (
+                  <View style={styles.customRow}>
+                    <TextInput
+                      value={customGoal}
+                      onChangeText={setCustomGoal}
+                      keyboardType="number-pad"
+                      keyboardAppearance="dark"
+                      autoFocus
+                      selectTextOnFocus
+                      accessibilityLabel="Custom calorie goal"
+                      style={styles.customInput}
+                    />
+                    <Text style={styles.offerOptionKcal}>kcal</Text>
+                    <Pressable
+                      onPress={() => applyFitnessGoal(Number(customGoal))}
+                      disabled={!(Number(customGoal) > 0)}
+                      accessibilityRole="button"
+                      style={[styles.customSave, !(Number(customGoal) > 0) && { opacity: 0.4 }]}
+                    >
+                      <Text style={styles.offerUseText}>Save</Text>
+                    </Pressable>
+                  </View>
+                )}
+                <Pressable onPress={closeFitnessSheet} accessibilityRole="button" style={styles.offerCancel}>
                   <Text style={styles.offerCancelText}>Cancel</Text>
                 </Pressable>
               </View>
             )}
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         <BottomFade height={30} even />
@@ -329,6 +379,29 @@ const styles = StyleSheet.create({
   offerCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, gap: 12 },
   offerTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
   offerMath: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.textMuted },
+  offerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.lg,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  offerOptionText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
+  offerOptionKcal: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.textMuted, fontVariant: ['tabular-nums'] },
+  customRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  customInput: {
+    flex: 1,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    fontFamily: fonts.bold,
+    fontSize: 20,
+    color: colors.text,
+  },
+  customSave: { backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 20 },
   offerUse: { backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
   offerUseText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
   offerCancel: { paddingVertical: 8, alignItems: 'center' },

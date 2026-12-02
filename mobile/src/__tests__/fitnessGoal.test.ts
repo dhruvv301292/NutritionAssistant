@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitnessCalorieGoal, restingDaysInWindow } from '../fitnessGoal.ts';
+import { fitnessCalorieGoal, fitnessGoalOptions, restingDaysInWindow } from '../fitnessGoal.ts';
 
 test('goal is Move goal plus average resting calories', () => {
   assert.deepEqual(fitnessCalorieGoal(600, [1900, 2000, 1950]), { moveGoal: 600, restingAvg: 1950, total: 2550 });
@@ -31,4 +31,12 @@ test('only whole days inside the window count as resting days', () => {
     { startDate: today, kcal: 20 }, // sliver of today
   ];
   assert.deepEqual(restingDaysInWindow(buckets, start, today), [1800, 1800, 1800, 1800, 1800, 1800, 1800]);
+});
+
+test('maintain, lose and gain options are maintenance, -500 and +500', () => {
+  assert.deepEqual(fitnessGoalOptions(2550), { maintain: 2550, lose: 2050, gain: 3050 });
+});
+
+test('lose never goes below zero', () => {
+  assert.equal(fitnessGoalOptions(300).lose, 0);
 });
