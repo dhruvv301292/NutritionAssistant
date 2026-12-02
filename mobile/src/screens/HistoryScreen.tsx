@@ -199,6 +199,12 @@ export default function HistoryScreen({
   const shownWeekRef = useRef('');
   shownWeekRef.current = dateKey(weekStart);
   const closeWeekCard = useCallback(() => setWeekCard(null), []);
+  // The day's content dims while the week summary is up.
+  const contentDim = useRef(new Animated.Value(1)).current;
+  const summaryUp = !!weekCard;
+  useEffect(() => {
+    Animated.timing(contentDim, { toValue: summaryUp ? 0.3 : 1, duration: 150, useNativeDriver: true }).start();
+  }, [summaryUp, contentDim]);
 
   function openWeekSummary() {
     if (!goals) return;
@@ -228,7 +234,7 @@ export default function HistoryScreen({
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
-        <Animated.View style={{ flex: 1, transform: [{ translateX: dragX }] }} {...pan.panHandlers}>
+        <Animated.View style={{ flex: 1, opacity: contentDim, transform: [{ translateX: dragX }] }} {...pan.panHandlers}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
             {error && <Text style={styles.errorText}>{error}</Text>}
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
