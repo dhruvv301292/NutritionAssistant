@@ -49,6 +49,8 @@ type Props = {
   // Past day (YYYY-MM-DD) to log to, from History. Meals are saved to that
   // day without a time; the slot starts on Lunch.
   forDate?: string;
+  // Slot to start on (History's empty Lunch/Dinner placeholders).
+  forSlot?: Slot;
 };
 
 const NOTHING_TO_CHANGE = 'Nothing to change — try naming the food';
@@ -56,7 +58,7 @@ const NO_LABEL = "Couldn't read a nutrition label in that photo";
 
 type Photo = { base64: string; uri: string };
 
-export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode, forDate }: Props) {
+export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode, forDate, forSlot }: Props) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const [meals, setMeals] = useState<MealDraft[]>([]);
@@ -73,8 +75,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   // Pick the starting slot as the sheet opens (before it slides in): Lunch
   // for a past day, otherwise the slot for the time of day.
   useEffect(() => {
-    if (visible) setSlot(forDate ? 'lunch' : suggestedSlot(new Date()));
-  }, [visible, forDate]);
+    if (visible) setSlot(forSlot ?? (forDate ? 'lunch' : suggestedSlot(new Date())));
+  }, [visible, forDate, forSlot]);
   const [editing, setEditing] = useState<Editing>(null);
   const textInputRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);

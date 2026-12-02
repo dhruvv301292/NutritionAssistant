@@ -6,7 +6,7 @@ import MealsBySlot from './MealsBySlot';
 import SummaryBars from './SummaryBars';
 import Collapsible from './Collapsible';
 import { CALORIES_MACRO, type CaloriesDef, type MacroDef, macroGoal, trackedMacroDefs } from '../macros';
-import type { DailySummary, Goals } from '../types/api';
+import type { DailySummary, Goals, Slot } from '../types/api';
 
 // Calories card, tracked-macro tiles and the day's meals by slot — shared by
 // Today and History.
@@ -19,6 +19,7 @@ export default function Dashboard({
   compact,
   mealsToggle,
   showMeals = true,
+  onAddToSlot,
 }: {
   summary: DailySummary;
   goals: Goals;
@@ -31,6 +32,8 @@ export default function Dashboard({
   // Shown between the summary and the meals (History's show/hide row).
   mealsToggle?: ReactNode;
   showMeals?: boolean;
+  // History: tapping an empty slot adds a meal to it.
+  onAddToSlot?: (slot: Slot) => void;
 }) {
   const tracked = trackedMacroDefs(goals.tracked_macros);
   return (
@@ -64,10 +67,10 @@ export default function Dashboard({
       {mealsToggle}
       {compact ? (
         <Collapsible open={showMeals}>
-          <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />
+          <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} onAddToSlot={onAddToSlot} />
         </Collapsible>
       ) : (
-        <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />
+        <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} onAddToSlot={onAddToSlot} />
       )}
     </>
   );

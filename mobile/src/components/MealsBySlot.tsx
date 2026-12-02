@@ -127,10 +127,13 @@ export default function MealsBySlot({
   meals,
   trackedMacros,
   onChanged,
+  onAddToSlot,
 }: {
   meals: MealLog[];
   trackedMacros: TrackedMacro[];
   onChanged: () => void; // a meal was deleted; reload the day
+  // When given, an empty slot's placeholder adds a meal to that slot.
+  onAddToSlot?: (slot: Slot) => void;
 }) {
   const mealsBySlot = groupBySlot(meals);
   const slots = SLOT_ORDER.filter((slot) => slot !== 'snack' || (mealsBySlot.snack ?? []).length > 0);
@@ -147,9 +150,15 @@ export default function MealsBySlot({
               {slotMeals.length > 0 && <Text style={styles.slotTotal}>{fmtNum(kcal)} kcal</Text>}
             </View>
             {slotMeals.length === 0 ? (
-              <View style={styles.empty}>
+              <Pressable
+                onPress={onAddToSlot ? () => onAddToSlot(slot) : undefined}
+                disabled={!onAddToSlot}
+                accessibilityRole={onAddToSlot ? 'button' : undefined}
+                accessibilityLabel={onAddToSlot ? `Nothing logged yet. Add ${slot}` : undefined}
+                style={styles.empty}
+              >
                 <Text style={styles.emptyText}>Nothing logged yet</Text>
-              </View>
+              </Pressable>
             ) : (
               <View style={{ gap: 8 }}>
                 {slotMeals.map((meal) => (

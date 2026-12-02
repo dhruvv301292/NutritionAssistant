@@ -15,7 +15,7 @@ import { weekDaysToCount, weekSummary, type DayIntake, type WeekResult } from '.
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
 import { dateKey, daySwipe, historyLastDay, shiftSelection, startOfWeek, stepWeek, weekDates, weekRangeLabel } from '../dateUtils';
-import type { DailySummary, Goals } from '../types/api';
+import type { DailySummary, Goals, Slot } from '../types/api';
 
 const LONG_PRESS_MS = 400;
 
@@ -52,7 +52,7 @@ export default function HistoryScreen({
   // open while swiping between days.
   const [mealsOpen, setMealsOpen] = useState(false);
   // Past day the Log a meal sheet is adding to (null = closed).
-  const [addFor, setAddFor] = useState<string | null>(null);
+  const [addFor, setAddFor] = useState<{ date: string; slot?: Slot } | null>(null);
   const chevronTurn = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(chevronTurn, { toValue: mealsOpen ? 1 : 0, duration: 260, useNativeDriver: true }).start();
@@ -249,7 +249,7 @@ export default function HistoryScreen({
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
             {summary && goals && summary.meals.length === 0 && (
               <Pressable
-                onPress={() => setAddFor(selectedDate)}
+                onPress={() => setAddFor({ date: selectedDate })}
                 accessibilityRole="button"
                 accessibilityLabel="Nothing logged. Add a meal to this day"
                 style={styles.emptyDay}
@@ -268,6 +268,7 @@ export default function HistoryScreen({
                   onChanged={() => load(selectedDate)}
                   compact
                   showMeals={mealsOpen}
+                  onAddToSlot={(slot) => setAddFor({ date: selectedDate, slot })}
                   mealsToggle={
                     <View style={styles.mealsRow}>
                       <Pressable
@@ -292,7 +293,7 @@ export default function HistoryScreen({
                         </Animated.View>
                       </Pressable>
                       <Pressable
-                        onPress={() => setAddFor(selectedDate)}
+                        onPress={() => setAddFor({ date: selectedDate })}
                         accessibilityRole="button"
                         accessibilityLabel="Add a meal to this day"
                         hitSlop={6}
@@ -386,12 +387,13 @@ export default function HistoryScreen({
         <LogMealSheet
           visible={addFor !== null}
           mode="idle"
-          forDate={addFor ?? undefined}
+          forDate={addFor?.date}
+          forSlot={addFor?.slot}
           trackedMacros={goals?.tracked_macros ?? []}
           onClose={() => setAddFor(null)}
           onMealSaved={() => {
             // Refresh the day the meal went to (drop its cached copy first).
-            if (addFor) cacheRef.current.delete(addFor);
+            if (addFor) cacheRef.current.delete(addFor.date);
             load(selectedDate);
           }}
         />
