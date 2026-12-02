@@ -14,7 +14,7 @@ import WeekSummaryCard from '../components/WeekSummaryCard';
 import { weekDaysToCount, weekSummary, type DayIntake, type WeekResult } from '../weekSummary';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
-import { dateKey, daySwipe, historyLastDay, shiftSelection, startOfWeek, weekDates, weekRangeLabel } from '../dateUtils';
+import { dateKey, daySwipe, historyLastDay, shiftSelection, startOfWeek, stepWeek, weekDates, weekRangeLabel } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
 
 const LONG_PRESS_MS = 400;
@@ -169,21 +169,27 @@ export default function HistoryScreen({
   // pager always has a page to swipe to in either direction. Swiping past
   // the current week is undone immediately — the "next" page is never a
   // real future week.
+  // The week shown, readable without waiting for a re-render: two quick
+  // swipes must each see the week the previous one landed on.
+  const weekStartRef = useRef(weekStart);
+  weekStartRef.current = weekStart;
+
   function handlePageSelected(position: number) {
     if (position === WEEK_PAGER_CENTER) return;
-    if (position > WEEK_PAGER_CENTER && isCurrentWeek) {
-      requestAnimationFrame(() => weekPagerRef.current?.setPageWithoutAnimation(WEEK_PAGER_CENTER));
+    const snapBack = () => requestAnimationFrame(() => weekPagerRef.current?.setPageWithoutAnimation(WEEK_PAGER_CENTER));
+    const delta = position === 0 ? -7 : 7;
+    const prev = weekStartRef.current;
+    const next = stepWeek(prev, delta, startOfWeek(new Date()));
+    if (dateKey(next) === dateKey(prev)) {
+      // Already on the current week: there's nothing after it.
+      snapBack();
       return;
     }
-    const delta = position === 0 ? -7 : 7;
-    setWeekStart((prev) => {
-      const next = new Date(prev);
-      next.setDate(next.getDate() + delta);
-      return next;
-    });
+    weekStartRef.current = next;
+    setWeekStart(next);
     // Keep the selection at the same weekday in the new week.
-    setSelectedDate((prev) => shiftSelection(prev, delta, historyLastDay(new Date())));
-    requestAnimationFrame(() => weekPagerRef.current?.setPageWithoutAnimation(WEEK_PAGER_CENTER));
+    setSelectedDate((p) => shiftSelection(p, delta, historyLastDay(new Date())));
+    snapBack();
   }
 
   const [y, mo, da] = selectedDate.split('-').map(Number);

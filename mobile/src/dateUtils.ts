@@ -94,3 +94,11 @@ export function loggingForLabel(key: string): string {
   const d = parseKey(key);
   return `Logging for ${WEEKDAYS_SHORT[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
+
+// Moves a week start by `days`, never past the current week (History has
+// nothing to show after it). Works from the latest state, so quick
+// back-to-back swipes can't overshoot.
+export function stepWeek(prev: Date, days: number, currentWeekStart: Date): Date {
+  const next = new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + days);
+  return next > currentWeekStart ? new Date(currentWeekStart) : next;
+}

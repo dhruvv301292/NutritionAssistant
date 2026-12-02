@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backdatedLoggedAt, daySwipe, historyLastDay, loggingForLabel, shiftSelection, weekRangeLabel } from '../dateUtils.ts';
+import { backdatedLoggedAt, dateKey, daySwipe, historyLastDay, loggingForLabel, shiftSelection, stepWeek, weekRangeLabel } from '../dateUtils.ts';
 
 test('swiping a week keeps the same weekday selected', () => {
   assert.equal(shiftSelection('2026-11-26', -7, '2026-11-30'), '2026-11-19');
@@ -52,4 +52,11 @@ test('a back-dated meal is stamped at local noon of its day', () => {
 
 test('logging-for label', () => {
   assert.equal(loggingForLabel('2026-11-29'), 'Logging for Sun, Nov 29');
+});
+
+test('stepping weeks never goes past the current week', () => {
+  const current = new Date(2026, 10, 30);
+  assert.equal(dateKey(stepWeek(new Date(2026, 10, 23), 7, current)), '2026-11-30');
+  assert.equal(dateKey(stepWeek(new Date(2026, 10, 30), 7, current)), '2026-11-30');
+  assert.equal(dateKey(stepWeek(new Date(2026, 10, 30), -7, current)), '2026-11-23');
 });

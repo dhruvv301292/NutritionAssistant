@@ -4,7 +4,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts, radius } from '../theme';
 import { CALORIES_MACRO, fmtNum, macroGoal, overLimitWarning, type CaloriesDef, type MacroDef } from '../macros';
 import { ringLaps } from '../ringMath';
-import { numberSide } from '../barLayout';
+import { barText } from '../barLayout';
 import { FLAME_ICON, PathIcon } from './ProgressRing';
 import type { Goals, Nutrition } from '../types/api';
 
@@ -97,18 +97,33 @@ function Bar({
   const id = `bar${useId().replace(/:/g, '')}`;
   const [width, setWidth] = useState(0);
   const [amountWidth, setAmountWidth] = useState(0);
+  const [labelWidth, setLabelWidth] = useState(0);
   const { base, overflow } = ringLaps(pct);
   // The fill is never narrower than the thumb, so the icon stays on the bar.
   // An empty bar (nothing logged) shows no fill and no icon.
   const empty = !(pct > 0);
   const fillWidth = empty ? 0 : Math.max(BAR_HEIGHT, (width * base) / 100);
+  // Name and amount positions, so neither sits under the thumb or the other.
+  const layout =
+    width > 0 && labelWidth > 0 && amountWidth > 0
+      ? barText(width, fillWidth, empty ? 0 : BAR_HEIGHT, labelWidth, amountWidth, AMOUNT_GAP)
+      : null;
   return (
     <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {/* The name is drawn twice: light over the empty track, and in the
-          fill's text colour clipped to the filled part. */}
-      <Text style={[styles.barLabel, { color: colors.textMuted }]} numberOfLines={1}>
+      {/* Off-screen copies, measured to lay the visible text out. */}
+      <Text style={[styles.barLabel, styles.measure]} onLayout={(e) => setLabelWidth(e.nativeEvent.layout.width)} numberOfLines={1}>
         {label}
       </Text>
+      <Text style={[styles.barLabel, styles.measure]} onLayout={(e) => setAmountWidth(e.nativeEvent.layout.width)} numberOfLines={1}>
+        {amount}
+      </Text>
+      {/* On the fill, the name is drawn twice: light over the track, and in
+          the fill's text colour clipped to the filled part. */}
+      {layout && (
+        <Text style={[styles.barLabel, { left: layout.labelLeft, color: colors.textMuted }]} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
       {width > 0 && !empty && <View style={[styles.fill, { width: fillWidth, backgroundColor: color }]} />}
       {width > 0 && overflow !== null && (() => {
         // Past the goal a second bar lies on top of the full one. Its end
@@ -135,7 +150,7 @@ function Bar({
           </>
         );
       })()}
-      {width > 0 && !empty && (
+      {layout?.labelOnFill && (
         <View style={[styles.fill, styles.over, { width: fillWidth }]} pointerEvents="none">
           <Text style={[styles.barLabel, { color: labelOnFill, width }]} numberOfLines={1}>
             {label}
@@ -143,32 +158,14 @@ function Bar({
         </View>
       )}
       {width > 0 && !empty && <View style={[styles.thumbSlot, { left: fillWidth - BAR_HEIGHT }]}>{thumb}</View>}
-      {/* Measured off-screen first, then placed beside the thumb: right in
-          the empty track when it fits, otherwise left inside the fill. */}
-      <Text
-        style={[styles.barLabel, styles.measure]}
-        onLayout={(e) => setAmountWidth(e.nativeEvent.layout.width)}
-        numberOfLines={1}
-      >
-        {amount}
-      </Text>
-      {width > 0 && amountWidth > 0 && (() => {
-        const right = numberSide(width, fillWidth, amountWidth, AMOUNT_GAP) === 'right';
-        // Empty bars put the amount at the far end, clear of the name.
-        const left = empty
-          ? width - amountWidth - 12
-          : right
-            ? fillWidth + AMOUNT_GAP
-            : fillWidth - BAR_HEIGHT - AMOUNT_GAP - amountWidth;
-        return (
-          <Text
-            style={[styles.barLabel, { left, color: right || empty ? colors.textMuted : labelOnFill }]}
-            numberOfLines={1}
-          >
-            {amount}
-          </Text>
-        );
-      })()}
+      {layout && (
+        <Text
+          style={[styles.barLabel, { left: layout.amountLeft, color: layout.amountOnFill ? labelOnFill : colors.textMuted }]}
+          numberOfLines={1}
+        >
+          {amount}
+        </Text>
+      )}
     </View>
   );
 }
