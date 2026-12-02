@@ -63,3 +63,13 @@ export function daySwipe(
 export function historyLastDay(now: Date): string {
   return dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// "Nov 23 – 29", or "Nov 30 – Dec 6" when the week crosses a month.
+export function weekRangeLabel(weekStart: Date): string {
+  const end = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6);
+  const from = `${MONTHS[weekStart.getMonth()]} ${weekStart.getDate()}`;
+  const to = end.getMonth() === weekStart.getMonth() ? `${end.getDate()}` : `${MONTHS[end.getMonth()]} ${end.getDate()}`;
+  return `${from} – ${to}`;
+}

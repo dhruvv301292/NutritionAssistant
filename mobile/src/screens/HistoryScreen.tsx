@@ -13,7 +13,7 @@ import WeekSummaryCard from '../components/WeekSummaryCard';
 import { weekDaysToCount, weekSummary, type DayIntake, type WeekResult } from '../weekSummary';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
-import { dateKey, daySwipe, historyLastDay, shiftSelection, startOfWeek, weekDates } from '../dateUtils';
+import { dateKey, daySwipe, historyLastDay, shiftSelection, startOfWeek, weekDates, weekRangeLabel } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
 
 const LONG_PRESS_MS = 400;
@@ -285,7 +285,8 @@ export default function HistoryScreen({
 
         <BottomFade height={30} even />
         <FadingHeader onHeight={setHeaderHeight} extra={10}>
-            <ScreenHeader title="History" subtitle={subtitle} />
+            {/* While the week summary is up, the subtitle shows the week. */}
+            <ScreenHeader title="History" subtitle={weekCard ? weekRangeLabel(weekStart) : subtitle} />
 
           <View style={styles.stripWrap}>
           <Pressable
