@@ -195,13 +195,16 @@ export default function HistoryScreen({
               </View>
             )}
             {summary && goals && summary.meals.length > 0 && (
-              <Dashboard
-                summary={summary}
-                goals={goals}
-                onOpenMacro={setActiveMacro}
-                onChanged={() => load(selectedDate)}
-                compact
-              />
+              // One darker card holds the day's summary and meals together.
+              <View style={styles.dayCard}>
+                <Dashboard
+                  summary={summary}
+                  goals={goals}
+                  onOpenMacro={setActiveMacro}
+                  onChanged={() => load(selectedDate)}
+                  compact
+                />
+              </View>
             )}
           </ScrollView>
         </Animated.View>
@@ -278,6 +281,7 @@ const styles = StyleSheet.create({
   dateNum: { fontFamily: fonts.bold, ...numberText(19) },
   // Room to scroll the last cards clear of the bottom fade.
   scrollContent: { paddingHorizontal: 12, paddingBottom: 40 },
+  dayCard: { backgroundColor: colors.surfaceSunken, borderRadius: radius.lg + 8, padding: 8, paddingBottom: 4 },
   emptyDay: {
     backgroundColor: colors.surfaceSunken,
     borderWidth: 1,
