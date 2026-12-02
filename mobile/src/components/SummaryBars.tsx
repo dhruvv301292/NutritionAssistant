@@ -4,10 +4,12 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts, radius } from '../theme';
 import { CALORIES_MACRO, fmtNum, macroGoal, overLimitWarning, type CaloriesDef, type MacroDef } from '../macros';
 import { darken, ringLaps } from '../ringMath';
+import { numberSide } from '../barLayout';
 import { FLAME_ICON, PathIcon, WarningIcon } from './ProgressRing';
 import type { Goals, Nutrition } from '../types/api';
 
 const BAR_HEIGHT = 26;
+const AMOUNT_GAP = 6;
 
 // History's compact day summary: one row per goal (calories, then each
 // tracked macro) with its value against the goal and a progress bar. Past
@@ -41,15 +43,11 @@ export default function SummaryBars({
             accessibilityLabel={`${m.label} ${fmtNum(value)} of ${fmtNum(goal)} ${unit}, breakdown`}
             style={styles.row}
           >
-            <View style={styles.labels}>
-              <Text style={styles.amount}>
-                <Text style={styles.value}>{fmtNum(value)}</Text> / {fmtNum(goal)} {unit}
-              </Text>
-            </View>
             <Bar
               pct={goal > 0 ? (value / goal) * 100 : 0}
               color={color}
-              label={m.label}
+              label={`${m.label} (${unit})`}
+              amount={`${fmtNum(value)} / ${fmtNum(goal)}`}
               labelOnFill={isCalories ? colors.ink : m.style.chipFg}
               thumb={
                 overLimitWarning(m.key, value, goal) ? (
@@ -79,18 +77,21 @@ function Bar({
   pct,
   color,
   label,
+  amount,
   labelOnFill,
   thumb,
 }: {
   pct: number;
   color: string;
   label: string;
+  amount: string;
   // Name colour where it sits on the fill (the track part uses light text).
   labelOnFill: string;
   thumb: ReactNode;
 }) {
   const id = `bar${useId().replace(/:/g, '')}`;
   const [width, setWidth] = useState(0);
+  const [amountWidth, setAmountWidth] = useState(0);
   const { base, overflow } = ringLaps(pct);
   // The fill is never narrower than the thumb, so the icon stays on the bar.
   const fillWidth = Math.max(BAR_HEIGHT, (width * base) / 100);
@@ -123,14 +124,38 @@ function Bar({
         </View>
       )}
       {width > 0 && <View style={[styles.thumbSlot, { left: fillWidth - BAR_HEIGHT }]}>{thumb}</View>}
+      {/* Measured off-screen first, then placed beside the thumb: right in
+          the empty track when it fits, otherwise left inside the fill. */}
+      <Text
+        style={[styles.barLabel, styles.measure]}
+        onLayout={(e) => setAmountWidth(e.nativeEvent.layout.width)}
+        numberOfLines={1}
+      >
+        {amount}
+      </Text>
+      {width > 0 && amountWidth > 0 && (() => {
+        const right = numberSide(width, fillWidth, amountWidth, AMOUNT_GAP) === 'right';
+        return (
+          <Text
+            style={[
+              styles.barLabel,
+              right
+                ? { left: fillWidth + AMOUNT_GAP, color: colors.textMuted }
+                : { left: fillWidth - BAR_HEIGHT - AMOUNT_GAP - amountWidth, color: labelOnFill },
+            ]}
+            numberOfLines={1}
+          >
+            {amount}
+          </Text>
+        );
+      })()}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 8, paddingHorizontal: 16, marginBottom: 10 },
-  row: { paddingVertical: 7, gap: 5 },
-  labels: { flexDirection: 'row', justifyContent: 'flex-end' },
+  row: { paddingVertical: 5 },
   barLabel: {
     position: 'absolute',
     left: 12,
@@ -139,8 +164,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 12,
   },
-  amount: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, fontVariant: ['tabular-nums'] },
-  value: { fontFamily: fonts.bold, color: colors.text },
+  measure: { opacity: 0, left: -1000 },
   track: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, backgroundColor: colors.surfaceRaised, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: BAR_HEIGHT / 2 },
   over: { overflow: 'hidden' },
