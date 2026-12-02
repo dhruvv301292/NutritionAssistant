@@ -68,7 +68,7 @@ type Log struct {
 	// Title is a short fun name generated from the meal's ingredients at
 	// save time (e.g. "Whey Coke Float" for diet coke + whey protein) —
 	// nullable since older rows predate this column.
-	Title *string   `json:"title,omitempty"`
+	Title *string `json:"title,omitempty"`
 	// Backdated meals were added to a past day after the fact; their
 	// time of day isn't known.
 	Backdated bool      `json:"backdated"`

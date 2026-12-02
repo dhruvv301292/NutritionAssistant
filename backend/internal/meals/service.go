@@ -15,6 +15,7 @@ var ErrInvalidLoggedAt = errors.New("logged_at must not be in the future")
 
 // Allowance for clock skew between the phone and the server.
 const loggedAtSkew = 5 * time.Minute
+
 var ErrMealNotFound = errors.New("meal not found")
 var ErrMealItemNotFound = errors.New("item does not belong to this meal")
 var ErrNoItems = errors.New("a meal must keep at least one item; delete the meal instead")
