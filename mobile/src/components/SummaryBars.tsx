@@ -5,11 +5,12 @@ import { colors, fonts, radius } from '../theme';
 import { CALORIES_MACRO, fmtNum, macroGoal, overLimitWarning, type CaloriesDef, type MacroDef } from '../macros';
 import { darken, ringLaps } from '../ringMath';
 import { numberSide } from '../barLayout';
-import { FLAME_ICON, PathIcon, WarningIcon } from './ProgressRing';
+import { FLAME_ICON, PathIcon } from './ProgressRing';
 import type { Goals, Nutrition } from '../types/api';
 
 const BAR_HEIGHT = 26;
 const AMOUNT_GAP = 6;
+const EXCLAMATION = 'M12 5.5v8M12 18.5v.2';
 
 // History's compact day summary: one row per goal (calories, then each
 // tracked macro) with its value against the goal and a progress bar. Past
@@ -51,8 +52,10 @@ export default function SummaryBars({
               labelOnFill={isCalories ? colors.ink : m.style.chipFg}
               thumb={
                 overLimitWarning(m.key, value, goal) ? (
-                  <View style={[styles.thumb, { backgroundColor: colors.white }]}>
-                    <WarningIcon size={BAR_HEIGHT + 2} color={colors.danger} />
+                  // Drawn rather than the alert-circle font glyph, which sits
+                  // off-centre in a disc this small.
+                  <View style={[styles.thumb, { backgroundColor: colors.danger }]}>
+                    <PathIcon d={EXCLAMATION} size={16} color={colors.white} strokeWidth={3} />
                   </View>
                 ) : isCalories ? (
                   <View style={[styles.thumb, { backgroundColor: colors.ink }]}>
@@ -94,7 +97,9 @@ function Bar({
   const [amountWidth, setAmountWidth] = useState(0);
   const { base, overflow } = ringLaps(pct);
   // The fill is never narrower than the thumb, so the icon stays on the bar.
-  const fillWidth = Math.max(BAR_HEIGHT, (width * base) / 100);
+  // An empty bar (nothing logged) shows no fill and no icon.
+  const empty = !(pct > 0);
+  const fillWidth = empty ? 0 : Math.max(BAR_HEIGHT, (width * base) / 100);
   return (
     <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {/* The name is drawn twice: light over the empty track, and in the
@@ -102,7 +107,7 @@ function Bar({
       <Text style={[styles.barLabel, { color: colors.textMuted }]} numberOfLines={1}>
         {label}
       </Text>
-      {width > 0 && <View style={[styles.fill, { width: fillWidth, backgroundColor: color }]} />}
+      {width > 0 && !empty && <View style={[styles.fill, { width: fillWidth, backgroundColor: color }]} />}
       {width > 0 && overflow !== null && (
         <View style={[styles.fill, styles.over, { width: (width * overflow) / 100 }]}>
           <Svg width="100%" height="100%">
@@ -116,14 +121,14 @@ function Bar({
           </Svg>
         </View>
       )}
-      {width > 0 && (
+      {width > 0 && !empty && (
         <View style={[styles.fill, styles.over, { width: fillWidth }]} pointerEvents="none">
           <Text style={[styles.barLabel, { color: labelOnFill, width }]} numberOfLines={1}>
             {label}
           </Text>
         </View>
       )}
-      {width > 0 && <View style={[styles.thumbSlot, { left: fillWidth - BAR_HEIGHT }]}>{thumb}</View>}
+      {width > 0 && !empty && <View style={[styles.thumbSlot, { left: fillWidth - BAR_HEIGHT }]}>{thumb}</View>}
       {/* Measured off-screen first, then placed beside the thumb: right in
           the empty track when it fits, otherwise left inside the fill. */}
       <Text
@@ -135,14 +140,15 @@ function Bar({
       </Text>
       {width > 0 && amountWidth > 0 && (() => {
         const right = numberSide(width, fillWidth, amountWidth, AMOUNT_GAP) === 'right';
+        // Empty bars put the amount at the far end, clear of the name.
+        const left = empty
+          ? width - amountWidth - 12
+          : right
+            ? fillWidth + AMOUNT_GAP
+            : fillWidth - BAR_HEIGHT - AMOUNT_GAP - amountWidth;
         return (
           <Text
-            style={[
-              styles.barLabel,
-              right
-                ? { left: fillWidth + AMOUNT_GAP, color: colors.textMuted }
-                : { left: fillWidth - BAR_HEIGHT - AMOUNT_GAP - amountWidth, color: labelOnFill },
-            ]}
+            style={[styles.barLabel, { left, color: right || empty ? colors.textMuted : labelOnFill }]}
             numberOfLines={1}
           >
             {amount}
