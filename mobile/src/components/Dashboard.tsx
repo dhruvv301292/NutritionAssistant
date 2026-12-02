@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import CaloriesCard from './CaloriesCard';
 import MacroTile from './MacroTile';
 import MealsBySlot from './MealsBySlot';
-import SummaryRings from './SummaryRings';
+import SummaryBars from './SummaryBars';
 import { CALORIES_MACRO, type CaloriesDef, type MacroDef, macroGoal, trackedMacroDefs } from '../macros';
 import type { DailySummary, Goals } from '../types/api';
 
@@ -22,14 +22,14 @@ export default function Dashboard({
   onChanged: () => void;
   // Current time when the day shown is today; enables time-based tile glows.
   now?: Date;
-  // History shows a compact ring summary instead of the big card and tiles.
+  // History shows a compact bar summary instead of the big card and tiles.
   compact?: boolean;
 }) {
   const tracked = trackedMacroDefs(goals.tracked_macros);
   return (
     <>
       {compact ? (
-        <SummaryRings total={summary.total} goals={goals} tracked={tracked} onOpen={onOpenMacro} />
+        <SummaryBars total={summary.total} goals={goals} tracked={tracked} onOpen={onOpenMacro} />
       ) : (
         <>
           <CaloriesCard
