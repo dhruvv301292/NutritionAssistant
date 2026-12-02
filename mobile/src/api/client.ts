@@ -76,9 +76,12 @@ export async function chatLabel(imageBase64: string, amountText: string): Promis
 // food's basis unit (g or ml).
 export function saveMeal(
   items: ({ food_id: number; quantity: number } | { draft: Food; quantity: number })[],
-  slot: Slot
+  slot: Slot,
+  // ISO time for a meal added to a past day (see backdatedLoggedAt).
+  loggedAt?: string
 ): Promise<MealLog> {
-  return request('/meals', { method: 'POST', body: JSON.stringify({ slot, items }) });
+  const body = loggedAt ? { slot, items, logged_at: loggedAt } : { slot, items };
+  return request('/meals', { method: 'POST', body: JSON.stringify(body) });
 }
 
 // Values editor Save: label values for one serving, applied to a saved food

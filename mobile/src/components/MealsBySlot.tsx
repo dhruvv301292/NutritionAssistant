@@ -78,7 +78,7 @@ function MealCard({ meal, trackedMacros, onChanged }: CardProps) {
     <Pressable style={styles.mealCard} onPress={toggle} accessibilityState={{ expanded }}>
       <View style={styles.mealHeaderRow}>
         <Text style={styles.mealName}>{heading}</Text>
-        <Text style={styles.mealTime}>{formatTime(meal.logged_at)}</Text>
+        {!meal.backdated && <Text style={styles.mealTime}>{formatTime(meal.logged_at)}</Text>}
       </View>
       {expanded && (
         <View style={styles.mealItemsList}>

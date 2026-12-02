@@ -29,7 +29,7 @@ function itemRows(meals: MealLog[], macroKey: MacroKey): ItemRow[] {
     for (const item of meal.items) {
       const value = item.nutrition?.[macroKey] ?? 0;
       if (value <= 0) continue;
-      rows.push({ key: `${meal.id}-${item.id}`, name: itemName(item), time: formatTime(meal.logged_at), value });
+      rows.push({ key: `${meal.id}-${item.id}`, name: itemName(item), time: meal.backdated ? '' : formatTime(meal.logged_at), value });
     }
   }
   return rows.sort((a, b) => b.value - a.value);
@@ -64,7 +64,7 @@ export default function MacroBreakdownSheet({ visible, onClose, macro, total, me
             <View key={row.key} style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{row.name}</Text>
-                <Text style={styles.time}>{row.time}</Text>
+                {row.time !== '' && <Text style={styles.time}>{row.time}</Text>}
               </View>
               <View style={[styles.amount, { backgroundColor: chip }]}>
                 <Text style={[styles.amountText, { color: chipFg }]}>

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { dailySummary, getGoals } from '../api/client';
 import Dashboard from '../components/Dashboard';
+import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
@@ -50,6 +51,8 @@ export default function HistoryScreen({
   // Day cards start collapsed to the summary; once opened, meals stay
   // open while swiping between days.
   const [mealsOpen, setMealsOpen] = useState(false);
+  // Past day the Log a meal sheet is adding to (null = closed).
+  const [addFor, setAddFor] = useState<string | null>(null);
   const chevronTurn = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(chevronTurn, { toValue: mealsOpen ? 1 : 0, duration: 260, useNativeDriver: true }).start();
@@ -239,10 +242,15 @@ export default function HistoryScreen({
             {error && <Text style={styles.errorText}>{error}</Text>}
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
             {summary && goals && summary.meals.length === 0 && (
-              <View style={styles.emptyDay}>
+              <Pressable
+                onPress={() => setAddFor(selectedDate)}
+                accessibilityRole="button"
+                accessibilityLabel="Nothing logged. Add a meal to this day"
+                style={styles.emptyDay}
+              >
                 <Text style={styles.emptyTitle}>Nothing logged</Text>
-                <Text style={styles.emptySub}>No meals were logged on this day.</Text>
-              </View>
+                <Text style={styles.emptySub}>Tap to add a meal to this day.</Text>
+              </Pressable>
             )}
             {summary && goals && summary.meals.length > 0 && (
               // One darker card holds the day's summary and meals together.
@@ -255,27 +263,39 @@ export default function HistoryScreen({
                   compact
                   showMeals={mealsOpen}
                   mealsToggle={
-                    <Pressable
-                      onPress={() => setMealsOpen((o) => !o)}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: mealsOpen }}
-                      accessibilityLabel={mealsOpen ? 'Hide meals' : 'Show meals'}
-                      hitSlop={6}
-                      style={styles.mealsToggle}
-                    >
-                      <Text style={styles.mealsToggleText}>
-                        {summary.meals.length} {summary.meals.length === 1 ? 'meal' : 'meals'}
-                      </Text>
-                      <Animated.View
-                        style={{
-                          transform: [
-                            { rotate: chevronTurn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) },
-                          ],
-                        }}
+                    <View style={styles.mealsRow}>
+                      <Pressable
+                        onPress={() => setMealsOpen((o) => !o)}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: mealsOpen }}
+                        accessibilityLabel={mealsOpen ? 'Hide meals' : 'Show meals'}
+                        hitSlop={6}
+                        style={styles.mealsToggle}
                       >
-                        <Feather name="chevron-down" size={18} color={colors.textMuted} />
-                      </Animated.View>
-                    </Pressable>
+                        <Text style={styles.mealsToggleText}>
+                          {summary.meals.length} {summary.meals.length === 1 ? 'meal' : 'meals'}
+                        </Text>
+                        <Animated.View
+                          style={{
+                            transform: [
+                              { rotate: chevronTurn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) },
+                            ],
+                          }}
+                        >
+                          <Feather name="chevron-down" size={18} color={colors.textMuted} />
+                        </Animated.View>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setAddFor(selectedDate)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Add a meal to this day"
+                        hitSlop={6}
+                        style={styles.addMeal}
+                      >
+                        <Feather name="plus" size={15} color={colors.text} />
+                        <Text style={styles.addMealText}>Add meal</Text>
+                      </Pressable>
+                    </View>
                   }
                 />
               </View>
@@ -357,6 +377,19 @@ export default function HistoryScreen({
           </View>
         </FadingHeader>
 
+        <LogMealSheet
+          visible={addFor !== null}
+          mode="idle"
+          forDate={addFor ?? undefined}
+          trackedMacros={goals?.tracked_macros ?? []}
+          onClose={() => setAddFor(null)}
+          onMealSaved={() => {
+            // Refresh the day the meal went to (drop its cached copy first).
+            if (addFor) cacheRef.current.delete(addFor);
+            load(selectedDate);
+          }}
+        />
+
         {summary && activeMacro && (
           <MacroBreakdownSheet
             visible={!!activeMacro}
@@ -386,7 +419,18 @@ const styles = StyleSheet.create({
   // Room to scroll the last cards clear of the bottom fade.
   scrollContent: { paddingHorizontal: 12, paddingBottom: 40 },
   dayCard: { backgroundColor: colors.surfaceSunken, borderRadius: radius.lg + 8, padding: 8, paddingBottom: 4 },
-  mealsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 10, paddingBottom: 6 },
+  mealsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 6 },
+  mealsToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  addMeal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceRaised,
+  },
+  addMealText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
   mealsToggleText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   emptyDay: {
     backgroundColor: colors.surfaceSunken,

@@ -19,6 +19,7 @@ import { chatLabel, chatMeal, NoLabelError, saveMeal } from '../api/client';
 import { PhotoPermissionDenied, pickLabelPhoto } from '../labelPhoto';
 import { colors, fonts, radius } from '../theme';
 import { SLOT_LABEL, SLOT_ORDER, suggestedSlot } from '../slots';
+import { backdatedLoggedAt, loggingForLabel } from '../dateUtils';
 import type { Candidate, Food, Slot, TrackedMacro } from '../types/api';
 import NutritionTags from './NutritionTags';
 import MealResultCard from './MealResultCard';
@@ -43,8 +44,11 @@ type Props = {
   onMealSaved: () => void;
   trackedMacros: TrackedMacro[];
   // Which button opened the sheet: mic starts dictation straight away,
-  // keyboard focuses the text.
-  mode: InputMode;
+  // keyboard focuses the text; 'idle' shows the input buttons.
+  mode: InputMode | 'idle';
+  // Past day (YYYY-MM-DD) to log to, from History. Meals are saved to that
+  // day without a time; the slot starts on Lunch.
+  forDate?: string;
 };
 
 const NOTHING_TO_CHANGE = 'Nothing to change — try naming the food';
@@ -52,7 +56,7 @@ const NO_LABEL = "Couldn't read a nutrition label in that photo";
 
 type Photo = { base64: string; uri: string };
 
-export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode }: Props) {
+export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode, forDate }: Props) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const [meals, setMeals] = useState<MealDraft[]>([]);
@@ -286,7 +290,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       const items = meal.rows.map((r) =>
         r.isDraft ? { draft: r.food as Food, quantity: r.quantity } : { food_id: (r.food as Food).id, quantity: r.quantity }
       );
-      await saveMeal(items, slot);
+      await saveMeal(items, slot, forDate ? backdatedLoggedAt(forDate) : undefined);
       updateMeal(index, (m) => ({ ...m, saved: true, saving: false, savedSlot: slot }));
       onMealSaved();
     } catch {
@@ -326,11 +330,17 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const canSendTyped = draftText.trim().length > 0 && !sending;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose} onShow={() => pick(mode)}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose} onShow={() => {
+        if (forDate) setSlot('lunch');
+        if (mode !== 'idle') pick(mode);
+      }}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
       <View style={[styles.sheet, { top: insets.top + 10, paddingBottom: keyboardHeight }]}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Log a meal</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle}>Log a meal</Text>
+            {forDate && <Text style={styles.headerSub}>{loggingForLabel(forDate)}</Text>}
+          </View>
           <SheetCloseButton onPress={handleClose} />
         </View>
 
@@ -506,6 +516,7 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
   },
   headerTitle: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
+  headerSub: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.accent, marginTop: 2 },
   slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
   slotChip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
   slotChipActive: { backgroundColor: colors.white },

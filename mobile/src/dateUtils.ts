@@ -73,3 +73,24 @@ export function weekRangeLabel(weekStart: Date): string {
   const to = end.getMonth() === weekStart.getMonth() ? `${end.getDate()}` : `${MONTHS[end.getMonth()]} ${end.getDate()}`;
   return `${from} – ${to}`;
 }
+
+const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function parseKey(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+// Timestamp for a meal added to a past day (YYYY-MM-DD): local noon, so it
+// lands on that calendar day in any timezone. The time itself isn't shown.
+export function backdatedLoggedAt(key: string): string {
+  const d = parseKey(key);
+  d.setHours(12, 0, 0, 0);
+  return d.toISOString();
+}
+
+// "Logging for Sun, Nov 29" — shown in Log a meal when adding to a past day.
+export function loggingForLabel(key: string): string {
+  const d = parseKey(key);
+  return `Logging for ${WEEKDAYS_SHORT[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}

@@ -118,6 +118,8 @@ export type MealLog = {
   id: number;
   user_id: number;
   logged_at: string;
+  // Added to a past day after the fact: no time of day is shown.
+  backdated?: boolean;
   slot: Slot;
   title?: string;
   items: LogItem[];
