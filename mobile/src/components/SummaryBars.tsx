@@ -3,18 +3,20 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts, radius } from '../theme';
 import { CALORIES_MACRO, fmtNum, macroGoal, overLimitWarning, type CaloriesDef, type MacroDef } from '../macros';
-import { darken, ringLaps } from '../ringMath';
+import { ringLaps } from '../ringMath';
 import { numberSide } from '../barLayout';
 import { FLAME_ICON, PathIcon } from './ProgressRing';
 import type { Goals, Nutrition } from '../types/api';
 
 const BAR_HEIGHT = 26;
 const AMOUNT_GAP = 6;
+// Length of the shadow the second (over-goal) bar casts on the one below.
+const SHADOW = 40;
 const EXCLAMATION = 'M12 5.5v8M12 18.5v.2';
 
 // History's compact day summary: one row per goal (calories, then each
 // tracked macro) with its value against the goal and a progress bar. Past
-// the goal the bar stays full and a second, darkening layer grows from the
+// the goal the bar stays full and a second bar grows on top from the
 // left (like the rings' second lap). Tapping a row opens the breakdown.
 export default function SummaryBars({
   total,
@@ -108,19 +110,31 @@ function Bar({
         {label}
       </Text>
       {width > 0 && !empty && <View style={[styles.fill, { width: fillWidth, backgroundColor: color }]} />}
-      {width > 0 && overflow !== null && (
-        <View style={[styles.fill, styles.over, { width: (width * overflow) / 100 }]}>
-          <Svg width="100%" height="100%">
-            <Defs>
-              <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={color} />
-                <Stop offset="1" stopColor={darken(color, 0.45)} />
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
-          </Svg>
-        </View>
-      )}
+      {width > 0 && overflow !== null && (() => {
+        // Past the goal a second bar lies on top of the full one. Its end
+        // casts a short shadow onto the bar underneath, fading to the right.
+        const overWidth = Math.max(BAR_HEIGHT, (width * overflow) / 100);
+        const shadowLeft = overWidth - BAR_HEIGHT / 2;
+        const shadowWidth = Math.min(SHADOW, width - shadowLeft);
+        return (
+          <>
+            {shadowWidth > 0 && (
+              <View style={[styles.shadow, { left: shadowLeft, width: shadowWidth }]} pointerEvents="none">
+                <Svg width="100%" height="100%">
+                  <Defs>
+                    <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+                      <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
+                      <Stop offset="1" stopColor="#000" stopOpacity={0} />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+                </Svg>
+              </View>
+            )}
+            <View style={[styles.fill, { width: overWidth, backgroundColor: color }]} />
+          </>
+        );
+      })()}
       {width > 0 && !empty && (
         <View style={[styles.fill, styles.over, { width: fillWidth }]} pointerEvents="none">
           <Text style={[styles.barLabel, { color: labelOnFill, width }]} numberOfLines={1}>
@@ -174,6 +188,7 @@ const styles = StyleSheet.create({
   track: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, backgroundColor: colors.surfaceRaised, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: BAR_HEIGHT / 2 },
   over: { overflow: 'hidden' },
+  shadow: { position: 'absolute', top: 0, bottom: 0 },
   thumbSlot: { position: 'absolute', top: 0, width: BAR_HEIGHT, height: BAR_HEIGHT },
   thumb: {
     width: BAR_HEIGHT,
