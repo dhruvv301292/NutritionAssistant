@@ -4,6 +4,7 @@ import CaloriesCard from './CaloriesCard';
 import MacroTile from './MacroTile';
 import MealsBySlot from './MealsBySlot';
 import SummaryBars from './SummaryBars';
+import Collapsible from './Collapsible';
 import { CALORIES_MACRO, type CaloriesDef, type MacroDef, macroGoal, trackedMacroDefs } from '../macros';
 import type { DailySummary, Goals } from '../types/api';
 
@@ -61,7 +62,13 @@ export default function Dashboard({
         </>
       )}
       {mealsToggle}
-      {showMeals && <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />}
+      {compact ? (
+        <Collapsible open={showMeals}>
+          <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />
+        </Collapsible>
+      ) : (
+        <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} />
+      )}
     </>
   );
 }

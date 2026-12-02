@@ -46,6 +46,10 @@ export default function HistoryScreen({
   // Day cards start collapsed to the summary; once opened, meals stay
   // open while swiping between days.
   const [mealsOpen, setMealsOpen] = useState(false);
+  const chevronTurn = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(chevronTurn, { toValue: mealsOpen ? 1 : 0, duration: 260, useNativeDriver: true }).start();
+  }, [mealsOpen, chevronTurn]);
 
   // Days already loaded, so swiping between days shows data straight away
   // instead of flashing a spinner mid-slide. Each visit still refreshes it.
@@ -220,7 +224,15 @@ export default function HistoryScreen({
                       <Text style={styles.mealsToggleText}>
                         {summary.meals.length} {summary.meals.length === 1 ? 'meal' : 'meals'}
                       </Text>
-                      <Feather name={mealsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+                      <Animated.View
+                        style={{
+                          transform: [
+                            { rotate: chevronTurn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) },
+                          ],
+                        }}
+                      >
+                        <Feather name="chevron-down" size={18} color={colors.textMuted} />
+                      </Animated.View>
                     </Pressable>
                   }
                 />
