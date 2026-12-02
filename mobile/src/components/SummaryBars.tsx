@@ -1,13 +1,13 @@
-import { useId } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../theme';
 import { CALORIES_MACRO, fmtNum, macroGoal, overLimitWarning, type CaloriesDef, type MacroDef } from '../macros';
 import { darken, ringLaps } from '../ringMath';
+import { FLAME_ICON, PathIcon, WarningIcon } from './ProgressRing';
 import type { Goals, Nutrition } from '../types/api';
 
-const BAR_HEIGHT = 8;
+const BAR_HEIGHT = 22;
 
 // History's compact day summary: one row per goal (calories, then each
 // tracked macro) with its value against the goal and a progress bar. Past
@@ -42,17 +42,30 @@ export default function SummaryBars({
             style={styles.row}
           >
             <View style={styles.labels}>
-              <View style={styles.name}>
-                <Text style={styles.label}>{m.label}</Text>
-                {overLimitWarning(m.key, value, goal) && (
-                  <MaterialCommunityIcons name="alert-circle" size={15} color={colors.danger} />
-                )}
-              </View>
+              <Text style={styles.label}>{m.label}</Text>
               <Text style={styles.amount}>
                 <Text style={styles.value}>{fmtNum(value)}</Text> / {fmtNum(goal)} {unit}
               </Text>
             </View>
-            <Bar pct={goal > 0 ? (value / goal) * 100 : 0} color={color} />
+            <Bar
+              pct={goal > 0 ? (value / goal) * 100 : 0}
+              color={color}
+              thumb={
+                overLimitWarning(m.key, value, goal) ? (
+                  <View style={[styles.thumb, { backgroundColor: colors.white }]}>
+                    <WarningIcon size={BAR_HEIGHT + 2} color={colors.danger} />
+                  </View>
+                ) : isCalories ? (
+                  <View style={[styles.thumb, { backgroundColor: colors.ink }]}>
+                    <PathIcon d={FLAME_ICON} size={13} color={colors.white} strokeWidth={2.4} />
+                  </View>
+                ) : (
+                  <View style={[styles.thumb, { backgroundColor: colors.white }]}>
+                    {m.style.icon && <PathIcon d={m.style.icon} size={13} color={colors.ink} strokeWidth={2.4} />}
+                  </View>
+                )
+              }
+            />
           </Pressable>
         );
       })}
@@ -60,14 +73,18 @@ export default function SummaryBars({
   );
 }
 
-function Bar({ pct, color }: { pct: number; color: string }) {
+// A thick bar with the macro's icon riding at the end of the fill.
+function Bar({ pct, color, thumb }: { pct: number; color: string; thumb: ReactNode }) {
   const id = `bar${useId().replace(/:/g, '')}`;
+  const [width, setWidth] = useState(0);
   const { base, overflow } = ringLaps(pct);
+  // The fill is never narrower than the thumb, so the icon stays on the bar.
+  const fillWidth = Math.max(BAR_HEIGHT, (width * base) / 100);
   return (
-    <View style={styles.track}>
-      <View style={[styles.fill, { width: `${base}%`, backgroundColor: color }]} />
-      {overflow !== null && (
-        <View style={[styles.fill, styles.over, { width: `${overflow}%` }]}>
+    <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 && <View style={[styles.fill, { width: fillWidth, backgroundColor: color }]} />}
+      {width > 0 && overflow !== null && (
+        <View style={[styles.fill, styles.over, { width: (width * overflow) / 100 }]}>
           <Svg width="100%" height="100%">
             <Defs>
               <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
@@ -79,6 +96,7 @@ function Bar({ pct, color }: { pct: number; color: string }) {
           </Svg>
         </View>
       )}
+      {width > 0 && <View style={[styles.thumbSlot, { left: fillWidth - BAR_HEIGHT }]}>{thumb}</View>}
     </View>
   );
 }
@@ -87,11 +105,19 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 8, paddingHorizontal: 16, marginBottom: 10 },
   row: { paddingVertical: 8, gap: 7 },
   labels: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
-  name: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   label: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
   amount: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   value: { fontFamily: fonts.bold, color: colors.text },
   track: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, backgroundColor: colors.surfaceRaised, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: BAR_HEIGHT / 2 },
   over: { overflow: 'hidden' },
+  thumbSlot: { position: 'absolute', top: 0, width: BAR_HEIGHT, height: BAR_HEIGHT },
+  thumb: {
+    width: BAR_HEIGHT,
+    height: BAR_HEIGHT,
+    borderRadius: BAR_HEIGHT / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
 });
