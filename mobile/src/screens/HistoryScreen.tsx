@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Dimensions, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { dailySummary, getGoals } from '../api/client';
 import Dashboard from '../components/Dashboard';
@@ -195,7 +195,6 @@ export default function HistoryScreen({
 
   // Long-press on the week strip: summary of the week shown. Keyed by the
   // week's start so a result for a week swiped away is dropped.
-  const insets = useSafeAreaInsets();
   const [weekCard, setWeekCard] = useState<{ week: string; state: 'loading' | WeekResult } | null>(null);
   const shownWeekRef = useRef('');
   shownWeekRef.current = dateKey(weekStart);
@@ -282,9 +281,11 @@ export default function HistoryScreen({
         <FadingHeader onHeight={setHeaderHeight} extra={10}>
             <ScreenHeader title="History" subtitle={subtitle} />
 
+          <View style={styles.stripWrap}>
           <Pressable
-            style={styles.weekStrip}
+            style={[styles.weekStrip, weekCard && styles.weekStripOpen]}
             onLongPress={openWeekSummary}
+            onPressOut={closeWeekCard}
             delayLongPress={LONG_PRESS_MS}
             // Not one accessibility element: VoiceOver must still reach
             // each date chip.
@@ -312,6 +313,7 @@ export default function HistoryScreen({
                         disabled={isFuture}
                         onPress={() => (isToday ? onSwipeToToday?.() : setSelectedDate(key))}
                         onLongPress={openWeekSummary}
+                        onPressOut={closeWeekCard}
                         delayLongPress={LONG_PRESS_MS}
                         accessibilityLabel={
                           isToday
@@ -331,16 +333,16 @@ export default function HistoryScreen({
               ))}
             </PagerView>
           </Pressable>
+          {/* Shown only while held: released, it goes away. */}
+          {weekCard && (
+            <WeekSummaryCard
+              state={weekCard.state}
+              weekLabel={weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+              dailyGoal={goals?.calorie_goal ?? 0}
+            />
+          )}
+          </View>
         </FadingHeader>
-
-        <WeekSummaryCard
-          state={weekCard?.state ?? null}
-          weekLabel={weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-          dailyGoal={goals?.calorie_goal ?? 0}
-          // Just under the week strip (the overlay covers the status bar too).
-          top={insets.top + headerHeight - 10}
-          onClose={closeWeekCard}
-        />
 
         {summary && activeMacro && (
           <MacroBreakdownSheet
@@ -358,7 +360,9 @@ export default function HistoryScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  weekStrip: { marginHorizontal: 12, marginBottom: 10, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 10, overflow: 'hidden' },
+  weekStrip: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 10, overflow: 'hidden' },
+  stripWrap: { marginHorizontal: 12, marginBottom: 10, zIndex: 1 },
+  weekStripOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   weekPager: { height: 58 },
   dateRow: { flexDirection: 'row', paddingHorizontal: 10, gap: 4 },
   dateChip: { flex: 1, alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 9, borderRadius: radius.pill },
