@@ -36,6 +36,7 @@ type mealStore interface {
 	ListByUserAndDateRange(ctx context.Context, userID int, start, end string) ([]Log, error)
 	Delete(ctx context.Context, userID, mealID int) error
 	Update(ctx context.Context, userID, mealID int, slot string, items []ItemUpdate) error
+	SuggestionCounts(ctx context.Context, userID, tzOffsetMinutes int) (days int, rows []SuggestionRow, err error)
 }
 
 // foodStore is the subset of *foods.Service the service uses.

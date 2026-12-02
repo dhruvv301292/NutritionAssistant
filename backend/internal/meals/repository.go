@@ -173,3 +173,49 @@ func (r *Repository) Update(ctx context.Context, userID, mealID int, slot string
 
 	return tx.Commit(ctx)
 }
+
+// SuggestionCounts returns how many different local days the user has
+// logged meals on, and per slot their foods ranked by how many meals
+// included them (latest use breaks ties), each with the quantity and unit
+// from its latest use. tzOffsetMinutes follows JS getTimezoneOffset
+// (UTC minus local).
+func (r *Repository) SuggestionCounts(ctx context.Context, userID, tzOffsetMinutes int) (int, []SuggestionRow, error) {
+	var days int
+	if err := r.pool.QueryRow(ctx, `
+		SELECT COUNT(DISTINCT ((logged_at AT TIME ZONE 'UTC') - make_interval(mins => $2))::date)
+		FROM meal_logs WHERE user_id = $1
+	`, userID, tzOffsetMinutes).Scan(&days); err != nil {
+		return 0, nil, err
+	}
+	rows, err := r.pool.Query(ctx, `
+		WITH used AS (
+			SELECT ml.slot, mli.food_id,
+				COUNT(DISTINCT ml.id) AS uses,
+				MAX(ml.logged_at) AS last_at,
+				(ARRAY_AGG(mli.quantity ORDER BY ml.logged_at DESC, ml.id DESC))[1] AS last_qty,
+				(ARRAY_AGG(mli.unit ORDER BY ml.logged_at DESC, ml.id DESC))[1] AS last_unit
+			FROM meal_log_items mli
+			JOIN meal_logs ml ON ml.id = mli.meal_log_id
+			WHERE ml.user_id = $1
+			GROUP BY ml.slot, mli.food_id
+		), ranked AS (
+			SELECT *, ROW_NUMBER() OVER (PARTITION BY slot ORDER BY uses DESC, last_at DESC) AS rn
+			FROM used
+		)
+		SELECT slot, food_id, last_qty, last_unit FROM ranked
+		WHERE rn <= $2 ORDER BY slot, rn
+	`, userID, SuggestionsPerSlot)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer rows.Close()
+	var out []SuggestionRow
+	for rows.Next() {
+		var s SuggestionRow
+		if err := rows.Scan(&s.Slot, &s.FoodID, &s.Quantity, &s.Unit); err != nil {
+			return 0, nil, err
+		}
+		out = append(out, s)
+	}
+	return days, out, rows.Err()
+}

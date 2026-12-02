@@ -265,6 +265,22 @@ func (h *Handler) UpdateMeal(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// MealSuggestions lists the user's usual foods per slot for Log a meal.
+func (h *Handler) MealSuggestions(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	resp, err := h.mealService.Suggestions(r.Context(), userID, tzOffsetMinutes(r))
+	if err != nil {
+		http.Error(w, "failed to fetch suggestions", http.StatusInternalServerError)
+		return
+	}
+	json.NewEncoder(w).Encode(resp)
+}
+
 func (h *Handler) MealsToday(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	userID, ok := auth.UserIDFromContext(r.Context())

@@ -125,3 +125,26 @@ type UpdateRequest struct {
 	Slot  string       `json:"slot"`
 	Items []ItemUpdate `json:"items"`
 }
+
+// SuggestionRow is one of the user's most-logged foods for a slot, with
+// the amount they used last time (see Repository.SuggestionCounts).
+type SuggestionRow struct {
+	Slot     string
+	FoodID   int
+	Quantity float64
+	Unit     string
+}
+
+// Suggestion is a usual food offered in Log a meal.
+type Suggestion struct {
+	Food     nutrition.Food `json:"food"`
+	Quantity float64        `json:"quantity"`
+	Unit     string         `json:"unit"`
+}
+
+// SuggestionsResponse lists usual foods per slot. Eligible is false (and the
+// lists empty) until the user has logged meals on SuggestionMinDays days.
+type SuggestionsResponse struct {
+	Eligible bool                    `json:"eligible"`
+	Slots    map[string][]Suggestion `json:"slots"`
+}

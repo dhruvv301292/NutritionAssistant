@@ -24,6 +24,9 @@ func (f *fakeMealStore) ListByUserAndDateRange(context.Context, int, string, str
 	return nil, nil
 }
 func (f *fakeMealStore) Delete(context.Context, int, int) error { return nil }
+func (f *fakeMealStore) SuggestionCounts(context.Context, int, int) (int, []SuggestionRow, error) {
+	return 0, nil, nil
+}
 func (f *fakeMealStore) Update(context.Context, int, int, string, []ItemUpdate) error {
 	return nil
 }

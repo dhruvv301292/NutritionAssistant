@@ -59,3 +59,54 @@ func TestDB_BackdatedMealRoundTrips(t *testing.T) {
 		t.Errorf("listed: %+v", logs)
 	}
 }
+
+func TestDB_SuggestionsRankBySlot(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(ctx, `TRUNCATE meal_log_items, meal_logs, foods RESTART IDENTITY CASCADE`); err != nil {
+		t.Fatal(err)
+	}
+	insertFood := func(name string) int {
+		var id int
+		if err := pool.QueryRow(ctx, `INSERT INTO foods (name, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, form, source)
+			VALUES ($1, 100, 1, 1, 1, 0, 0, 'g', 100, 'solid', 'llm') RETURNING id`, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	rice, soup := insertFood("Rice"), insertFood("Soup")
+	r := NewRepository(pool)
+	day := func(d int) *time.Time { t := time.Date(2026, 11, d, 12, 0, 0, 0, time.UTC); return &t }
+	// Rice at lunch on 3 days (latest 200 g), soup once.
+	for i, d := range []int{25, 26, 27} {
+		q := 150.0
+		if i == 2 {
+			q = 200
+		}
+		if _, err := r.Save(ctx, 1, "lunch", nil, []LogItem{{FoodID: rice, Quantity: q, Unit: "g"}}, day(d)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := r.Save(ctx, 1, "lunch", nil, []LogItem{{FoodID: soup, Quantity: 300, Unit: "g"}}, day(27)); err != nil {
+		t.Fatal(err)
+	}
+
+	days, rows, err := r.SuggestionCounts(ctx, 1, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if days != 3 {
+		t.Errorf("days = %d, want 3", days)
+	}
+	if len(rows) != 2 || rows[0].FoodID != rice || rows[0].Quantity != 200 || rows[1].FoodID != soup {
+		t.Errorf("rows = %+v", rows)
+	}
+}
