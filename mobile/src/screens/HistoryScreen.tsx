@@ -200,7 +200,7 @@ export default function HistoryScreen({
                 goals={goals}
                 onOpenMacro={setActiveMacro}
                 onChanged={() => load(selectedDate)}
-                faded
+                compact
               />
             )}
           </ScrollView>
