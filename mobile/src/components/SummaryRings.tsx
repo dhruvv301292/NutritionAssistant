@@ -21,6 +21,10 @@ export default function SummaryRings({
   onOpen: (m: MacroDef | CaloriesDef) => void;
 }) {
   const items: (MacroDef | CaloriesDef)[] = [CALORIES_MACRO, ...tracked];
+  // Six rings (every macro on) leave ~59pt each: use a smaller fixed size
+  // rather than adjustsFontSizeToFit, which measures wrong on off-screen
+  // pager pages and shrinks the text to nothing.
+  const crowded = items.length > 5;
   return (
     <View style={styles.card}>
       {items.map((m) => {
@@ -54,7 +58,7 @@ export default function SummaryRings({
                 s.icon && <PathIcon d={s.icon} size={16} color={colors.ink} strokeWidth={2.4} />
               )}
             </ProgressRing>
-            <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={[styles.value, crowded && styles.valueSmall]} numberOfLines={1}>
               {fmtNum(value)}
               {isCalories ? '' : m.unit}
             </Text>
@@ -80,5 +84,6 @@ const styles = StyleSheet.create({
   },
   item: { flex: 1, alignItems: 'center', gap: 6, minWidth: 0 },
   value: { fontFamily: fonts.bold, fontSize: 14, color: colors.text, fontVariant: ['tabular-nums'] },
+  valueSmall: { fontSize: 12 },
   label: { fontFamily: fonts.medium, fontSize: 11, color: colors.textMuted, marginTop: -4 },
 });
