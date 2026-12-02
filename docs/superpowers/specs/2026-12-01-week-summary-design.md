@@ -1,7 +1,7 @@
 # Week summary on long-press (History)
 
 Date: 2026-12-01
-Status: draft, awaiting approval
+Status: approved
 
 ## Why
 
