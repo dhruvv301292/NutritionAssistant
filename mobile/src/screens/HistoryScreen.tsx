@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Dimensions, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { dailySummary, getGoals } from '../api/client';
 import Dashboard from '../components/Dashboard';
@@ -9,10 +9,14 @@ import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
+import WeekSummaryCard from '../components/WeekSummaryCard';
+import { weekDaysToCount, weekSummary, type DayIntake, type WeekResult } from '../weekSummary';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
 import { dateKey, daySwipe, historyLastDay, shiftSelection, startOfWeek, weekDates } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
+
+const LONG_PRESS_MS = 400;
 
 const WEEKDAY_LABELS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const WEEK_PAGER_CENTER = 1;
@@ -189,6 +193,39 @@ export default function HistoryScreen({
     return weekDates(d);
   });
 
+  // Long-press on the week strip: summary of the week shown. Keyed by the
+  // week's start so a result for a week swiped away is dropped.
+  const insets = useSafeAreaInsets();
+  const [weekCard, setWeekCard] = useState<{ week: string; state: 'loading' | WeekResult } | null>(null);
+  const shownWeekRef = useRef('');
+  shownWeekRef.current = dateKey(weekStart);
+  const closeWeekCard = useCallback(() => setWeekCard(null), []);
+
+  function openWeekSummary() {
+    if (!goals) return;
+    const week = dateKey(weekStart);
+    const dates = weekDaysToCount(weeks[1].map(dateKey), dateKey(new Date()));
+    const current = isCurrentWeek;
+    const dailyGoal = goals.calorie_goal;
+    setWeekCard({ week, state: 'loading' });
+    Promise.all(
+      dates.map(async (d): Promise<DayIntake> => {
+        const s = cacheRef.current.get(d) ?? (await dailySummary(d));
+        cacheRef.current.set(d, s);
+        return { date: d, calories: s.total.calories, mealCount: s.meals.length };
+      })
+    )
+      .then((days) => {
+        if (shownWeekRef.current !== week) return;
+        setWeekCard((c) => (c && c.week === week ? { week, state: weekSummary(days, dailyGoal, current) } : c));
+      })
+      .catch(() => {
+        setWeekCard((c) =>
+          c && c.week === week ? { week, state: { kind: 'message', text: 'Could not load this week.' } } : c
+        );
+      });
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
@@ -245,7 +282,12 @@ export default function HistoryScreen({
         <FadingHeader onHeight={setHeaderHeight} extra={10}>
             <ScreenHeader title="History" subtitle={subtitle} />
 
-          <View style={styles.weekStrip}>
+          <Pressable
+            style={styles.weekStrip}
+            onLongPress={openWeekSummary}
+            delayLongPress={LONG_PRESS_MS}
+            accessibilityHint="Long-press for a summary of this week"
+          >
             <PagerView
               ref={weekPagerRef}
               style={styles.weekPager}
@@ -267,6 +309,8 @@ export default function HistoryScreen({
                         key={key}
                         disabled={isFuture}
                         onPress={() => (isToday ? onSwipeToToday?.() : setSelectedDate(key))}
+                        onLongPress={openWeekSummary}
+                        delayLongPress={LONG_PRESS_MS}
                         accessibilityLabel={
                           isToday
                             ? 'Today, open the Today tab'
@@ -284,8 +328,17 @@ export default function HistoryScreen({
                 </View>
               ))}
             </PagerView>
-          </View>
+          </Pressable>
         </FadingHeader>
+
+        <WeekSummaryCard
+          state={weekCard?.state ?? null}
+          weekLabel={weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+          dailyGoal={goals?.calorie_goal ?? 0}
+          // Just under the week strip (the overlay covers the status bar too).
+          top={insets.top + headerHeight - 10}
+          onClose={closeWeekCard}
+        />
 
         {summary && activeMacro && (
           <MacroBreakdownSheet
