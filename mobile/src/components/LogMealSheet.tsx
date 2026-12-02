@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
   ActivityIndicator,
@@ -70,6 +70,11 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const [pendingPhoto, setPendingPhotoState] = useState<Photo | null>(null);
   const pendingPhotoRef = useRef<Photo | null>(null);
   const [slot, setSlot] = useState<Slot>(() => suggestedSlot(new Date()));
+  // Pick the starting slot as the sheet opens (before it slides in): Lunch
+  // for a past day, otherwise the slot for the time of day.
+  useEffect(() => {
+    if (visible) setSlot(forDate ? 'lunch' : suggestedSlot(new Date()));
+  }, [visible, forDate]);
   const [editing, setEditing] = useState<Editing>(null);
   const textInputRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -331,7 +336,6 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose} onShow={() => {
-        if (forDate) setSlot('lunch');
         if (mode !== 'idle') pick(mode);
       }}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
