@@ -286,7 +286,9 @@ export default function HistoryScreen({
             style={styles.weekStrip}
             onLongPress={openWeekSummary}
             delayLongPress={LONG_PRESS_MS}
-            accessibilityHint="Long-press for a summary of this week"
+            // Not one accessibility element: VoiceOver must still reach
+            // each date chip.
+            accessible={false}
           >
             <PagerView
               ref={weekPagerRef}
