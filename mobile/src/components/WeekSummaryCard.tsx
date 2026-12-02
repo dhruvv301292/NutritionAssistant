@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../theme';
 import { fmtNum } from '../macros';
@@ -16,8 +17,24 @@ export default function WeekSummaryCard({
   weekLabel: string;
   dailyGoal: number;
 }) {
+  // Pops down from under the strip as the hold triggers, with extra room at
+  // the top so the numbers sit below the finger pressing the strip.
+  const drop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(drop, { toValue: 1, friction: 6, tension: 120, useNativeDriver: true }).start();
+  }, [drop]);
+
   return (
-    <View style={styles.panel} pointerEvents="none">
+    <Animated.View
+      style={[
+        styles.panel,
+        {
+          opacity: drop.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
+          transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-FINGER_ROOM, 0] }) }],
+        },
+      ]}
+      pointerEvents="none"
+    >
       {state === 'loading' && <ActivityIndicator color={colors.ink} />}
       {state !== 'loading' && state.kind === 'message' && <Text style={styles.message}>{state.text}</Text>}
       {state !== 'loading' && state.kind === 'summary' && (
@@ -52,9 +69,12 @@ export default function WeekSummaryCard({
           </View>
         </>
       )}
-    </View>
+    </Animated.View>
   );
 }
+
+// Extra space above the summary so a finger on the strip doesn't cover it.
+const FINGER_ROOM = 32;
 
 const styles = StyleSheet.create({
   // White like the lit strip above it; squared top so the two read as one bar.
@@ -67,7 +87,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
     paddingHorizontal: 18,
-    paddingTop: 6,
+    paddingTop: 6 + FINGER_ROOM,
     paddingBottom: 16,
     gap: 10,
   },
