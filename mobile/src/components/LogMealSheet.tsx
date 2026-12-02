@@ -334,7 +334,12 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
   // Ticking a usual food adds it to the meal card (starting one if needed);
   // unticking removes it.
+  // Locked while the card is being logged or a reply is on its way: a tick
+  // then would be dropped or would show a food that was never saved.
+  const usualLocked = sending || !!activeMeal?.saving;
+
   function toggleUsual(s: Suggestion) {
+    if (usualLocked) return;
     setMeals((prev) => {
       const last = prev[prev.length - 1];
       if (!last || last.saved) {
@@ -418,9 +423,10 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   <Pressable
                     key={s.food.id}
                     onPress={() => toggleUsual(s)}
+                    disabled={usualLocked}
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
-                    style={[styles.usualChip, on && styles.usualChipOn]}
+                    accessibilityState={{ checked: on, disabled: usualLocked }}
+                    style={[styles.usualChip, on && styles.usualChipOn, usualLocked && { opacity: 0.5 }]}
                   >
                     <Feather name={on ? 'check-square' : 'square'} size={15} color={on ? colors.ink : colors.textMuted} />
                     <Text style={[styles.usualText, on && styles.usualTextOn]} numberOfLines={1}>

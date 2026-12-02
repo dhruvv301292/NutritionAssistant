@@ -189,15 +189,18 @@ func (r *Repository) SuggestionCounts(ctx context.Context, userID, tzOffsetMinut
 	}
 	rows, err := r.pool.Query(ctx, `
 		WITH used AS (
-			SELECT ml.slot, mli.food_id,
+			-- Logs of a shared food count toward the user's own copy of it
+			-- once they've made one, so suggestions use their version.
+			SELECT ml.slot, COALESCE(c.id, mli.food_id) AS food_id,
 				COUNT(DISTINCT ml.id) AS uses,
 				MAX(ml.logged_at) AS last_at,
-				(ARRAY_AGG(mli.quantity ORDER BY ml.logged_at DESC, ml.id DESC))[1] AS last_qty,
-				(ARRAY_AGG(mli.unit ORDER BY ml.logged_at DESC, ml.id DESC))[1] AS last_unit
+				(ARRAY_AGG(mli.quantity ORDER BY ml.logged_at DESC, ml.id DESC, mli.id DESC))[1] AS last_qty,
+				(ARRAY_AGG(mli.unit ORDER BY ml.logged_at DESC, ml.id DESC, mli.id DESC))[1] AS last_unit
 			FROM meal_log_items mli
 			JOIN meal_logs ml ON ml.id = mli.meal_log_id
+			LEFT JOIN foods c ON c.owner_user_id = $1 AND c.based_on_food_id = mli.food_id
 			WHERE ml.user_id = $1
-			GROUP BY ml.slot, mli.food_id
+			GROUP BY ml.slot, COALESCE(c.id, mli.food_id)
 		), ranked AS (
 			SELECT *, ROW_NUMBER() OVER (PARTITION BY slot ORDER BY uses DESC, last_at DESC) AS rn
 			FROM used

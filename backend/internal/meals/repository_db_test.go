@@ -110,3 +110,47 @@ func TestDB_SuggestionsRankBySlot(t *testing.T) {
 		t.Errorf("rows = %+v", rows)
 	}
 }
+
+func TestDB_SuggestionsUseTheUsersOwnCopy(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(ctx, `TRUNCATE meal_log_items, meal_logs, foods RESTART IDENTITY CASCADE`); err != nil {
+		t.Fatal(err)
+	}
+	var shared, copyID int
+	if err := pool.QueryRow(ctx, `INSERT INTO foods (name, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, form, source)
+		VALUES ('Rice', 130, 2.7, 28, 0.3, 0.4, 1, 'g', 100, 'solid', 'llm') RETURNING id`).Scan(&shared); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRepository(pool)
+	day := func(d int) *time.Time { t := time.Date(2026, 11, d, 12, 0, 0, 0, time.UTC); return &t }
+	for _, d := range []int{24, 25} {
+		if _, err := r.Save(ctx, 1, "lunch", nil, []LogItem{{FoodID: shared, Quantity: 150, Unit: "g"}}, day(d)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The user then saves their own version of rice and logs that.
+	if err := pool.QueryRow(ctx, `INSERT INTO foods (name, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, form, source, owner_user_id, based_on_food_id)
+		VALUES ('Rice', 120, 2.5, 27, 0.2, 0.4, 1, 'g', 100, 'solid', 'user', 1, $1) RETURNING id`, shared).Scan(&copyID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Save(ctx, 1, "lunch", nil, []LogItem{{FoodID: copyID, Quantity: 180, Unit: "g"}}, day(26)); err != nil {
+		t.Fatal(err)
+	}
+
+	_, rows, err := r.SuggestionCounts(ctx, 1, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].FoodID != copyID || rows[0].Quantity != 180 {
+		t.Fatalf("want one suggestion for the user's own rice (%d, 180 g), got %+v", copyID, rows)
+	}
+}

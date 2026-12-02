@@ -32,7 +32,9 @@ func (s *Service) Suggestions(ctx context.Context, userID, tzOffsetMinutes int) 
 		if err != nil {
 			continue
 		}
-		resp.Slots[r.Slot] = append(resp.Slots[r.Slot], Suggestion{Food: food, Quantity: r.Quantity, Unit: r.Unit})
+		// The food's current unit: the logged one can be stale (copy remap,
+		// relabelled food).
+		resp.Slots[r.Slot] = append(resp.Slots[r.Slot], Suggestion{Food: food, Quantity: r.Quantity, Unit: food.Unit})
 	}
 	return resp, nil
 }
