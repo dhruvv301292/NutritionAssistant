@@ -15,12 +15,13 @@ import {
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { chatLabel, chatMeal, NoLabelError, saveMeal } from '../api/client';
+import { chatLabel, chatMeal, getSuggestions, NoLabelError, saveMeal } from '../api/client';
+import { isSuggested, toggleSuggestion } from '../suggestions';
 import { PhotoPermissionDenied, pickLabelPhoto } from '../labelPhoto';
 import { colors, fonts, radius } from '../theme';
 import { SLOT_LABEL, SLOT_ORDER, suggestedSlot } from '../slots';
 import { backdatedLoggedAt, loggingForLabel } from '../dateUtils';
-import type { Candidate, Food, Slot, TrackedMacro } from '../types/api';
+import type { Candidate, Food, Slot, Suggestion, SuggestionsResponse, TrackedMacro } from '../types/api';
 import NutritionTags from './NutritionTags';
 import MealResultCard from './MealResultCard';
 import QuantityEditorSheet from './QuantityEditorSheet';
@@ -62,6 +63,18 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const [meals, setMeals] = useState<MealDraft[]>([]);
+  // The user's usual foods per slot, loaded each time the sheet opens.
+  const [usual, setUsual] = useState<SuggestionsResponse | null>(null);
+  useEffect(() => {
+    if (!visible) return;
+    let live = true;
+    getSuggestions()
+      .then((r) => live && setUsual(r))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [visible]);
   const [bottom, setBottomState] = useState<Bottom>('idle');
   const [draftText, setDraftText] = useState('');
   const [transcript, setTranscript] = useState('');
@@ -314,6 +327,33 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
   const editingRow = editing ? meals[editing.meal]?.rows.find((r) => r.key === editing.key) ?? null : null;
 
+  // Rows of the meal being built (the last one, unless it's been logged).
+  const activeMeal = meals.length > 0 && !meals[meals.length - 1].saved ? meals[meals.length - 1] : null;
+  const activeRows = activeMeal?.rows ?? [];
+  const usualForSlot: Suggestion[] = usual?.eligible ? usual.slots[slot] ?? [] : [];
+
+  // Ticking a usual food adds it to the meal card (starting one if needed);
+  // unticking removes it.
+  function toggleUsual(s: Suggestion) {
+    setMeals((prev) => {
+      const last = prev[prev.length - 1];
+      if (!last || last.saved) {
+        const fresh: MealDraft = {
+          messages: [],
+          rows: toggleSuggestion([], s),
+          started: true,
+          saved: false,
+          saving: false,
+          savedSlot: null,
+        };
+        return [...prev, fresh];
+      }
+      const rows = toggleSuggestion(last.rows, s);
+      if (rows.length === 0 && last.messages.length === 0) return prev.slice(0, -1);
+      return [...prev.slice(0, -1), { ...last, rows, started: true }];
+    });
+  }
+
   function handleClose() {
     sessionRef.current += 1;
     sendingRef.current = false;
@@ -330,6 +370,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     setSending(false);
     setNotice(null);
     setPendingPhoto(null);
+    setUsual(null);
     setSlot(suggestedSlot(new Date()));
     onClose();
   }
@@ -366,6 +407,31 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             );
           })}
         </View>
+
+        {usualForSlot.length > 0 && (
+          <View style={styles.usual}>
+            <Text style={styles.usualTitle}>Your usual {SLOT_LABEL[slot].toLowerCase()}</Text>
+            <View style={styles.usualList}>
+              {usualForSlot.map((s) => {
+                const on = isSuggested(activeRows, s.food.id);
+                return (
+                  <Pressable
+                    key={s.food.id}
+                    onPress={() => toggleUsual(s)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                    style={[styles.usualChip, on && styles.usualChipOn]}
+                  >
+                    <Feather name={on ? 'check-square' : 'square'} size={15} color={on ? colors.ink : colors.textMuted} />
+                    <Text style={[styles.usualText, on && styles.usualTextOn]} numberOfLines={1}>
+                      {s.food.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
 
         <ScrollView
           ref={scrollRef}
@@ -524,6 +590,22 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
   headerSub: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.accent, marginTop: 2 },
   slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
+  usual: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
+  usualTitle: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
+  usualList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  usualChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: '100%',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  usualChipOn: { backgroundColor: colors.white },
+  usualText: { flexShrink: 1, fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  usualTextOn: { color: colors.ink },
   slotChip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
   slotChipActive: { backgroundColor: colors.white },
   slotChipText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },

@@ -1,5 +1,5 @@
 import { getStoredToken } from '../auth/tokenStorage';
-import type { ChatMealResponse, CurrentItem, ItemResult, DailySummary, Food, FoodForm, Goals, MealLog, Nutrition, Slot, User } from '../types/api';
+import type { ChatMealResponse, CurrentItem, ItemResult, SuggestionsResponse, DailySummary, Food, FoodForm, Goals, MealLog, Nutrition, Slot, User } from '../types/api';
 
 // Defaults to the deployed backend so the app works without any local setup.
 // For local backend development, set EXPO_PUBLIC_API_BASE_URL to your
@@ -94,6 +94,12 @@ export function saveFoodValues(req: {
   per_serving: Nutrition;
 }): Promise<Food> {
   return request('/foods/values', { method: 'PUT', body: JSON.stringify(req) });
+}
+
+// Usual foods per slot for Log a meal (empty until 3 days are logged).
+export function getSuggestions(): Promise<SuggestionsResponse> {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  return request(`/meals/suggestions?tz_offset_minutes=${tzOffsetMinutes}`);
 }
 
 export function deleteMeal(mealId: number): Promise<void> {

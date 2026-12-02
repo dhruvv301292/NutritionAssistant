@@ -150,3 +150,11 @@ export type User = {
   name: string;
   created_at: string;
 };
+
+// A usual food offered in Log a meal (GET /meals/suggestions).
+export type Suggestion = { food: Food; quantity: number; unit: BasisUnit };
+
+export type SuggestionsResponse = {
+  eligible: boolean;
+  slots: Record<Slot, Suggestion[]>;
+};
