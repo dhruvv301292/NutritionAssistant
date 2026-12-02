@@ -303,6 +303,8 @@ export default function HistoryScreen({
               style={styles.weekPager}
               initialPage={WEEK_PAGER_CENTER}
               onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
+              // Holding for the week summary locks the strip in place.
+              scrollEnabled={!weekCard}
             >
               {weeks.map((week, i) => (
                 <View key={i} style={styles.dateRow}>
