@@ -80,6 +80,7 @@ export default function HistoryScreen({
     loaded?.date === selectedDate ? loaded.data : cacheRef.current.get(selectedDate) ?? null;
 
   const lastDay = historyLastDay(new Date());
+  const todayKey = dateKey(new Date());
 
   // Keep the week strip on the selected day's week when a day swipe crosses
   // into another week.
@@ -222,17 +223,24 @@ export default function HistoryScreen({
                     const key = dateKey(day);
                     const isSelected = key === selectedDate;
                     // Today and later aren't selectable: today lives on the Today tab.
-                    const isFuture = key > lastDay;
+                    // Today is shown (marked with a red tab) and opens the Today tab.
+                    const isToday = key === todayKey;
+                    const isFuture = key > lastDay && !isToday;
                     const color = isSelected ? colors.ink : colors.text;
                     return (
                       <Pressable
                         key={key}
                         disabled={isFuture}
-                        onPress={() => setSelectedDate(key)}
-                        accessibilityLabel={day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+                        onPress={() => (isToday ? onSwipeToToday?.() : setSelectedDate(key))}
+                        accessibilityLabel={
+                          isToday
+                            ? 'Today, open the Today tab'
+                            : day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
+                        }
                         accessibilityState={{ selected: isSelected, disabled: isFuture }}
                         style={[styles.dateChip, isSelected && styles.dateChipSelected, isFuture && { opacity: 0.35 }]}
                       >
+                        {isToday && <View style={styles.todayTab} />}
                         <Text style={[styles.weekday, { color }]}>{WEEKDAY_LABELS[wi]}</Text>
                         <Text style={[styles.dateNum, { color }]}>{day.getDate()}</Text>
                       </Pressable>
@@ -264,6 +272,7 @@ const styles = StyleSheet.create({
   weekPager: { height: 58 },
   dateRow: { flexDirection: 'row', paddingHorizontal: 10, gap: 4 },
   dateChip: { flex: 1, alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 9, borderRadius: radius.pill },
+  todayTab: { position: 'absolute', top: 0, width: 18, height: 4, borderRadius: 2, backgroundColor: colors.danger },
   dateChipSelected: { backgroundColor: colors.white },
   weekday: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.44, opacity: 0.7 },
   dateNum: { fontFamily: fonts.bold, ...numberText(19) },
