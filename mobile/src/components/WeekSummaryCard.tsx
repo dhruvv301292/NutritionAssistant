@@ -70,8 +70,6 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 16,
     gap: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(0,0,0,0.12)',
   },
   title: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink, paddingTop: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
