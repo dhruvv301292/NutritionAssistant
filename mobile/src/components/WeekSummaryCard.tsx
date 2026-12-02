@@ -25,16 +25,18 @@ export default function WeekSummaryCard({
   }, [drop]);
 
   return (
-    <Animated.View
-      style={[
-        styles.panel,
-        {
-          opacity: drop.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
-          transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-FINGER_ROOM, 0] }) }],
-        },
-      ]}
-      pointerEvents="none"
-    >
+    // The white panel stays fixed against the strip; only its contents pop
+    // down (clipped), so the spring's overshoot can't open a gap.
+    <View style={styles.panel} pointerEvents="none">
+      <Animated.View
+        style={[
+          styles.content,
+          {
+            opacity: drop.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-FINGER_ROOM, 0] }) }],
+          },
+        ]}
+      >
       {state === 'loading' && <ActivityIndicator color={colors.ink} />}
       {state !== 'loading' && state.kind === 'message' && <Text style={styles.message}>{state.text}</Text>}
       {state !== 'loading' && state.kind === 'summary' && (
@@ -69,7 +71,8 @@ export default function WeekSummaryCard({
           </View>
         </>
       )}
-    </Animated.View>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -89,8 +92,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 6 + FINGER_ROOM,
     paddingBottom: 16,
-    gap: 10,
+    overflow: 'hidden',
   },
+  content: { gap: 10 },
   title: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink, paddingTop: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   label: { fontFamily: fonts.medium, fontSize: 14, color: colors.inkMuted },
