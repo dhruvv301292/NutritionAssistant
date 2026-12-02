@@ -7,7 +7,7 @@ import { darken, ringLaps } from '../ringMath';
 import { FLAME_ICON, PathIcon, WarningIcon } from './ProgressRing';
 import type { Goals, Nutrition } from '../types/api';
 
-const BAR_HEIGHT = 22;
+const BAR_HEIGHT = 26;
 
 // History's compact day summary: one row per goal (calories, then each
 // tracked macro) with its value against the goal and a progress bar. Past
@@ -42,7 +42,6 @@ export default function SummaryBars({
             style={styles.row}
           >
             <View style={styles.labels}>
-              <Text style={styles.label}>{m.label}</Text>
               <Text style={styles.amount}>
                 <Text style={styles.value}>{fmtNum(value)}</Text> / {fmtNum(goal)} {unit}
               </Text>
@@ -50,6 +49,8 @@ export default function SummaryBars({
             <Bar
               pct={goal > 0 ? (value / goal) * 100 : 0}
               color={color}
+              label={m.label}
+              labelOnFill={isCalories ? colors.ink : m.style.chipFg}
               thumb={
                 overLimitWarning(m.key, value, goal) ? (
                   <View style={[styles.thumb, { backgroundColor: colors.white }]}>
@@ -74,7 +75,20 @@ export default function SummaryBars({
 }
 
 // A thick bar with the macro's icon riding at the end of the fill.
-function Bar({ pct, color, thumb }: { pct: number; color: string; thumb: ReactNode }) {
+function Bar({
+  pct,
+  color,
+  label,
+  labelOnFill,
+  thumb,
+}: {
+  pct: number;
+  color: string;
+  label: string;
+  // Name colour where it sits on the fill (the track part uses light text).
+  labelOnFill: string;
+  thumb: ReactNode;
+}) {
   const id = `bar${useId().replace(/:/g, '')}`;
   const [width, setWidth] = useState(0);
   const { base, overflow } = ringLaps(pct);
@@ -82,6 +96,11 @@ function Bar({ pct, color, thumb }: { pct: number; color: string; thumb: ReactNo
   const fillWidth = Math.max(BAR_HEIGHT, (width * base) / 100);
   return (
     <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {/* The name is drawn twice: light over the empty track, and in the
+          fill's text colour clipped to the filled part. */}
+      <Text style={[styles.barLabel, { color: colors.textMuted }]} numberOfLines={1}>
+        {label}
+      </Text>
       {width > 0 && <View style={[styles.fill, { width: fillWidth, backgroundColor: color }]} />}
       {width > 0 && overflow !== null && (
         <View style={[styles.fill, styles.over, { width: (width * overflow) / 100 }]}>
@@ -96,6 +115,13 @@ function Bar({ pct, color, thumb }: { pct: number; color: string; thumb: ReactNo
           </Svg>
         </View>
       )}
+      {width > 0 && (
+        <View style={[styles.fill, styles.over, { width: fillWidth }]} pointerEvents="none">
+          <Text style={[styles.barLabel, { color: labelOnFill, width }]} numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
+      )}
       {width > 0 && <View style={[styles.thumbSlot, { left: fillWidth - BAR_HEIGHT }]}>{thumb}</View>}
     </View>
   );
@@ -103,9 +129,16 @@ function Bar({ pct, color, thumb }: { pct: number; color: string; thumb: ReactNo
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 8, paddingHorizontal: 16, marginBottom: 10 },
-  row: { paddingVertical: 8, gap: 7 },
-  labels: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
-  label: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
+  row: { paddingVertical: 7, gap: 5 },
+  labels: { flexDirection: 'row', justifyContent: 'flex-end' },
+  barLabel: {
+    position: 'absolute',
+    left: 12,
+    top: 0,
+    lineHeight: BAR_HEIGHT,
+    fontFamily: fonts.bold,
+    fontSize: 12,
+  },
   amount: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   value: { fontFamily: fonts.bold, color: colors.text },
   track: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, backgroundColor: colors.surfaceRaised, overflow: 'hidden' },
