@@ -341,7 +341,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         if (mode !== 'idle') pick(mode);
       }}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
-      <View style={[styles.sheet, { top: insets.top + 10, paddingBottom: keyboardHeight }]}>
+      <View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight }]}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>Log a meal</Text>
