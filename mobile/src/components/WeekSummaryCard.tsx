@@ -18,7 +18,7 @@ export default function WeekSummaryCard({
 }) {
   return (
     <View style={styles.panel} pointerEvents="none">
-      {state === 'loading' && <ActivityIndicator color={colors.text} />}
+      {state === 'loading' && <ActivityIndicator color={colors.ink} />}
       {state !== 'loading' && state.kind === 'message' && <Text style={styles.message}>{state.text}</Text>}
       {state !== 'loading' && state.kind === 'summary' && (
         <>
@@ -57,13 +57,13 @@ export default function WeekSummaryCard({
 }
 
 const styles = StyleSheet.create({
-  // Same surface as the strip; squared top so the two read as one bar.
+  // White like the lit strip above it; squared top so the two read as one bar.
   panel: {
     position: 'absolute',
     top: '100%',
     left: 0,
     right: 0,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.white,
     borderBottomLeftRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
     paddingHorizontal: 18,
@@ -71,13 +71,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     gap: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: 'rgba(0,0,0,0.12)',
   },
-  title: { fontFamily: fonts.bold, fontSize: 15, color: colors.text, paddingTop: 8 },
+  title: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink, paddingTop: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  label: { fontFamily: fonts.medium, fontSize: 14, color: colors.textMuted },
-  value: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, fontVariant: ['tabular-nums'] },
+  label: { fontFamily: fonts.medium, fontSize: 14, color: colors.inkMuted },
+  value: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
   verdictLine: { justifyContent: 'flex-start', alignItems: 'center', gap: 8, marginTop: 2 },
-  verdict: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
-  message: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, textAlign: 'center', paddingTop: 10 },
+  verdict: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink },
+  message: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink, textAlign: 'center', paddingTop: 10 },
 });

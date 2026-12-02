@@ -306,7 +306,10 @@ export default function HistoryScreen({
                     // Today is shown (marked with a red tab) and opens the Today tab.
                     const isToday = key === todayKey;
                     const isFuture = key > lastDay && !isToday;
-                    const color = isSelected ? colors.ink : colors.text;
+                    // While long-pressed the strip turns white: dates go dark and
+                    // the selected day flips to a dark pill.
+                    const lit = !!weekCard;
+                    const color = isSelected ? (lit ? colors.white : colors.ink) : lit ? colors.ink : colors.text;
                     return (
                       <Pressable
                         key={key}
@@ -321,7 +324,7 @@ export default function HistoryScreen({
                             : day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
                         }
                         accessibilityState={{ selected: isSelected, disabled: isFuture }}
-                        style={[styles.dateChip, isSelected && styles.dateChipSelected, isFuture && { opacity: 0.35 }]}
+                        style={[styles.dateChip, isSelected && (lit ? styles.dateChipSelectedLit : styles.dateChipSelected), isFuture && { opacity: 0.35 }]}
                       >
                         {isToday && <View style={styles.todayTab} />}
                         <Text style={[styles.weekday, { color }]}>{WEEKDAY_LABELS[wi]}</Text>
@@ -362,12 +365,13 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   weekStrip: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 10, overflow: 'hidden' },
   stripWrap: { marginHorizontal: 12, marginBottom: 10, zIndex: 1 },
-  weekStripOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  weekStripOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: colors.white },
   weekPager: { height: 58 },
   dateRow: { flexDirection: 'row', paddingHorizontal: 10, gap: 4 },
   dateChip: { flex: 1, alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 9, borderRadius: radius.pill },
   todayTab: { position: 'absolute', top: 0, width: 18, height: 4, borderRadius: 2, backgroundColor: colors.danger },
   dateChipSelected: { backgroundColor: colors.white },
+  dateChipSelectedLit: { backgroundColor: colors.ink },
   weekday: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.44, opacity: 0.7 },
   dateNum: { fontFamily: fonts.bold, ...numberText(19) },
   // Room to scroll the last cards clear of the bottom fade.
