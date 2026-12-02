@@ -11,6 +11,10 @@ import (
 )
 
 var ErrInvalidSlot = errors.New("slot must be one of breakfast, lunch, dinner, snack")
+var ErrInvalidLoggedAt = errors.New("logged_at must not be in the future")
+
+// Allowance for clock skew between the phone and the server.
+const loggedAtSkew = 5 * time.Minute
 var ErrMealNotFound = errors.New("meal not found")
 var ErrMealItemNotFound = errors.New("item does not belong to this meal")
 var ErrNoItems = errors.New("a meal must keep at least one item; delete the meal instead")
@@ -27,7 +31,7 @@ type titleGenerator interface {
 
 // mealStore is the subset of *Repository the service uses.
 type mealStore interface {
-	Save(ctx context.Context, userID int, slot string, title *string, items []LogItem) (Log, error)
+	Save(ctx context.Context, userID int, slot string, title *string, items []LogItem, loggedAt *time.Time) (Log, error)
 	ListByUserAndDateRange(ctx context.Context, userID int, start, end string) ([]Log, error)
 	Delete(ctx context.Context, userID, mealID int) error
 	Update(ctx context.Context, userID, mealID int, slot string, items []ItemUpdate) error
@@ -83,6 +87,9 @@ func (s *Service) Save(ctx context.Context, userID int, req SaveRequest) (Log, e
 	if len(req.Items) == 0 {
 		return Log{}, ErrNoItems
 	}
+	if req.LoggedAt != nil && req.LoggedAt.After(time.Now().Add(loggedAtSkew)) {
+		return Log{}, ErrInvalidLoggedAt
+	}
 	for _, it := range req.Items {
 		if (it.FoodID == nil) == (it.Draft == nil) {
 			return Log{}, ErrInvalidItem
@@ -137,7 +144,7 @@ func (s *Service) Save(ctx context.Context, userID int, req SaveRequest) (Log, e
 		}
 	}
 
-	return s.repo.Save(ctx, userID, req.Slot, title, logItems)
+	return s.repo.Save(ctx, userID, req.Slot, title, logItems, req.LoggedAt)
 }
 
 // Delete removes one of the user's meals.

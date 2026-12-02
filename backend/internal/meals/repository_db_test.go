@@ -1,0 +1,61 @@
+package meals
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Runs against a real Postgres with migrations applied (user 1 present).
+// Skipped unless TEST_DATABASE_URL is set; TRUNCATEs meal and food tables,
+// so never point it at production.
+func TestDB_BackdatedMealRoundTrips(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(ctx, `TRUNCATE meal_log_items, meal_logs, foods RESTART IDENTITY CASCADE`); err != nil {
+		t.Fatal(err)
+	}
+	var foodID int
+	if err := pool.QueryRow(ctx, `INSERT INTO foods (name, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, form, source)
+		VALUES ('Rice', 130, 2.7, 28, 0.3, 0.4, 1, 'g', 100, 'solid', 'llm') RETURNING id`).Scan(&foodID); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRepository(pool)
+	items := []LogItem{{FoodID: foodID, Quantity: 150, Unit: "g"}}
+
+	at := time.Date(2026, 11, 29, 12, 0, 0, 0, time.FixedZone("PST", -8*3600))
+	back, err := r.Save(ctx, 1, "lunch", nil, items, &at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !back.Backdated || !back.LoggedAt.Equal(at) {
+		t.Errorf("backdated save: backdated=%v at=%v", back.Backdated, back.LoggedAt)
+	}
+
+	now, err := r.Save(ctx, 1, "lunch", nil, items, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if now.Backdated || time.Since(now.LoggedAt) > time.Minute {
+		t.Errorf("normal save: backdated=%v at=%v", now.Backdated, now.LoggedAt)
+	}
+
+	logs, err := r.ListByUserAndDateRange(ctx, 1, at.Add(-time.Hour).Format(time.RFC3339), at.Add(time.Hour).Format(time.RFC3339))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 1 || !logs[0].Backdated {
+		t.Errorf("listed: %+v", logs)
+	}
+}

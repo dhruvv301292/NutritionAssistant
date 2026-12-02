@@ -4,18 +4,21 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/dhruvv301292/nutrichat/internal/foods"
 	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 )
 
 type fakeMealStore struct {
-	saved *[]LogItem
+	saved    *[]LogItem
+	loggedAt *time.Time
 }
 
-func (f *fakeMealStore) Save(_ context.Context, userID int, slot string, _ *string, items []LogItem) (Log, error) {
+func (f *fakeMealStore) Save(_ context.Context, userID int, slot string, _ *string, items []LogItem, loggedAt *time.Time) (Log, error) {
 	*f.saved = items
-	return Log{ID: 1, UserID: userID, Slot: slot, Items: items}, nil
+	f.loggedAt = loggedAt
+	return Log{ID: 1, UserID: userID, Slot: slot, Items: items, Backdated: loggedAt != nil}, nil
 }
 func (f *fakeMealStore) ListByUserAndDateRange(context.Context, int, string, string) ([]Log, error) {
 	return nil, nil
@@ -126,5 +129,43 @@ func TestSave_RejectsBadSlotAndEmpty(t *testing.T) {
 	}
 	if _, err := s.Save(context.Background(), 1, SaveRequest{Slot: "lunch"}); !errors.Is(err, ErrNoItems) {
 		t.Errorf("err = %v, want ErrNoItems", err)
+	}
+}
+
+func backdatedService() (*Service, *fakeMealStore) {
+	saved := &[]LogItem{}
+	store := &fakeMealStore{saved: saved}
+	ff := &fakeFoods{byID: map[int]nutrition.Food{7: {ID: 7, Unit: nutrition.UnitG}}}
+	return &Service{repo: store, foodService: ff}, store
+}
+
+func TestSave_BackdatedPassesLoggedAt(t *testing.T) {
+	svc, store := backdatedService()
+	at := time.Now().Add(-48 * time.Hour)
+	log, err := svc.Save(context.Background(), 1, SaveRequest{Slot: "lunch", Items: []SaveItem{{FoodID: ip(7), Quantity: 100}}, LoggedAt: &at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.loggedAt == nil || !store.loggedAt.Equal(at) || !log.Backdated {
+		t.Fatalf("loggedAt=%v backdated=%v", store.loggedAt, log.Backdated)
+	}
+}
+
+func TestSave_RejectsFutureLoggedAt(t *testing.T) {
+	svc, _ := backdatedService()
+	at := time.Now().Add(time.Hour)
+	_, err := svc.Save(context.Background(), 1, SaveRequest{Slot: "lunch", Items: []SaveItem{{FoodID: ip(7), Quantity: 100}}, LoggedAt: &at})
+	if !errors.Is(err, ErrInvalidLoggedAt) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSave_NoLoggedAtIsNow(t *testing.T) {
+	svc, store := backdatedService()
+	if _, err := svc.Save(context.Background(), 1, SaveRequest{Slot: "lunch", Items: []SaveItem{{FoodID: ip(7), Quantity: 100}}}); err != nil {
+		t.Fatal(err)
+	}
+	if store.loggedAt != nil {
+		t.Fatalf("loggedAt = %v, want nil", store.loggedAt)
 	}
 }

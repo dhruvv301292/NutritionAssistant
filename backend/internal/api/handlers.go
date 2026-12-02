@@ -194,7 +194,7 @@ func (h *Handler) SaveMeal(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		json.NewEncoder(w).Encode(saved)
-	case errors.Is(err, meals.ErrInvalidSlot), errors.Is(err, meals.ErrNoItems),
+	case errors.Is(err, meals.ErrInvalidSlot), errors.Is(err, meals.ErrNoItems), errors.Is(err, meals.ErrInvalidLoggedAt),
 		errors.Is(err, meals.ErrInvalidQuantity), errors.Is(err, meals.ErrInvalidItem),
 		errors.Is(err, foods.ErrFoodNotVisible), errors.Is(err, foods.ErrInvalidValues):
 		http.Error(w, err.Error(), http.StatusBadRequest)

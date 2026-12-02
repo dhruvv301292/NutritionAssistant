@@ -69,7 +69,10 @@ type Log struct {
 	// save time (e.g. "Whey Coke Float" for diet coke + whey protein) —
 	// nullable since older rows predate this column.
 	Title *string   `json:"title,omitempty"`
-	Items []LogItem `json:"items"`
+	// Backdated meals were added to a past day after the fact; their
+	// time of day isn't known.
+	Backdated bool      `json:"backdated"`
+	Items     []LogItem `json:"items"`
 }
 
 type LogItem struct {
@@ -92,6 +95,10 @@ type SaveItem struct {
 type SaveRequest struct {
 	Slot  string     `json:"slot"`
 	Items []SaveItem `json:"items"`
+	// LoggedAt, when set, logs the meal to a past day (History "Add meal"):
+	// the client sends local noon of that date. Such meals are flagged
+	// Backdated and shown without a time.
+	LoggedAt *time.Time `json:"logged_at,omitempty"`
 }
 
 var ValidSlots = map[string]bool{
