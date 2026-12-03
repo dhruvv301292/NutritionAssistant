@@ -87,26 +87,24 @@ export function macroDef(key: TrackedMacro): MacroDef {
   return MACROS.find((m) => m.key === key)!;
 }
 
-// Rows of Today's macro tiles, in order. Sodium always gets a row to itself
-// (its 4-digit numbers need the width); the others go two to a row, and one
-// left alone — before sodium or at the end — takes the whole row.
+// Rows of Today's macro tiles. Sodium always gets a row to itself (its
+// 4-digit numbers need the width). Every other tile pairs with the next one,
+// even across sodium's row: a tile waiting for a partner keeps its place and
+// the next tile joins it. A tile that never gets a partner takes the whole row.
 export function tileRows<K extends string>(keys: K[]): K[][] {
   const rows: K[][] = [];
-  let pair: K[] = [];
+  let open: K[] | null = null;
   for (const key of keys) {
     if (key === 'sodium') {
-      if (pair.length) rows.push(pair);
-      pair = [];
       rows.push([key]);
+    } else if (open) {
+      open.push(key);
+      open = null;
     } else {
-      pair.push(key);
-      if (pair.length === 2) {
-        rows.push(pair);
-        pair = [];
-      }
+      open = [key];
+      rows.push(open);
     }
   }
-  if (pair.length) rows.push(pair);
   return rows;
 }
 

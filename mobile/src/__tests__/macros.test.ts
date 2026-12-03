@@ -68,8 +68,10 @@ test('danger keys cover calories and tracked limits', () => {
   assert.deepEqual(dangerKeys(total, goals as never, null).sort(), ['calories', 'sodium']);
 });
 
-test('tileRows pairs tiles in order, keeps sodium on its own row, and widens a tile left alone', () => {
-  assert.deepEqual(tileRows(['fiber', 'sodium', 'carbs', 'fat']), [['fiber'], ['sodium'], ['carbs', 'fat']]);
+test('tileRows pairs every other tile two to a row, keeps sodium alone, and widens a tile left without a partner', () => {
+  // A tile before sodium waits for a partner from after it.
+  assert.deepEqual(tileRows(['fiber', 'sodium', 'carbs', 'fat']), [['fiber', 'carbs'], ['sodium'], ['fat']]);
+  assert.deepEqual(tileRows(['fiber', 'sodium', 'carbs']), [['fiber', 'carbs'], ['sodium']]);
   assert.deepEqual(tileRows(['protein', 'fiber', 'sodium', 'carbs', 'fat']), [
     ['protein', 'fiber'],
     ['sodium'],
