@@ -479,6 +479,19 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   onRemove={(r) => setMeals((prev) => removeRow(prev, mi, r.key))}
                   onPickCandidate={(r: ResultRow, c: Candidate) => updateRow(mi, r.key, (row) => pickCandidate(row, c))}
                   onLog={() => handleLogMeal(mi)}
+                  // Hidden while a reply is on its way (it would land on the
+                  // wrong card).
+                  onDiscard={
+                    sending
+                      ? undefined
+                      : () => {
+                          // Drop the card and the messages behind it, then let
+                          // the user describe the meal again.
+                          setMeals((prev) => prev.filter((_, i) => i !== mi));
+                          setNotice(null);
+                          startKeyboard();
+                        }
+                  }
                 />
               ) : null}
             </View>

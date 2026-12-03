@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
+import { Feather } from '@expo/vector-icons';
 import { colors, fonts, numberText, radius } from '../theme';
 import { amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { macroDef } from '../macros';
@@ -17,6 +18,8 @@ type Props = {
   onRemove: (row: ResultRow) => void;
   onPickCandidate: (row: ResultRow, candidate: Candidate) => void;
   onLog: () => void;
+  // Throw the whole card away (and describe the meal again).
+  onDiscard?: () => void;
 };
 
 // Layout B from the approved mockup: total kcal, meal macro chips (follow
@@ -32,13 +35,28 @@ export default function MealResultCard({
   onRemove,
   onPickCandidate,
   onLog,
+  onDiscard,
 }: Props) {
   const total = mealTotal(rows);
   const logEnabled = canLog(rows) && !saving;
 
   return (
     <View style={styles.card}>
-      <Text style={styles.total}>{Math.round(total.calories)} kcal</Text>
+      <View style={styles.header}>
+        <Text style={styles.total}>{Math.round(total.calories)} kcal</Text>
+        {onDiscard && (
+          <Pressable
+            onPress={onDiscard}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel="Discard this meal and describe it again"
+            hitSlop={8}
+            style={styles.discard}
+          >
+            <Feather name="x" size={16} color={colors.text} />
+          </Pressable>
+        )}
+      </View>
       <View style={styles.totalChips}>
         <NutritionTags nutrition={total} trackedMacros={trackedMacros} size="sm" hideCalories />
       </View>
@@ -122,6 +140,15 @@ export default function MealResultCard({
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignSelf: 'stretch' },
+  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  discard: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   total: { fontFamily: fonts.extraBold, ...numberText(30), lineHeight: 34, color: colors.text },
   totalChips: { marginTop: 8, marginBottom: 6 },
   empty: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint, paddingVertical: 10 },
