@@ -220,7 +220,7 @@ func brandedItem(brand string) ItemRequest {
 
 func TestMatcher_ResolveItems_BrandHardThresholdAccepted(t *testing.T) {
 	fake := &fakeSearcher{brandedByBrand: map[string][]foods.ScoredFood{
-		"Quest": {{Food: questShake(), Similarity: 0.9, BrandSimilarity: 1.0}},
+		"Quest": {{Food: questShake(), Similarity: 0.9, BrandSimilarity: 1.0, NameSimilarity: 0.6}},
 	}}
 	matcher := &Matcher{foodService: fake, verifier: &fakeVerifier{}}
 
@@ -243,7 +243,7 @@ func TestMatcher_ResolveItems_WrongBrandRejectedEvenWithGoodNameMatch(t *testing
 		brandedByBrand: map[string][]foods.ScoredFood{
 			// "Optimum Nutrition" vs "Quest" brand similarity is low —
 			// below brandAmbiguousLow, so no LLM call should even happen.
-			"Optimum Nutrition": {{Food: questShake(), Similarity: 0.7, BrandSimilarity: 0.1}},
+			"Optimum Nutrition": {{Food: questShake(), Similarity: 0.7, BrandSimilarity: 0.1, NameSimilarity: 0.6}},
 		},
 		externalByQuery: map[string]*nutrition.Food{
 			"Optimum Nutrition protein shake": {Name: "Optimum Nutrition Gold Standard", Form: nutrition.FormLiquid, Unit: "ml", UnitQuantity: 100, Calories: 40},
@@ -265,7 +265,7 @@ func TestMatcher_ResolveItems_WrongBrandRejectedEvenWithGoodNameMatch(t *testing
 func TestMatcher_ResolveItems_AmbiguousBrandUsesLLMVerifier(t *testing.T) {
 	fake := &fakeSearcher{brandedByBrand: map[string][]foods.ScoredFood{
 		// In the ambiguous middle zone (0.4-0.6) — e.g. an abbreviation.
-		"Opti Nutrition": {{Food: optimumShake(), Similarity: 0.75, BrandSimilarity: 0.5}},
+		"Opti Nutrition": {{Food: optimumShake(), Similarity: 0.75, BrandSimilarity: 0.5, NameSimilarity: 0.6}},
 	}}
 	matcher := &Matcher{foodService: fake, verifier: &fakeVerifier{verdict: true}}
 
@@ -278,7 +278,7 @@ func TestMatcher_ResolveItems_AmbiguousBrandUsesLLMVerifier(t *testing.T) {
 
 func TestMatcher_ResolveItems_AmbiguousBrandRejectedOnLLMNo(t *testing.T) {
 	fake := &fakeSearcher{brandedByBrand: map[string][]foods.ScoredFood{
-		"Opti Nutrition": {{Food: optimumShake(), Similarity: 0.75, BrandSimilarity: 0.5}},
+		"Opti Nutrition": {{Food: optimumShake(), Similarity: 0.75, BrandSimilarity: 0.5, NameSimilarity: 0.6}},
 	}}
 	matcher := &Matcher{foodService: fake, verifier: &fakeVerifier{verdict: false}}
 
@@ -434,5 +434,35 @@ func TestConvert_VolumeOfASolidUsesTheGramEstimate(t *testing.T) {
 	milk := nutrition.Food{Form: nutrition.FormLiquid, Unit: nutrition.UnitML, UnitQuantity: 100}
 	if q, _, _ := convert(milk, ItemRequest{Quantity: 2, Unit: "tbsp", EstimatedGrams: &g}); q < 29.57 || q > 29.58 {
 		t.Fatalf("milk: got %v ml, want 29.57", q)
+	}
+}
+
+// "20 oz matcha latte from Tous Les Jours" with only the ube latte and a
+// croquette from that brand on file: the brand matches but the product
+// doesn't, so it must not offer those as choices — it estimates a new food.
+func TestMatcher_ResolveItems_SameBrandDifferentProductFallsBack(t *testing.T) {
+	ube := per100Solid(20, "Iced Ube Latte (16 oz)", 50)
+	croquette := per100Solid(21, "Curry Croquette", 250)
+	brand := "Tous Les Jours"
+	ube.Brand, croquette.Brand = &brand, &brand
+	fake := &fakeSearcher{
+		brandedByBrand: map[string][]foods.ScoredFood{brand: {
+			{Food: ube, Similarity: 0.6, BrandSimilarity: 1, NameSimilarity: 0.21},
+			{Food: croquette, Similarity: 0.5, BrandSimilarity: 1, NameSimilarity: 0.08},
+		}},
+		externalByQuery: map[string]*nutrition.Food{
+			"Tous Les Jours matcha latte": {Name: "Matcha Latte", Form: nutrition.FormLiquid, Unit: "ml", UnitQuantity: 100, Calories: 60},
+		},
+	}
+	matcher := &Matcher{foodService: fake, verifier: &fakeVerifier{}}
+	item := ItemRequest{FoodName: "matcha latte", Brand: &brand, Quantity: 20, Unit: "oz"}
+
+	got := matcher.ResolveItems(context.Background(), 1, []ItemRequest{item})[0]
+
+	if got.Ambiguous || got.MatchedFood != nil {
+		t.Fatalf("offered/matched another product of the brand: ambiguous=%v matched=%+v", got.Ambiguous, got.MatchedFood)
+	}
+	if got.Draft == nil {
+		t.Fatal("expected a new estimated food for the matcha latte")
 	}
 }

@@ -3,6 +3,7 @@ package meals
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/dhruvv301292/nutrichat/internal/foods"
 	"github.com/dhruvv301292/nutrichat/internal/nutrition"
@@ -21,6 +22,11 @@ const ambiguityGap = 0.05
 // tuning.
 const brandHardThreshold = 0.6
 const brandAmbiguousLow = 0.4
+
+// productNameMin: a same-brand food must also be this similar by product
+// name alone, or it's a different product of that brand ("matcha latte" vs
+// "Iced Ube Latte (16 oz)" scores 0.21; real matches score 0.3+).
+const productNameMin = 0.3
 
 // searcher is the subset of foods.Service the matcher depends on. Defined
 // here (not in foods) so tests can supply a fake without touching the DB.
@@ -241,6 +247,9 @@ func (m *Matcher) resolveBrandedItem(ctx context.Context, userID int, item ItemR
 
 	var verified []foods.ScoredFood
 	for _, c := range candidates {
+		if strings.TrimSpace(item.FoodName) != "" && c.NameSimilarity < productNameMin {
+			continue // same brand, different product
+		}
 		switch {
 		case c.BrandSimilarity >= brandHardThreshold:
 			verified = append(verified, c)

@@ -79,9 +79,10 @@ func collectFoods(rows pgx.Rows) ([]nutrition.Food, error) {
 type ScoredFood struct {
 	Food       nutrition.Food
 	Similarity float64
-	// BrandSimilarity is only meaningful when the query specified a brand
-	// (see SearchBranded); zero otherwise.
+	// BrandSimilarity and NameSimilarity (the product name alone) are only
+	// meaningful when the query specified a brand (see SearchBranded).
 	BrandSimilarity float64
+	NameSimilarity  float64
 }
 
 // SearchWithScore is the brand-agnostic candidate search over foods visible
@@ -122,12 +123,13 @@ func (r *Repository) SearchBranded(ctx context.Context, userID int, brand, produ
 	rows, err := r.pool.Query(ctx, `
 		SELECT `+foodColumns+`,
 		       similarity(coalesce(f.brand, '') || ' ' || f.name, $2) AS combined_sim,
-		       similarity(coalesce(f.brand, ''), $3) AS brand_sim
+		       similarity(coalesce(f.brand, ''), $3) AS brand_sim,
+		       similarity(f.name, $5) AS name_sim
 		FROM foods f
 		WHERE similarity(coalesce(f.brand, '') || ' ' || f.name, $2) > $4 AND `+visibleTo+`
 		ORDER BY combined_sim DESC, (f.owner_user_id IS NOT NULL) DESC
 		LIMIT 10
-	`, userID, combined, brand, similarityThreshold)
+	`, userID, combined, brand, similarityThreshold, productName)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +138,7 @@ func (r *Repository) SearchBranded(ctx context.Context, userID int, brand, produ
 	result := []ScoredFood{}
 	for rows.Next() {
 		var sf ScoredFood
-		if err := rows.Scan(append(foodDest(&sf.Food), &sf.Similarity, &sf.BrandSimilarity)...); err != nil {
+		if err := rows.Scan(append(foodDest(&sf.Food), &sf.Similarity, &sf.BrandSimilarity, &sf.NameSimilarity)...); err != nil {
 			return nil, err
 		}
 		result = append(result, sf)
