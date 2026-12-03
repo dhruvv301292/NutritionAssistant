@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import Pressable from './HapticPressable';
 import { Feather } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../theme';
 

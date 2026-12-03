@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import Pressable from './HapticPressable';
 import { colors, radius } from '../theme';
 
 // Remove-from-meal button: red "−" on a dark-red disc with a red outline.

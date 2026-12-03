@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import Pressable from './HapticPressable';
 import { saveFoodValues } from '../api/client';
 import { foodPer100, per100ToPerServing, perServingToPer100 } from '../nutritionMath';
 import type { ResultRow } from '../resultRows';
@@ -108,6 +109,7 @@ export default function ValuesEditorSheet({
           <Pressable
             key={f}
             onPress={() => setForm(f)}
+            haptic="select"
             accessibilityRole="radio"
             accessibilityState={{ selected: form === f }}
             style={[s.segmentItem, form === f && s.segmentItemActive]}

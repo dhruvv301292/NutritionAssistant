@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Pressable from '../components/HapticPressable';
 import InputModeButtons, { type InputMode } from '../components/InputModeButtons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
@@ -9,7 +10,8 @@ import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
-import type { CaloriesDef, MacroDef } from '../macros';
+import { dangerKeys, newlyInDanger, type CaloriesDef, type MacroDef } from '../macros';
+import { haptics } from '../haptics';
 import { colors, fonts, radius } from '../theme';
 import { dateKey, formatDateLabel } from '../dateUtils';
 import type { DailySummary, Goals } from '../types/api';
@@ -23,11 +25,17 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   const [sheetMode, setSheetMode] = useState<InputMode>('keyboard');
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
 
+  // Danger glows seen on the last load, to buzz when a log adds a new one.
+  const dangerRef = useRef<string[] | null>(null);
+
   const load = useCallback(() => {
     setError(null);
     const today = dateKey(new Date());
     Promise.all([dailySummary(today), getGoals()])
       .then(([s, g]) => {
+        const danger = dangerKeys(s.total, g, new Date());
+        if (newlyInDanger(dangerRef.current, danger)) haptics.warning();
+        dangerRef.current = danger;
         setSummary(s);
         setGoals(g);
       })

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Pressable from './HapticPressable';
+import { haptics } from '../haptics';
 import { Feather } from '@expo/vector-icons';
 import { deleteMeal } from '../api/client';
 import { colors, fonts, radius } from '../theme';
@@ -67,6 +69,7 @@ function MealCard({ meal, trackedMacros, onChanged }: CardProps) {
     setError(null);
     try {
       await deleteMeal(meal.id);
+      haptics.warning();
       onChanged();
     } catch {
       setError('Could not delete this meal.');

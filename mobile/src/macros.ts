@@ -146,3 +146,20 @@ export function tileDanger(key: TrackedMacro, value: number, goal: number, now: 
 export function overLimitWarning(key: TrackedMacro | 'calories', value: number, goal: number): boolean {
   return (key === 'calories' || key === 'fat' || key === 'sodium') && overLimit(value, goal);
 }
+
+// Which glows (red danger) a day's totals trigger: calories plus each
+// tracked macro (see tileDanger).
+export function dangerKeys(total: Nutrition, goals: Goals, now: Date | null): string[] {
+  const keys: string[] = [];
+  if (caloriesDanger(total.calories, goals.calorie_goal)) keys.push('calories');
+  for (const m of trackedMacroDefs(goals.tracked_macros)) {
+    if (tileDanger(m.key, total[m.key], goals[m.goalKey], now)) keys.push(m.key);
+  }
+  return keys;
+}
+
+// True when a refresh adds a danger glow that wasn't there before (null =
+// first load, which shouldn't buzz).
+export function newlyInDanger(prev: string[] | null, next: string[]): boolean {
+  return prev !== null && next.some((k) => !prev.includes(k));
+}

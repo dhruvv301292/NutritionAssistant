@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Pressable from './HapticPressable';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius } from '../theme';
 import { cameraAvailable } from '../labelPhoto';

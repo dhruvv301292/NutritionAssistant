@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Pressable from './HapticPressable';
 import { colors, fonts, numberText, radius } from '../theme';
 import { amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { macroDef } from '../macros';

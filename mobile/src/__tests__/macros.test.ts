@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caloriesDanger, overLimitWarning, tileDanger } from '../macros.ts';
+import { caloriesDanger, dangerKeys, newlyInDanger, overLimitWarning, tileDanger } from '../macros.ts';
 
 const at = (h: number) => new Date(2026, 10, 30, h, 0);
 
@@ -52,4 +52,18 @@ test('targets never show the warning icon', () => {
   for (const key of ['protein', 'fiber', 'carbs'] as const) {
     assert.equal(overLimitWarning(key, 999, 10), false);
   }
+});
+
+test('newly in danger only when a key joins the danger set', () => {
+  assert.equal(newlyInDanger(null, ['sodium']), false); // first load: no buzz
+  assert.equal(newlyInDanger([], ['sodium']), true);
+  assert.equal(newlyInDanger(['sodium'], ['sodium']), false);
+  assert.equal(newlyInDanger(['sodium'], ['sodium', 'calories']), true);
+  assert.equal(newlyInDanger(['sodium', 'calories'], ['sodium']), false);
+});
+
+test('danger keys cover calories and tracked limits', () => {
+  const goals = { calorie_goal: 2000, protein_goal: 150, carb_goal: 250, fat_goal: 70, fiber_goal: 35, sodium_goal: 2000, tracked_macros: ['protein', 'sodium'] };
+  const total = { calories: 2500, protein: 50, carbs: 0, fat: 999, fiber: 0, sodium: 2500 };
+  assert.deepEqual(dangerKeys(total, goals as never, null).sort(), ['calories', 'sodium']);
 });

@@ -1,17 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActionSheetIOS,
-  ActivityIndicator,
-  Image,
-  Keyboard,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Pressable from './HapticPressable';
+import { haptics } from '../haptics';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -174,7 +164,10 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         updateMeal(index, (m) => ({ ...m, rows: rowsFromItems(res.result.items), started: true }));
       }
     } catch (e) {
-      if (session === sessionRef.current) setNotice(e instanceof NoLabelError ? NO_LABEL : 'Could not reach the server.');
+      if (session === sessionRef.current) {
+        haptics.error();
+        setNotice(e instanceof NoLabelError ? NO_LABEL : 'Could not reach the server.');
+      }
     } finally {
       if (session === sessionRef.current) {
         sendingRef.current = false;
@@ -243,6 +236,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       setNotice('Microphone access is off. Turn it on in Settings.');
       return;
     }
+    haptics.thump();
     ExpoSpeechRecognitionModule.start({
       lang: 'en-US',
       interimResults: true,
@@ -311,10 +305,12 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         r.isDraft ? { draft: r.food as Food, quantity: r.quantity } : { food_id: (r.food as Food).id, quantity: r.quantity }
       );
       await saveMeal(items, slot, forDate ? backdatedLoggedAt(forDate) : undefined);
+      haptics.success();
       updateMeal(index, (m) => ({ ...m, saved: true, saving: false, savedSlot: slot }));
       onMealSaved();
     } catch {
       updateMeal(index, (m) => ({ ...m, saving: false }));
+      haptics.error();
       setNotice('Could not save the meal.');
     } finally {
       logGuard.finish(index);
@@ -403,6 +399,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               <Pressable
                 key={s}
                 onPress={() => setSlot(s)}
+                haptic="select"
                 accessibilityRole="radio"
                 accessibilityState={{ selected: active }}
                 style={[styles.slotChip, active && styles.slotChipActive]}
@@ -423,6 +420,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   <Pressable
                     key={s.food.id}
                     onPress={() => toggleUsual(s)}
+                    haptic="select"
                     disabled={usualLocked}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: on, disabled: usualLocked }}

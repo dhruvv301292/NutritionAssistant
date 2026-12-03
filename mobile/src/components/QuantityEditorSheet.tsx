@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
+import Pressable from './HapticPressable';
 import type { ResultRow } from '../resultRows';
 import EditorSheet, { editorStyles as s } from './EditorSheet';
 
@@ -62,7 +63,7 @@ export default function QuantityEditorSheet({
         <>
           <View style={s.segment}>
             {(['basis', 'servings'] as Mode[]).map((m) => (
-              <Pressable key={m} onPress={() => switchMode(m)} style={[s.segmentItem, mode === m && s.segmentItemActive]}>
+              <Pressable key={m} onPress={() => switchMode(m)} haptic="select" style={[s.segmentItem, mode === m && s.segmentItemActive]}>
                 <Text style={[s.segmentText, mode === m && s.segmentTextActive]}>{m === 'basis' ? unit : 'servings'}</Text>
               </Pressable>
             ))}

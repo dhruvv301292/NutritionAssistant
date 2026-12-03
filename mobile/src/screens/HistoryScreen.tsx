@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Dimensions, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Pressable from '../components/HapticPressable';
+import { haptics } from '../haptics';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -155,6 +157,7 @@ export default function HistoryScreen({
           // Stay off-screen until the new day has rendered (see the effect
           // below); sliding in now would bring the old day's tiles back.
           slideInFrom.current = -out * 0.35;
+          haptics.tick();
           setSelectedDate(result.date);
         });
       },
@@ -186,6 +189,7 @@ export default function HistoryScreen({
       return;
     }
     weekStartRef.current = next;
+    haptics.tick();
     setWeekStart(next);
     // Keep the selection at the same weekday in the new week.
     setSelectedDate((p) => shiftSelection(p, delta, historyLastDay(new Date())));
@@ -216,6 +220,7 @@ export default function HistoryScreen({
   }, [summaryUp, contentDim]);
 
   function openWeekSummary() {
+    haptics.thump();
     if (!goals) return;
     const week = dateKey(weekStart);
     const dates = weekDaysToCount(weeks[1].map(dateKey), dateKey(new Date()));
@@ -352,6 +357,7 @@ export default function HistoryScreen({
                         key={key}
                         disabled={isFuture}
                         onPress={() => (isToday ? onSwipeToToday?.() : setSelectedDate(key))}
+                        haptic="select"
                         onLongPress={openWeekSummary}
                         onPressOut={closeWeekCard}
                         delayLongPress={LONG_PRESS_MS}

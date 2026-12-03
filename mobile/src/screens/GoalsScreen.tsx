@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Pressable from '../components/HapticPressable';
+import { haptics } from '../haptics';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getGoals, putGoals } from '../api/client';
@@ -100,6 +102,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   }
 
   function applyFitnessGoal(kcal: number) {
+    haptics.success();
     if (goals) update({ ...goals, calorie_goal: Math.round(kcal) });
     closeFitnessSheet();
   }
@@ -304,6 +307,7 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
         {onToggle && (
           <Pressable
             onPress={onToggle}
+            haptic="select"
             accessibilityRole="switch"
             accessibilityState={{ checked: on }}
             accessibilityLabel={`Track ${label.toLowerCase()}`}

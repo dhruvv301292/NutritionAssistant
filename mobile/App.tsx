@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
+import Pressable from './src/components/HapticPressable';
+import { haptics } from './src/haptics';
 import PagerView from 'react-native-pager-view';
 import { Feather } from '@expo/vector-icons';
 import {
@@ -114,6 +116,7 @@ function MainTabs() {
         initialPage={INITIAL_PAGE}
         onPageScroll={(e) => progress.setValue(e.nativeEvent.position + e.nativeEvent.offset)}
         onPageSelected={(e) => {
+          if (e.nativeEvent.position !== activeIndex) haptics.tick();
           setActiveIndex(e.nativeEvent.position);
           setHandingOver(false);
         }}

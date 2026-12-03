@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import Pressable from './HapticPressable';
 import { colors, fonts, numberText, radius } from '../theme';
 import { fmtNum, overLimitWarning, tileDanger, type MacroDef } from '../macros';
 import ProgressRing, { PathIcon, WarningIcon } from './ProgressRing';
