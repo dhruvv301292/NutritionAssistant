@@ -15,9 +15,11 @@ import { haptics } from '../haptics';
 import { colors, fonts, radius } from '../theme';
 import { dateKey, formatDateLabel } from '../dateUtils';
 import type { DailySummary, Goals, Slot } from '../types/api';
+import { useTabBarSpace } from '../tabBarSpace';
 
 export default function TodayScreen({ focused }: { focused: boolean }) {
   const [headerHeight, setHeaderHeight] = useState(0);
+  const tabBarSpace = useTabBarSpace();
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [goals, setGoals] = useState<Goals | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 100 + tabBarSpace }]}>
           {error && (
             <Pressable onPress={load} style={styles.errorCard}>
               <Text style={styles.errorText}>{error}</Text>
@@ -80,7 +82,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
         </FadingHeader>
 
         <ArcFade height={140} />
-        <View style={styles.floating} pointerEvents="box-none">
+        <View style={[styles.floating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
           <InputModeButtons size={60} onPick={openSheet} />
         </View>
 

@@ -19,6 +19,8 @@ import HistoryScreen from './src/screens/HistoryScreen';
 import GoalsScreen from './src/screens/GoalsScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import { tabPill } from './src/tabPill';
+import { TabBarSpaceContext } from './src/tabBarSpace';
+import { GlassFill } from './src/components/Glass';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { colors, fonts } from './src/theme';
 
@@ -34,7 +36,15 @@ const TAB_GAP = 4;
 
 // The white pill slides under the tabs, following the pager while swiping;
 // a tab's icon and label turn dark once the pill is more than halfway onto it.
-function TabBar({ progress, onSelect }: { progress: Animated.Value; onSelect: (i: number) => void }) {
+function TabBar({
+  progress,
+  onSelect,
+  onHeight,
+}: {
+  progress: Animated.Value;
+  onSelect: (i: number) => void;
+  onHeight: (h: number) => void;
+}) {
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
   const [highlighted, setHighlighted] = useState(INITIAL_PAGE);
@@ -55,8 +65,13 @@ function TabBar({ progress, onSelect }: { progress: Animated.Value; onSelect: (i
   });
 
   return (
-    <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
+      onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
+    >
       <View style={styles.tabBar} onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
+        <GlassFill fallback={colors.surface} borderRadius={999} />
         {barWidth > 0 && (
           <Animated.View
             pointerEvents="none"
@@ -90,6 +105,7 @@ const TODAY_PAGE = 1;
 
 function MainTabs() {
   const [activeIndex, setActiveIndex] = useState(INITIAL_PAGE);
+  const [tabBarSpace, setTabBarSpace] = useState(0);
   // Live pager position (page + swipe offset) for the tab bar's pill.
   const progress = useRef(new Animated.Value(INITIAL_PAGE)).current;
   const pagerRef = useRef<PagerView>(null);
@@ -109,33 +125,35 @@ function MainTabs() {
   }, [handingOver]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <PagerView
-        ref={pagerRef}
-        style={{ flex: 1 }}
-        initialPage={INITIAL_PAGE}
-        onPageScroll={(e) => progress.setValue(e.nativeEvent.position + e.nativeEvent.offset)}
-        onPageSelected={(e) => {
-          if (e.nativeEvent.position !== activeIndex) haptics.tick();
-          setActiveIndex(e.nativeEvent.position);
-          setHandingOver(false);
-        }}
-        // On History, horizontal swipes change the day; History hands over
-        // to Today itself when swiping left past today.
-        scrollEnabled={activeIndex !== HISTORY_PAGE || handingOver}
-      >
-        {PAGES.map((page, i) => (
-          <View key={page.key} style={{ flex: 1 }}>
-            {page.key === 'History' ? (
-              <HistoryScreen focused={activeIndex === i} onSwipeToToday={() => setHandingOver(true)} />
-            ) : (
-              <page.Screen focused={activeIndex === i} />
-            )}
-          </View>
-        ))}
-      </PagerView>
-      <TabBar progress={progress} onSelect={selectPage} />
-    </View>
+    <TabBarSpaceContext.Provider value={tabBarSpace}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <PagerView
+          ref={pagerRef}
+          style={{ flex: 1 }}
+          initialPage={INITIAL_PAGE}
+          onPageScroll={(e) => progress.setValue(e.nativeEvent.position + e.nativeEvent.offset)}
+          onPageSelected={(e) => {
+            if (e.nativeEvent.position !== activeIndex) haptics.tick();
+            setActiveIndex(e.nativeEvent.position);
+            setHandingOver(false);
+          }}
+          // On History, horizontal swipes change the day; History hands over
+          // to Today itself when swiping left past today.
+          scrollEnabled={activeIndex !== HISTORY_PAGE || handingOver}
+        >
+          {PAGES.map((page, i) => (
+            <View key={page.key} style={{ flex: 1 }}>
+              {page.key === 'History' ? (
+                <HistoryScreen focused={activeIndex === i} onSwipeToToday={() => setHandingOver(true)} />
+              ) : (
+                <page.Screen focused={activeIndex === i} />
+              )}
+            </View>
+          ))}
+        </PagerView>
+        <TabBar progress={progress} onSelect={selectPage} onHeight={setTabBarSpace} />
+      </View>
+    </TabBarSpaceContext.Provider>
   );
 }
 
@@ -181,10 +199,9 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  tabBarWrap: { paddingHorizontal: 12, paddingTop: 0, backgroundColor: colors.bg },
+  tabBarWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
     borderRadius: 999,
     padding: TAB_PADDING,
     gap: TAB_GAP,

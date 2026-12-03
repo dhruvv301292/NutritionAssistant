@@ -21,6 +21,7 @@ import { currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow }
 import { createInFlight } from '../inFlight';
 import { appendRows, applyEditReply, dropLastMessage, removeRow, type MealDraft, type MealMessage } from '../mealDraft';
 import { SheetCloseButton } from './AccountButton';
+import { GlassFill } from './Glass';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
 import { useKeyboardHeight } from '../useKeyboardHeight';
@@ -622,6 +623,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                 accessibilityLabel="Send"
                 style={[styles.sendButton, { opacity: canSendTyped ? 1 : 0.35 }]}
               >
+                <GlassFill fallback={colors.white} tint={colors.white} interactive borderRadius={24} />
                 <Feather name="arrow-up" size={20} color={colors.ink} />
               </Pressable>
             </View>
@@ -719,7 +721,6 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.pill,
-    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },

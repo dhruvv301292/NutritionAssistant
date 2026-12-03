@@ -3,6 +3,7 @@ import Pressable from './HapticPressable';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius } from '../theme';
 import { cameraAvailable } from '../labelPhoto';
+import { GlassFill, glassAvailable } from './Glass';
 
 export type InputMode = 'keyboard' | 'mic' | 'camera';
 
@@ -24,6 +25,8 @@ export default function InputModeButtons({
   const showCamera = camera && cameraAvailable();
   const circle = { width: size, height: size, borderRadius: radius.pill };
   const icon = Math.round(size * 0.38);
+  // Glass draws its own edge; the light rim is only for the solid fallback.
+  const onGlass = glassAvailable();
   return (
     <View style={[styles.row, disabled && { opacity: 0.4 }]}>
       <Pressable
@@ -31,8 +34,9 @@ export default function InputModeButtons({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Speak your meal"
-        style={[styles.button, styles.dark, circle, { backgroundColor: colors.surfaceRaised }]}
+        style={[styles.button, !onGlass && styles.dark, circle]}
       >
+        <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
         <Feather name="mic" size={icon} color={colors.text} />
       </Pressable>
       {showCamera && (
@@ -41,8 +45,9 @@ export default function InputModeButtons({
           disabled={disabled}
           accessibilityRole="button"
           accessibilityLabel="Photograph a nutrition label"
-          style={[styles.button, styles.dark, circle, { backgroundColor: colors.surfaceRaised }]}
+          style={[styles.button, !onGlass && styles.dark, circle]}
         >
+          <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
           <Feather name="camera" size={icon} color={colors.text} />
         </Pressable>
       )}
@@ -51,8 +56,9 @@ export default function InputModeButtons({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Type your meal"
-        style={[styles.button, styles.dark, circle, { backgroundColor: colors.surfaceRaised }]}
+        style={[styles.button, !onGlass && styles.dark, circle]}
       >
+        <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
         <MaterialCommunityIcons name="keyboard-outline" size={Math.round(icon * 1.15)} color={colors.text} />
       </Pressable>
     </View>

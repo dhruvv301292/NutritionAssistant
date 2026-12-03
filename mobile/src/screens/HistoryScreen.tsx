@@ -19,6 +19,7 @@ import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
 import { dateKey, daySwipe, historyLastDay, historyRange, pageOfWeek, shiftSelection, startOfWeek, weekAtPage, weekDates, weekRangeLabel } from '../dateUtils';
 import type { DailySummary, Goals, Slot } from '../types/api';
+import { useTabBarSpace } from '../tabBarSpace';
 
 const LONG_PRESS_MS = 400;
 
@@ -37,6 +38,7 @@ export default function HistoryScreen({
   onSwipeToToday?: () => void;
 }) {
   const [headerHeight, setHeaderHeight] = useState(0);
+  const tabBarSpace = useTabBarSpace();
   // History is past days only; it opens on yesterday.
   const [selectedDate, setSelectedDate] = useState(() => historyLastDay(new Date()));
   const [weekStart, setWeekStart] = useState(() => {
@@ -261,7 +263,7 @@ export default function HistoryScreen({
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
         <Animated.View style={{ flex: 1, opacity: contentDim, transform: [{ translateX: dragX }] }} {...pan.panHandlers}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 40 + tabBarSpace }]}>
             {error && <Text style={styles.errorText}>{error}</Text>}
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
             {summary && goals && summary.meals.length === 0 && (

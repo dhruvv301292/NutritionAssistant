@@ -14,6 +14,7 @@ import { readFitnessGoalInputs, healthAvailable } from '../fitnessData';
 import { fitnessCalorieGoal, fitnessGoalOptions } from '../fitnessGoal';
 import { colors, fonts, numberText, radius } from '../theme';
 import type { Goals, TrackedMacro } from '../types/api';
+import { useTabBarSpace } from '../tabBarSpace';
 
 type NumericGoalKey = 'calorie_goal' | 'protein_goal' | 'carb_goal' | 'fat_goal' | 'fiber_goal' | 'sodium_goal';
 
@@ -33,6 +34,7 @@ const SAVE_DELAY_MS = 600;
 
 export default function GoalsScreen({ focused }: { focused: boolean }) {
   const [headerHeight, setHeaderHeight] = useState(0);
+  const tabBarSpace = useTabBarSpace();
   const { state } = useAuth();
   const [goals, setGoals] = useState<Goals | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +125,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight }]}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 40 + tabBarSpace }]}>
           {error && <Text style={styles.errorText}>{error}</Text>}
           {!goals && !error && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
 
