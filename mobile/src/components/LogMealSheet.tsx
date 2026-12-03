@@ -5,13 +5,13 @@ import { haptics } from '../haptics';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { chatLabel, chatMeal, getSuggestions, NoLabelError, saveMeal } from '../api/client';
-import { isSuggested, toggleSuggestion } from '../suggestions';
+import { chatLabel, chatMeal, dailySummary, getSuggestions, NoLabelError, saveMeal } from '../api/client';
+import { inPairs, isSuggested, loggedInSlot, toggleSuggestion } from '../suggestions';
 import { PhotoPermissionDenied, pickLabelPhoto } from '../labelPhoto';
 import { colors, fonts, radius } from '../theme';
 import { SLOT_LABEL, SLOT_ORDER, suggestedSlot } from '../slots';
-import { backdatedLoggedAt, loggingForLabel } from '../dateUtils';
-import type { Candidate, Food, Slot, Suggestion, SuggestionsResponse, TrackedMacro } from '../types/api';
+import { backdatedLoggedAt, dateKey, loggingForLabel } from '../dateUtils';
+import type { Candidate, Food, MealLog, Slot, Suggestion, SuggestionsResponse, TrackedMacro } from '../types/api';
 import NutritionTags from './NutritionTags';
 import MealResultCard from './MealResultCard';
 import QuantityEditorSheet from './QuantityEditorSheet';
@@ -67,6 +67,20 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       live = false;
     };
   }, [visible]);
+  // Meals already logged on the day being logged for (shown per slot so
+  // the same thing isn't logged twice); reloaded after each save.
+  const [dayMeals, setDayMeals] = useState<MealLog[]>([]);
+  const [dayVersion, setDayVersion] = useState(0);
+  useEffect(() => {
+    if (!visible) return;
+    let live = true;
+    dailySummary(forDate ?? dateKey(new Date()))
+      .then((r) => live && setDayMeals(r.meals))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [visible, forDate, dayVersion]);
   const [bottom, setBottomState] = useState<Bottom>('idle');
   const [draftText, setDraftText] = useState('');
   const [transcript, setTranscript] = useState('');
@@ -310,6 +324,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       haptics.success();
       updateMeal(index, (m) => ({ ...m, saved: true, saving: false, savedSlot: slot }));
       onMealSaved();
+      setDayVersion((v) => v + 1);
     } catch {
       updateMeal(index, (m) => ({ ...m, saving: false }));
       haptics.error();
@@ -328,6 +343,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   // Rows of the meal being built (the last one, unless it's been logged).
   const activeMeal = meals.length > 0 && !meals[meals.length - 1].saved ? meals[meals.length - 1] : null;
   const activeRows = activeMeal?.rows ?? [];
+  const loggedForSlot = loggedInSlot(dayMeals, slot);
   const usualForSlot: Suggestion[] = usual?.eligible ? usual.slots[slot] ?? [] : [];
 
   // Ticking a usual food adds it to the meal card (starting one if needed);
@@ -451,11 +467,27 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         </View>
         </View>
 
+        {loggedForSlot.length > 0 && (
+          <View style={styles.usual}>
+            <Text style={styles.usualTitle}>Already logged for {SLOT_LABEL[slot].toLowerCase()}</Text>
+            {loggedForSlot.map((m, i) => (
+              <View key={i} style={styles.loggedRow}>
+                <Text style={styles.loggedText} numberOfLines={1}>
+                  <Text style={styles.loggedTitle}>{m.title}</Text>
+                  {m.foods ? <Text style={styles.loggedFoods}>{'  '}{m.foods}</Text> : null}
+                </Text>
+                <Text style={styles.loggedKcal}>{m.calories} kcal</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
         {usualForSlot.length > 0 && (
           <View style={styles.usual}>
             <Text style={styles.usualTitle}>Your usual {SLOT_LABEL[slot].toLowerCase()}</Text>
-            <View style={styles.usualList}>
-              {usualForSlot.map((s) => {
+            {inPairs(usualForSlot).map((pair, ri) => (
+            <View key={ri} style={styles.usualList}>
+              {pair.map((s) => {
                 const on = isSuggested(activeRows, s.food.id);
                 return (
                   <Pressable
@@ -475,6 +507,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                 );
               })}
             </View>
+            ))}
           </View>
         )}
 
@@ -660,12 +693,18 @@ const styles = StyleSheet.create({
   slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
   usual: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
   usualTitle: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
-  usualList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  // Up to two usual foods per row; a long name shrinks (with …) to share.
+  usualList: { flexDirection: 'row', gap: 6 },
+  loggedRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  loggedText: { flex: 1 },
+  loggedTitle: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
+  loggedFoods: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  loggedKcal: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   usualChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    maxWidth: '100%',
+    flexShrink: 1,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: radius.pill,
