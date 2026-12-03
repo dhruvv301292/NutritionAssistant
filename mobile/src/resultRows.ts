@@ -1,6 +1,6 @@
 // Pure display rules for the Log a meal result card (layout B). Kept free of
 // React so they can be unit tested with `npm test`.
-import { foodPer100, per100ToPerServing, scale, toBasis } from './nutritionMath.ts';
+import { foodPer100, isEverydayUnit, per100ToPerServing, scale, toBasis } from './nutritionMath.ts';
 import type { BasisUnit, Candidate, CurrentItem, Food, ItemResult, MealChange, Nutrition, TrackedMacro } from './types/api';
 
 export type ResultRow = {
@@ -15,6 +15,9 @@ export type ResultRow = {
   unit: BasisUnit;
   candidates?: Candidate[];
   errorKind?: string;
+  // The amount as the user said it ("20 oz"), when that was another
+  // weight/volume unit; dropped once the amount is set by hand.
+  said?: { quantity: number; unit: string };
 };
 
 const r = (v: number) => Math.round(v);
@@ -57,7 +60,15 @@ export function macroLine(food: Food, tracked: TrackedMacro[]): MacroItem[] {
 
 export function amountChipText(row: ResultRow): string {
   if (row.errorKind === 'unit_conversion' && !(row.quantity > 0)) return 'set amount';
-  return `${r(row.quantity)} ${row.unit}`;
+  const basis = `${r(row.quantity)} ${row.unit}`;
+  return row.said ? `${saidText(row.said)} · ${basis}` : basis;
+}
+
+const saidText = (s: { quantity: number; unit: string }) => `${Math.round(s.quantity * 100) / 100} ${s.unit}`;
+
+// Keep "as said" only for another weight/volume unit than the food's own.
+function saidAmount(quantity: number, unit: string, food: Food | null): ResultRow['said'] {
+  return food && unit !== food.unit && isEverydayUnit(unit) && quantity > 0 ? { quantity, unit } : undefined;
 }
 
 export function mealTotal(rows: ResultRow[]): Nutrition {
@@ -92,6 +103,7 @@ export function rowsFromItems(items: ItemResult[]): ResultRow[] {
       unit: food ? food.unit : it.unit || 'g',
       candidates: ambiguous ? it.candidates : undefined,
       errorKind: it.error_kind,
+      said: it.quantity > 0 ? saidAmount(it.parsed_quantity, it.parsed_unit, food) : undefined,
     };
   });
 }
@@ -127,10 +139,12 @@ export function applyChanges(rows: ResultRow[], changes: MealChange[], added: It
       // g and ml count as the same amount here: the AI may name either for
       // a soup or a shake, and failing would wipe a working amount.
       const unit = u.unit === 'g' || u.unit === 'ml' ? r.food.unit : u.unit;
-      const q = toBasis(u.quantity, unit, r.food);
+      let q = toBasis(u.quantity, unit, r.food);
+      // A volume of something stored by weight: the AI's gram estimate.
+      if (q === null && r.food.unit === 'g' && (u.volume_in_g ?? 0) > 0) q = u.volume_in_g!;
       return q !== null && q > 0
-        ? { ...r, quantity: q, errorKind: undefined }
-        : { ...r, quantity: 0, errorKind: 'unit_conversion' };
+        ? { ...r, quantity: q, errorKind: undefined, said: saidAmount(u.quantity, unit, r.food) }
+        : { ...r, quantity: 0, errorKind: 'unit_conversion', said: undefined };
     });
   return [...kept, ...rowsFromItems(added)];
 }

@@ -53,3 +53,16 @@ test('toBasis is null when it cannot convert', () => {
   assert.equal(toBasis(100, 'ml', whey), null);
   assert.equal(toBasis(1, 'cup', whey), null);
 });
+
+test('everyday units convert like the backend (oz on a drink is fluid ounces)', () => {
+  assert.ok(Math.abs(toBasis(20, 'oz', coke)! - 591.47) < 0.01);
+  assert.equal(toBasis(0.5, 'l', coke), 500);
+  assert.ok(Math.abs(toBasis(2, 'tbsp', coke)! - 29.5736) < 0.001);
+  assert.ok(Math.abs(toBasis(3, 'tsp', coke)! - 14.78676) < 0.001);
+  assert.ok(Math.abs(toBasis(1.5, 'cup', coke)! - 354.882) < 0.001);
+  assert.equal(toBasis(1.2, 'kg', whey), 1200);
+  assert.ok(Math.abs(toBasis(2, 'lb', whey)! - 907.184) < 0.001);
+  assert.ok(Math.abs(toBasis(8, 'oz', whey)! - 226.796) < 0.001);
+  for (const u of ['l', 'tsp', 'tbsp', 'cup', 'ml']) assert.equal(toBasis(1, u, whey), null);
+  for (const u of ['kg', 'lb', 'g']) assert.equal(toBasis(1, u, coke), null);
+});

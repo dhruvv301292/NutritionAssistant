@@ -38,22 +38,21 @@ export function foodPer100(food: Food): Nutrition {
   };
 }
 
-const GRAMS_PER_OUNCE = 28.3495;
+// Everyday units, as one of them in the food's basis unit (US measures).
+// "oz" is fluid ounces for liquids and weight for solids.
+const GRAMS_PER: Record<string, number> = { g: 1, kg: 1000, oz: 28.3495, lb: 453.592 };
+const ML_PER: Record<string, number> = { ml: 1, l: 1000, oz: 29.5735, tsp: 4.92892, tbsp: 14.7868, cup: 236.588 };
 
-// Amount in parse units (g/ml/oz/count/serving) -> the food's g or ml.
-// Mirrors Go nutrition.ToBasis; null when it can't convert.
+// Weight/volume units (not count or serving) a user may say an amount in.
+export function isEverydayUnit(unit: string): boolean {
+  return unit in GRAMS_PER || unit in ML_PER;
+}
+
+// Amount in parse units -> the food's g or ml. Mirrors Go
+// nutrition.ToBasis; null when it can't convert.
 export function toBasis(quantity: number, unit: string, food: Food): number | null {
-  switch (unit) {
-    case 'g':
-    case 'ml':
-      return unit === food.unit ? quantity : null;
-    case 'oz':
-      return food.unit === 'g' ? quantity * GRAMS_PER_OUNCE : null;
-    case 'count':
-      return food.piece_size ? quantity * food.piece_size : null;
-    case 'serving':
-      return food.serving_size ? quantity * food.serving_size : null;
-    default:
-      return null;
-  }
+  if (unit === 'count') return food.piece_size ? quantity * food.piece_size : null;
+  if (unit === 'serving') return food.serving_size ? quantity * food.serving_size : null;
+  const per = (food.unit === 'ml' ? ML_PER : GRAMS_PER)[unit];
+  return per ? quantity * per : null;
 }

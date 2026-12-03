@@ -92,6 +92,8 @@ export type MealChange = {
   name?: string;
   quantity?: number;
   unit?: string;
+  // The AI's weight estimate for a volume (used for foods stored by weight).
+  volume_in_g?: number | null;
   preparation?: string | null;
   brand?: string | null;
 };

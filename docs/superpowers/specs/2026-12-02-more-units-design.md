@@ -43,3 +43,10 @@ l 1000 ml · oz 28.3495 g · lb 453.592 g · kg 1000 g.
   solids. Label reader's `amount_unit` widened the same way.
 - `amountChipText` shows `parsed · basis` when the parsed unit differs.
 - No DB migration (meal_log_items stays g/ml).
+
+## Change during build
+Live check showed the AI keeps "2 tbsp" for peanut butter and olive oil even
+when told to convert, which would leave those cards at "set amount". So the
+AI now also returns `volume_in_g` (its weight estimate) for any volume; the
+backend (and the app, for edit messages) uses it only when the matched food
+is stored by weight. Drinks still convert exactly from the volume.

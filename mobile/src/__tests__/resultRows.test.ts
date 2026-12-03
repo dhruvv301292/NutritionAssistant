@@ -157,3 +157,23 @@ test('applyChanges treats g and ml as the same amount for an update', () => {
   assert.equal(out[0].quantity, 425);
   assert.equal(out[0].errorKind, undefined);
 });
+
+test('the card shows the amount as said beside the converted one', () => {
+  const [latte] = rowsFromItems([
+    item({ matched_food: coke, quantity: 591.47, unit: 'ml', parsed_quantity: 20, parsed_unit: 'oz' }),
+  ]);
+  assert.equal(amountChipText(latte), '20 oz · 591 ml');
+  // Already in the basis unit, or counted in pieces/servings: just the amount.
+  const [plain] = rowsFromItems([item({ matched_food: whey, quantity: 30, unit: 'g' })]);
+  assert.equal(amountChipText(plain), '30 g');
+  // An edit message saying "make it 16 oz" updates both.
+  const [edited] = applyChanges([latte], [{ op: 'update', ref: latte.key, quantity: 16, unit: 'oz' } as never], []);
+  assert.equal(amountChipText(edited), '16 oz · 473 ml');
+});
+
+test('an edit giving a volume of a solid uses the gram estimate', () => {
+  const [pb] = rowsFromItems([item({ matched_food: whey, quantity: 30, unit: 'g' })]);
+  const [edited] = applyChanges([pb], [{ op: 'update', ref: pb.key, quantity: 2, unit: 'tbsp', volume_in_g: 32 } as never], []);
+  assert.equal(edited.quantity, 32);
+  assert.equal(amountChipText(edited), '2 tbsp · 32 g');
+});

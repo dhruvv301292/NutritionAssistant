@@ -632,7 +632,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         row={editing?.kind === 'quantity' ? editingRow : null}
         onClose={() => setEditing(null)}
         onDone={(quantity) => {
-          if (editing) updateRow(editing.meal, editing.key, (r) => ({ ...r, quantity, errorKind: undefined }));
+          if (editing) updateRow(editing.meal, editing.key, (r) => ({ ...r, quantity, errorKind: undefined, said: undefined }));
           setEditing(null);
         }}
       />
