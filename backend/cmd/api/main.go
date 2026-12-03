@@ -112,6 +112,7 @@ func main() {
 		r.Post("/meals", handler.SaveMeal)
 		r.Get("/meals/today", handler.MealsToday)
 		r.Get("/meals/suggestions", handler.MealSuggestions)
+		r.Get("/meals/first-day", handler.MealsFirstDay)
 		r.Put("/meals/{id}", handler.UpdateMeal)
 		r.Delete("/meals/{id}", handler.DeleteMeal)
 		r.Get("/summary/daily", handler.DailySummary)

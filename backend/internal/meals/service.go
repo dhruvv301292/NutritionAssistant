@@ -37,6 +37,7 @@ type mealStore interface {
 	Delete(ctx context.Context, userID, mealID int) error
 	Update(ctx context.Context, userID, mealID int, slot string, items []ItemUpdate) error
 	SuggestionCounts(ctx context.Context, userID, tzOffsetMinutes int) (days int, rows []SuggestionRow, err error)
+	FirstLogDay(ctx context.Context, userID, tzOffsetMinutes int) (*string, error)
 }
 
 // foodStore is the subset of *foods.Service the service uses.
@@ -264,4 +265,10 @@ func (s *Service) hydrate(ctx context.Context, logs []Log) ([]Log, error) {
 		}
 	}
 	return logs, nil
+}
+
+// FirstLogDay is the local date of the user's earliest meal (nil if none);
+// History uses it to limit how far back it goes.
+func (s *Service) FirstLogDay(ctx context.Context, userID, tzOffsetMinutes int) (*string, error) {
+	return s.repo.FirstLogDay(ctx, userID, tzOffsetMinutes)
 }

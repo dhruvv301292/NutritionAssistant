@@ -265,6 +265,23 @@ func (h *Handler) UpdateMeal(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// MealsFirstDay returns {"first_day": "YYYY-MM-DD" | null}: the local date
+// of the user's earliest meal, for limiting History's range.
+func (h *Handler) MealsFirstDay(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	day, err := h.mealService.FirstLogDay(r.Context(), userID, tzOffsetMinutes(r))
+	if err != nil {
+		http.Error(w, "failed to fetch first day", http.StatusInternalServerError)
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]*string{"first_day": day})
+}
+
 // MealSuggestions lists the user's usual foods per slot for Log a meal.
 func (h *Handler) MealSuggestions(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")

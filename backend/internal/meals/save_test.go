@@ -23,7 +23,8 @@ func (f *fakeMealStore) Save(_ context.Context, userID int, slot string, _ *stri
 func (f *fakeMealStore) ListByUserAndDateRange(context.Context, int, string, string) ([]Log, error) {
 	return nil, nil
 }
-func (f *fakeMealStore) Delete(context.Context, int, int) error { return nil }
+func (f *fakeMealStore) Delete(context.Context, int, int) error                 { return nil }
+func (f *fakeMealStore) FirstLogDay(context.Context, int, int) (*string, error) { return nil, nil }
 func (f *fakeMealStore) SuggestionCounts(context.Context, int, int) (int, []SuggestionRow, error) {
 	return 0, nil, nil
 }

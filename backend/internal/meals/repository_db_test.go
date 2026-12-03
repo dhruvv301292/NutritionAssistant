@@ -154,3 +154,42 @@ func TestDB_SuggestionsUseTheUsersOwnCopy(t *testing.T) {
 		t.Fatalf("want one suggestion for the user's own rice (%d, 180 g), got %+v", copyID, rows)
 	}
 }
+
+func TestDB_FirstLogDay(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(ctx, `TRUNCATE meal_log_items, meal_logs, foods RESTART IDENTITY CASCADE`); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRepository(pool)
+	day, err := r.FirstLogDay(ctx, 1, 0)
+	if err != nil || day != nil {
+		t.Fatalf("no logs: day=%v err=%v", day, err)
+	}
+	var foodID int
+	if err := pool.QueryRow(ctx, `INSERT INTO foods (name, calories, protein, carbs, fat, fiber, sodium, unit, unit_quantity, form, source)
+		VALUES ('Rice', 130, 2.7, 28, 0.3, 0.4, 1, 'g', 100, 'solid', 'llm') RETURNING id`).Scan(&foodID); err != nil {
+		t.Fatal(err)
+	}
+	items := []LogItem{{FoodID: foodID, Quantity: 100, Unit: "g"}}
+	// 02:00 UTC on Nov 26 is still Nov 25 for a UTC-8 user (offset +480).
+	early := time.Date(2026, 11, 26, 2, 0, 0, 0, time.UTC)
+	later := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	for _, at := range []*time.Time{&later, &early} {
+		if _, err := r.Save(ctx, 1, "lunch", nil, items, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	day, err = r.FirstLogDay(ctx, 1, 480)
+	if err != nil || day == nil || *day != "2026-11-25" {
+		t.Fatalf("want 2026-11-25, got %v (err %v)", day, err)
+	}
+}

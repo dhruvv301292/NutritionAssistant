@@ -222,3 +222,14 @@ func (r *Repository) SuggestionCounts(ctx context.Context, userID, tzOffsetMinut
 	}
 	return days, out, rows.Err()
 }
+
+// FirstLogDay is the local date (YYYY-MM-DD) of the user's earliest meal,
+// or nil when they have none. tzOffsetMinutes follows JS getTimezoneOffset.
+func (r *Repository) FirstLogDay(ctx context.Context, userID, tzOffsetMinutes int) (*string, error) {
+	var day *string
+	err := r.pool.QueryRow(ctx, `
+		SELECT to_char(MIN((logged_at AT TIME ZONE 'UTC') - make_interval(mins => $2)), 'YYYY-MM-DD')
+		FROM meal_logs WHERE user_id = $1
+	`, userID, tzOffsetMinutes).Scan(&day)
+	return day, err
+}
