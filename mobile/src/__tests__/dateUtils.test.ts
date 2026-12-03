@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backdatedLoggedAt, dateKey, daySwipe, historyLastDay, loggingForLabel, pageOfWeek, shiftSelection, stepWeek, WEEK_PAGES, weekAtPage, weekRangeLabel } from '../dateUtils.ts';
+import { backdatedLoggedAt, dateKey, daySwipe, historyLastDay, historyRange, loggingForLabel, pageOfWeek, shiftSelection, stepWeek, WEEK_PAGES, weekAtPage, weekRangeLabel } from '../dateUtils.ts';
 
 test('swiping a week keeps the same weekday selected', () => {
   assert.equal(shiftSelection('2026-11-26', -7, '2026-11-30'), '2026-11-19');
@@ -72,4 +72,20 @@ test('week pages: last page is the current week, earlier pages step back 7 days'
 test('week pages survive a daylight-saving change', () => {
   const current = new Date(2026, 10, 2); // week after DST ends (Nov 1)
   assert.equal(pageOfWeek(new Date(2026, 9, 26), current), WEEK_PAGES - 2);
+});
+
+test('history goes back to the week 4 weeks before the first log', () => {
+  const current = new Date(2026, 11, 7); // Mon Dec 7
+  // First log Wed Nov 25 → its week starts Nov 23 → 4 weeks earlier: Oct 26.
+  const r = historyRange('2026-11-25', current);
+  assert.equal(r.earliestDay, '2026-10-26');
+  assert.equal(r.pages, 7); // Oct 26, Nov 2, 9, 16, 23, 30, Dec 7
+  assert.equal(dateKey(weekAtPage(0, current, r.pages)), '2026-10-26');
+  assert.equal(pageOfWeek(current, current, r.pages), r.pages - 1);
+});
+
+test('with no logs history covers this week and the 4 before', () => {
+  const r = historyRange(null, new Date(2026, 11, 7));
+  assert.equal(r.pages, 5);
+  assert.equal(r.earliestDay, '2026-11-09');
 });

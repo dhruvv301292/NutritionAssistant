@@ -102,6 +102,13 @@ export function getSuggestions(): Promise<SuggestionsResponse> {
   return request(`/meals/suggestions?tz_offset_minutes=${tzOffsetMinutes}`);
 }
 
+// Local date of the user's earliest meal (null if none): History goes back
+// to 4 weeks before it.
+export function getFirstLogDay(): Promise<{ first_day: string | null }> {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  return request(`/meals/first-day?tz_offset_minutes=${tzOffsetMinutes}`);
+}
+
 export function deleteMeal(mealId: number): Promise<void> {
   return request(`/meals/${mealId}`, { method: 'DELETE' });
 }

@@ -103,17 +103,30 @@ export function stepWeek(prev: Date, days: number, currentWeekStart: Date): Date
   return next > currentWeekStart ? new Date(currentWeekStart) : next;
 }
 
-// History's week strip: one page per week, two years back up to the
-// current week (the last page), so swiping is a plain native scroll.
+// History's week strip: one page per week up to the current week (the
+// last page), so swiping is a plain native scroll. `pages` comes from
+// historyRange; WEEK_PAGES is the upper bound.
 export const WEEK_PAGES = 105;
 
-export function weekAtPage(page: number, currentWeekStart: Date): Date {
+export function weekAtPage(page: number, currentWeekStart: Date, pages = WEEK_PAGES): Date {
   const c = currentWeekStart;
-  return new Date(c.getFullYear(), c.getMonth(), c.getDate() - (WEEK_PAGES - 1 - page) * 7);
+  return new Date(c.getFullYear(), c.getMonth(), c.getDate() - (pages - 1 - page) * 7);
 }
 
-export function pageOfWeek(weekStart: Date, currentWeekStart: Date): number {
+export function pageOfWeek(weekStart: Date, currentWeekStart: Date, pages = WEEK_PAGES): number {
   // Rounded so a daylight-saving hour doesn't shift the week.
   const weeks = Math.round((currentWeekStart.getTime() - weekStart.getTime()) / (7 * 24 * 3600 * 1000));
-  return WEEK_PAGES - 1 - weeks;
+  return pages - 1 - weeks;
+}
+
+// How far back History goes: to the Monday 4 weeks before the week of the
+// user's first log (this week minus 4 when there are no logs yet).
+const WEEKS_BEFORE_FIRST_LOG = 4;
+
+export function historyRange(firstDay: string | null, currentWeekStart: Date): { pages: number; earliestDay: string } {
+  const firstWeek = firstDay ? startOfWeek(parseKey(firstDay)) : currentWeekStart;
+  const earliest = new Date(firstWeek.getFullYear(), firstWeek.getMonth(), firstWeek.getDate() - WEEKS_BEFORE_FIRST_LOG * 7);
+  const weeks = Math.round((currentWeekStart.getTime() - earliest.getTime()) / (7 * 24 * 3600 * 1000));
+  const pages = Math.min(WEEK_PAGES, Math.max(1, weeks + 1));
+  return { pages, earliestDay: dateKey(weekAtPage(0, currentWeekStart, pages)) };
 }

@@ -5,7 +5,7 @@ import { haptics } from '../haptics';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { dailySummary, getGoals } from '../api/client';
+import { dailySummary, getFirstLogDay, getGoals } from '../api/client';
 import Dashboard from '../components/Dashboard';
 import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
@@ -16,7 +16,7 @@ import WeekSummaryCard from '../components/WeekSummaryCard';
 import { weekDaysToCount, weekSummary, type DayIntake, type WeekResult } from '../weekSummary';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
-import { dateKey, daySwipe, historyLastDay, pageOfWeek, shiftSelection, startOfWeek, WEEK_PAGES, weekAtPage, weekDates, weekRangeLabel } from '../dateUtils';
+import { dateKey, daySwipe, historyLastDay, historyRange, pageOfWeek, shiftSelection, startOfWeek, weekAtPage, weekDates, weekRangeLabel } from '../dateUtils';
 import type { DailySummary, Goals, Slot } from '../types/api';
 
 const LONG_PRESS_MS = 400;
@@ -47,6 +47,16 @@ export default function HistoryScreen({
   const weekStartRef = useRef(weekStart);
   weekStartRef.current = weekStart;
   const currentWeekStartRef = useRef(startOfWeek(new Date()));
+  // How far back History goes (4 weeks before the first log). Until it's
+  // known, only this week and the 4 before are shown.
+  const [range, setRange] = useState(() => historyRange(null, startOfWeek(new Date())));
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
+  const loadRange = useCallback(() => {
+    getFirstLogDay()
+      .then((r) => setRange(historyRange(r.first_day, currentWeekStartRef.current)))
+      .catch(() => {});
+  }, []);
   // The last loaded day, tagged with its date so a render never shows one
   // day's tiles under another day's selection.
   const [loaded, setLoaded] = useState<{ date: string; data: DailySummary } | null>(null);
@@ -96,6 +106,7 @@ export default function HistoryScreen({
   }, []);
 
   useEffect(() => { if (focused) load(selectedDate); }, [focused, load, selectedDate]);
+  useEffect(() => { if (focused) loadRange(); }, [focused, loadRange]);
 
   const summary =
     loaded?.date === selectedDate ? loaded.data : cacheRef.current.get(selectedDate) ?? null;
@@ -113,7 +124,7 @@ export default function HistoryScreen({
     setWeekStart(week);
     // Slide the strip there (its page-selected event then finds the week
     // already set and does nothing).
-    weekPagerRef.current?.setPage(pageOfWeek(week, currentWeekStartRef.current));
+    weekPagerRef.current?.setPage(pageOfWeek(week, currentWeekStartRef.current, rangeRef.current.pages));
   }, [selectedDate]);
 
   // Day swipes on the content: it follows the finger, then slides out and
@@ -160,6 +171,8 @@ export default function HistoryScreen({
           toToday?.();
           return;
         }
+        // History stops 4 weeks before the first log.
+        if (result.date < rangeRef.current.earliestDay) return settle();
         const width = Dimensions.get('window').width;
         const out = g.dx > 0 ? width : -width;
         Animated.timing(dragX, { toValue: out, duration: 140, useNativeDriver: true }).start(() => {
@@ -178,7 +191,7 @@ export default function HistoryScreen({
   // One page per week (two years back to this week), so swiping weeks is a
   // plain native scroll with no re-centring jump.
   function handlePageSelected(page: number) {
-    const next = weekAtPage(page, currentWeekStart);
+    const next = weekAtPage(page, currentWeekStart, range.pages);
     const prev = weekStartRef.current;
     if (dateKey(next) === dateKey(prev)) return;
     const delta = Math.round((next.getTime() - prev.getTime()) / (24 * 3600 * 1000));
@@ -194,7 +207,7 @@ export default function HistoryScreen({
   const subtitle = sel.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
   const shownWeek = weekDates(weekStart);
-  const shownPage = pageOfWeek(weekStart, currentWeekStart);
+  const shownPage = pageOfWeek(weekStart, currentWeekStart, range.pages);
 
   // Long-press on the week strip: summary of the week shown. Keyed by the
   // week's start so a result for a week swiped away is dropped.
@@ -321,6 +334,8 @@ export default function HistoryScreen({
             accessible={false}
           >
             <PagerView
+              // Re-created when the range changes so pages and position line up.
+              key={range.pages}
               ref={weekPagerRef}
               style={styles.weekPager}
               initialPage={shownPage}
@@ -328,11 +343,11 @@ export default function HistoryScreen({
               // Holding for the week summary locks the strip in place.
               scrollEnabled={!weekCard}
             >
-              {Array.from({ length: WEEK_PAGES }, (_, page) => {
+              {Array.from({ length: range.pages }, (_, page) => {
                 // Only weeks near the one shown get their dates; the rest are
                 // empty placeholders, so the strip stays light.
                 if (Math.abs(page - shownPage) > 4) return <View key={page} />;
-                const week = weekDates(weekAtPage(page, currentWeekStart));
+                const week = weekDates(weekAtPage(page, currentWeekStart, range.pages));
                 return (
                 <View key={page} style={styles.dateRow}>
                   {week.map((day, wi) => {
@@ -397,6 +412,8 @@ export default function HistoryScreen({
             // Refresh the day the meal went to (drop its cached copy first).
             if (addFor) cacheRef.current.delete(addFor.date);
             load(selectedDate);
+            // A meal added to an earlier day can move the first log back.
+            loadRange();
           }}
         />
 
