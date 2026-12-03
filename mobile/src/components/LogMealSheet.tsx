@@ -501,6 +501,13 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               {bottom === 'idle' && <Text style={[styles.big, styles.prompt]}>How much did you have?</Text>}
             </View>
           )}
+          {/* After a meal is logged, invite another one; tapping opens the keyboard. */}
+          {meals.length > 0 && meals[meals.length - 1].saved && bottom === 'idle' && !sending && !pendingPhoto && (
+            <Pressable onPress={startKeyboard} accessibilityRole="button" accessibilityLabel="Add more" style={styles.addMore}>
+              <Feather name="plus-circle" size={18} color={colors.text} />
+              <Text style={styles.addMoreText}>Anything else? Tap to add more</Text>
+            </Pressable>
+          )}
           {sending && <ActivityIndicator color={colors.text} style={styles.spinner} />}
           {notice && <Text style={styles.notice}>{notice}</Text>}
 
@@ -595,6 +602,17 @@ const styles = StyleSheet.create({
   headerSub: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.accent, marginTop: 2 },
   slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
   usual: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
+  addMore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  addMoreText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   usualTitle: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   usualList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   usualChip: {
