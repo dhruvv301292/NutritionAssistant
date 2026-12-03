@@ -16,13 +16,12 @@ import WeekSummaryCard from '../components/WeekSummaryCard';
 import { weekDaysToCount, weekSummary, type DayIntake, type WeekResult } from '../weekSummary';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
-import { dateKey, daySwipe, historyLastDay, shiftSelection, startOfWeek, stepWeek, weekDates, weekRangeLabel } from '../dateUtils';
+import { dateKey, daySwipe, historyLastDay, pageOfWeek, shiftSelection, startOfWeek, WEEK_PAGES, weekAtPage, weekDates, weekRangeLabel } from '../dateUtils';
 import type { DailySummary, Goals, Slot } from '../types/api';
 
 const LONG_PRESS_MS = 400;
 
 const WEEKDAY_LABELS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-const WEEK_PAGER_CENTER = 1;
 
 // Horizontal distance (pt) a swipe must travel to change the day.
 const SWIPE_DISTANCE = 60;
@@ -43,6 +42,11 @@ export default function HistoryScreen({
     const [y, m, d] = historyLastDay(new Date()).split('-').map(Number);
     return startOfWeek(new Date(y, m - 1, d));
   });
+  // The week shown, readable without waiting for a re-render, and the
+  // current week (the strip's last page) as of when History mounted.
+  const weekStartRef = useRef(weekStart);
+  weekStartRef.current = weekStart;
+  const currentWeekStartRef = useRef(startOfWeek(new Date()));
   // The last loaded day, tagged with its date so a render never shows one
   // day's tiles under another day's selection.
   const [loaded, setLoaded] = useState<{ date: string; data: DailySummary } | null>(null);
@@ -104,7 +108,12 @@ export default function HistoryScreen({
   useEffect(() => {
     const [sy, sm, sd] = selectedDate.split('-').map(Number);
     const week = startOfWeek(new Date(sy, sm - 1, sd));
-    setWeekStart((prev) => (dateKey(prev) === dateKey(week) ? prev : week));
+    if (dateKey(week) === dateKey(weekStartRef.current)) return;
+    weekStartRef.current = week;
+    setWeekStart(week);
+    // Slide the strip there (its page-selected event then finds the week
+    // already set and does nothing).
+    weekPagerRef.current?.setPage(pageOfWeek(week, currentWeekStartRef.current));
   }, [selectedDate]);
 
   // Day swipes on the content: it follows the finger, then slides out and
@@ -163,48 +172,29 @@ export default function HistoryScreen({
       },
     })
   ).current;
-  const currentWeekStart = startOfWeek(new Date());
+  const currentWeekStart = currentWeekStartRef.current;
   const isCurrentWeek = dateKey(weekStart) === dateKey(currentWeekStart);
 
-  // The pager always shows [prev week, current week, next week] with the
-  // current week centered. After a swipe settles on an edge page, shift
-  // weekStart by 7 days and snap back to center without animating, so the
-  // pager always has a page to swipe to in either direction. Swiping past
-  // the current week is undone immediately — the "next" page is never a
-  // real future week.
-  // The week shown, readable without waiting for a re-render: two quick
-  // swipes must each see the week the previous one landed on.
-  const weekStartRef = useRef(weekStart);
-  weekStartRef.current = weekStart;
-
-  function handlePageSelected(position: number) {
-    if (position === WEEK_PAGER_CENTER) return;
-    const snapBack = () => requestAnimationFrame(() => weekPagerRef.current?.setPageWithoutAnimation(WEEK_PAGER_CENTER));
-    const delta = position === 0 ? -7 : 7;
+  // One page per week (two years back to this week), so swiping weeks is a
+  // plain native scroll with no re-centring jump.
+  function handlePageSelected(page: number) {
+    const next = weekAtPage(page, currentWeekStart);
     const prev = weekStartRef.current;
-    const next = stepWeek(prev, delta, startOfWeek(new Date()));
-    if (dateKey(next) === dateKey(prev)) {
-      // Already on the current week: there's nothing after it.
-      snapBack();
-      return;
-    }
+    if (dateKey(next) === dateKey(prev)) return;
+    const delta = Math.round((next.getTime() - prev.getTime()) / (24 * 3600 * 1000));
     weekStartRef.current = next;
     haptics.tick();
     setWeekStart(next);
     // Keep the selection at the same weekday in the new week.
     setSelectedDate((p) => shiftSelection(p, delta, historyLastDay(new Date())));
-    snapBack();
   }
 
   const [y, mo, da] = selectedDate.split('-').map(Number);
   const sel = new Date(y, mo - 1, da);
   const subtitle = sel.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
-  const weeks = [-7, 0, 7].map((offset) => {
-    const d = new Date(weekStart);
-    d.setDate(d.getDate() + offset);
-    return weekDates(d);
-  });
+  const shownWeek = weekDates(weekStart);
+  const shownPage = pageOfWeek(weekStart, currentWeekStart);
 
   // Long-press on the week strip: summary of the week shown. Keyed by the
   // week's start so a result for a week swiped away is dropped.
@@ -223,7 +213,7 @@ export default function HistoryScreen({
     haptics.thump();
     if (!goals) return;
     const week = dateKey(weekStart);
-    const dates = weekDaysToCount(weeks[1].map(dateKey), dateKey(new Date()));
+    const dates = weekDaysToCount(shownWeek.map(dateKey), dateKey(new Date()));
     const current = isCurrentWeek;
     const dailyGoal = goals.calorie_goal;
     setWeekCard({ week, state: 'loading' });
@@ -333,13 +323,18 @@ export default function HistoryScreen({
             <PagerView
               ref={weekPagerRef}
               style={styles.weekPager}
-              initialPage={WEEK_PAGER_CENTER}
+              initialPage={shownPage}
               onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
               // Holding for the week summary locks the strip in place.
               scrollEnabled={!weekCard}
             >
-              {weeks.map((week, i) => (
-                <View key={i} style={styles.dateRow}>
+              {Array.from({ length: WEEK_PAGES }, (_, page) => {
+                // Only weeks near the one shown get their dates; the rest are
+                // empty placeholders, so the strip stays light.
+                if (Math.abs(page - shownPage) > 4) return <View key={page} />;
+                const week = weekDates(weekAtPage(page, currentWeekStart));
+                return (
+                <View key={page} style={styles.dateRow}>
                   {week.map((day, wi) => {
                     const key = dateKey(day);
                     const isSelected = key === selectedDate;
@@ -376,7 +371,8 @@ export default function HistoryScreen({
                     );
                   })}
                 </View>
-              ))}
+                );
+              })}
             </PagerView>
           </Pressable>
           {/* Shown only while held: released, it goes away. */}

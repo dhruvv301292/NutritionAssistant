@@ -102,3 +102,18 @@ export function stepWeek(prev: Date, days: number, currentWeekStart: Date): Date
   const next = new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + days);
   return next > currentWeekStart ? new Date(currentWeekStart) : next;
 }
+
+// History's week strip: one page per week, two years back up to the
+// current week (the last page), so swiping is a plain native scroll.
+export const WEEK_PAGES = 105;
+
+export function weekAtPage(page: number, currentWeekStart: Date): Date {
+  const c = currentWeekStart;
+  return new Date(c.getFullYear(), c.getMonth(), c.getDate() - (WEEK_PAGES - 1 - page) * 7);
+}
+
+export function pageOfWeek(weekStart: Date, currentWeekStart: Date): number {
+  // Rounded so a daylight-saving hour doesn't shift the week.
+  const weeks = Math.round((currentWeekStart.getTime() - weekStart.getTime()) / (7 * 24 * 3600 * 1000));
+  return WEEK_PAGES - 1 - weeks;
+}
