@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthContext';
 import { colors, fonts, radius } from '../theme';
+import { GlassFill } from './Glass';
 
 // Header avatar button; opens the Account sheet (sign out + who's signed in).
 export default function AccountButton() {
@@ -68,6 +69,7 @@ function AccountSheet({ visible, onClose }: { visible: boolean; onClose: () => v
 export function SheetCloseButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={styles.close} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6}>
+      <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={18} />
       <Feather name="x" size={16} color={colors.text} />
     </Pressable>
   );
@@ -94,7 +96,7 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, paddingRight: 16, paddingBottom: 12, paddingLeft: 20 },
   title: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
-  close: { width: 36, height: 36, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: 12, gap: 8 },
   userCard: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 18 },
   userName: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
