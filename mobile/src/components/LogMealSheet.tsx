@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Animated, Dimensions, Image, Keyboard, Modal, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { haptics } from '../haptics';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
@@ -376,6 +376,30 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     onClose();
   }
 
+  // Pull the sheet down by its top (grab handle, title, slot chips) to
+  // close it. The scrolling messages/cards area isn't part of the drag.
+  const dragY = useRef(new Animated.Value(0)).current;
+  const closeRef = useRef(() => {});
+  closeRef.current = handleClose;
+  const sheetPan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_, g) => dragY.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 120 || g.vy > 0.8) {
+          Keyboard.dismiss();
+          Animated.timing(dragY, { toValue: Dimensions.get('window').height, duration: 200, useNativeDriver: true }).start(() => {
+            closeRef.current();
+            dragY.setValue(0);
+          });
+        } else {
+          Animated.spring(dragY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+        }
+      },
+      onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start(),
+    })
+  ).current;
+
   const canSendTyped = draftText.trim().length > 0 && !sending;
 
   return (
@@ -383,7 +407,9 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         if (mode !== 'idle') pick(mode);
       }}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
-      <View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight }]}>
+      <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]}>
+        <View {...sheetPan.panHandlers}>
+        <View style={styles.grabber} />
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>Log a meal</Text>
@@ -408,6 +434,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               </Pressable>
             );
           })}
+        </View>
         </View>
 
         {usualForSlot.length > 0 && (
@@ -568,7 +595,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             </View>
           )}
         </View>
-      </View>
+      </Animated.View>
       <QuantityEditorSheet
         row={editing?.kind === 'quantity' ? editingRow : null}
         onClose={() => setEditing(null)}
@@ -592,6 +619,14 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: colors.backdrop },
+  grabber: {
+    alignSelf: 'center',
+    width: 38,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.surfaceRaised,
+    marginTop: 8,
+  },
   sheet: {
     position: 'absolute',
     left: 0,
@@ -606,7 +641,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 16,
+    paddingTop: 8,
     paddingRight: 16,
     paddingBottom: 12,
     paddingLeft: 20,
