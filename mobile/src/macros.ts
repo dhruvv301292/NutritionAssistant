@@ -87,6 +87,29 @@ export function macroDef(key: TrackedMacro): MacroDef {
   return MACROS.find((m) => m.key === key)!;
 }
 
+// Rows of Today's macro tiles, in order. Sodium always gets a row to itself
+// (its 4-digit numbers need the width); the others go two to a row, and one
+// left alone — before sodium or at the end — takes the whole row.
+export function tileRows<K extends string>(keys: K[]): K[][] {
+  const rows: K[][] = [];
+  let pair: K[] = [];
+  for (const key of keys) {
+    if (key === 'sodium') {
+      if (pair.length) rows.push(pair);
+      pair = [];
+      rows.push([key]);
+    } else {
+      pair.push(key);
+      if (pair.length === 2) {
+        rows.push(pair);
+        pair = [];
+      }
+    }
+  }
+  if (pair.length) rows.push(pair);
+  return rows;
+}
+
 export function trackedMacroDefs(tracked: TrackedMacro[]): MacroDef[] {
   return MACROS.filter((m) => tracked.includes(m.key));
 }

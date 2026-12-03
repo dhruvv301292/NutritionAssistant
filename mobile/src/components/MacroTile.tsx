@@ -8,7 +8,7 @@ type Props = {
   macro: MacroDef;
   value: number;
   goal: number;
-  fullWidth?: boolean; // last tile of an odd count spans both columns
+  fullWidth?: boolean; // alone in its row (sodium, or a tile without a partner)
   onPress?: () => void;
   // Current time on Today; omitted for past days (skips time-based glows).
   now?: Date;
@@ -76,9 +76,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
-  // Two columns with a 10pt gap.
-  // Two per row: each grows to fill half the row minus the 10pt gap.
-  half: { flexGrow: 1, flexBasis: '40%' },
+  // Two per row: each takes half the row minus the 10pt gap.
+  half: { flex: 1 },
   full: { width: '100%' },
   dangerGlow: {
     borderRadius: radius.lg,

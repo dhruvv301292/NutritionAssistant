@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caloriesDanger, dangerKeys, newlyInDanger, overLimitWarning, tileDanger } from '../macros.ts';
+import { caloriesDanger, dangerKeys, newlyInDanger, overLimitWarning, tileDanger, tileRows } from '../macros.ts';
 
 const at = (h: number) => new Date(2026, 10, 30, h, 0);
 
@@ -66,4 +66,16 @@ test('danger keys cover calories and tracked limits', () => {
   const goals = { calorie_goal: 2000, protein_goal: 150, carb_goal: 250, fat_goal: 70, fiber_goal: 35, sodium_goal: 2000, tracked_macros: ['protein', 'sodium'] };
   const total = { calories: 2500, protein: 50, carbs: 0, fat: 999, fiber: 0, sodium: 2500 };
   assert.deepEqual(dangerKeys(total, goals as never, null).sort(), ['calories', 'sodium']);
+});
+
+test('tileRows pairs tiles in order, keeps sodium on its own row, and widens a tile left alone', () => {
+  assert.deepEqual(tileRows(['fiber', 'sodium', 'carbs', 'fat']), [['fiber'], ['sodium'], ['carbs', 'fat']]);
+  assert.deepEqual(tileRows(['protein', 'fiber', 'sodium', 'carbs', 'fat']), [
+    ['protein', 'fiber'],
+    ['sodium'],
+    ['carbs', 'fat'],
+  ]);
+  assert.deepEqual(tileRows(['protein', 'fiber', 'carbs']), [['protein', 'fiber'], ['carbs']]);
+  assert.deepEqual(tileRows(['sodium']), [['sodium']]);
+  assert.deepEqual(tileRows([]), []);
 });

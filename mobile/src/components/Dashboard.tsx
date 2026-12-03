@@ -5,7 +5,7 @@ import MacroTile from './MacroTile';
 import MealsBySlot from './MealsBySlot';
 import SummaryBars from './SummaryBars';
 import Collapsible from './Collapsible';
-import { CALORIES_MACRO, type CaloriesDef, type MacroDef, macroGoal, trackedMacroDefs } from '../macros';
+import { CALORIES_MACRO, type CaloriesDef, type MacroDef, macroGoal, tileRows, trackedMacroDefs } from '../macros';
 import type { DailySummary, Goals, Slot } from '../types/api';
 
 // Calories card, tracked-macro tiles and the day's meals by slot — shared by
@@ -49,16 +49,20 @@ export default function Dashboard({
           />
           {tracked.length > 0 && (
             <View style={styles.grid}>
-              {tracked.map((m, i) => (
-                <MacroTile
-                  key={m.key}
-                  macro={m}
-                  value={summary.total[m.key]}
-                  goal={macroGoal(m, goals)}
-                  fullWidth={tracked.length % 2 === 1 && i === tracked.length - 1}
-                  onPress={() => onOpenMacro(m)}
-                  now={now}
-                />
+              {tileRows(tracked.map((m) => m.key)).map((keys) => (
+                <View key={keys.join('-')} style={styles.row}>
+                  {keys.map((key) => tracked.find((m) => m.key === key)!).map((m, _, row) => (
+                    <MacroTile
+                      key={m.key}
+                      macro={m}
+                      value={summary.total[m.key]}
+                      goal={macroGoal(m, goals)}
+                      fullWidth={row.length === 1}
+                      onPress={() => onOpenMacro(m)}
+                      now={now}
+                    />
+                  ))}
+                </View>
               ))}
             </View>
           )}
@@ -78,5 +82,6 @@ export default function Dashboard({
 
 const styles = StyleSheet.create({
   // Same 10pt gap between columns and rows.
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
+  grid: { gap: 10, marginBottom: 10 },
+  row: { flexDirection: 'row', gap: 10 },
 });
