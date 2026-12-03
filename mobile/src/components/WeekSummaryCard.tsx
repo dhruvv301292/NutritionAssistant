@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-nativ
 import { Feather } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../theme';
 import { fmtNum } from '../macros';
-import type { WeekResult } from '../weekSummary';
+import type { EnergyBalance, WeekResult } from '../weekSummary';
 
 // The week strip's extension while it's long-pressed: the week's summary
 // (or a short message), drawn as a continuation of the strip just below it.
@@ -12,8 +12,11 @@ export default function WeekSummaryCard({
   state,
   weekLabel,
   dailyGoal,
+  balance,
 }: {
   state: 'loading' | WeekResult;
+  // Burned vs consumed from Health; null hides those lines.
+  balance: EnergyBalance | null;
   weekLabel: string;
   dailyGoal: number;
 }) {
@@ -47,6 +50,30 @@ export default function WeekSummaryCard({
             <Text style={styles.label}>Consumed</Text>
             <Text style={styles.value}>{fmtNum(state.eaten)} kcal</Text>
           </View>
+          {balance && (
+            <>
+              <View style={styles.line}>
+                <Text style={styles.label}>
+                  Burned
+                  {balance.days < balance.counted ? ` (${balance.days} of ${balance.counted} days)` : ''}
+                </Text>
+                <Text style={styles.value}>{fmtNum(balance.burned)} kcal</Text>
+              </View>
+              <View style={styles.line}>
+                <Text
+                  style={[
+                    styles.balance,
+                    { color: balance.kind === 'deficit' ? colors.accent2 : balance.kind === 'surplus' ? colors.accent : colors.ink },
+                  ]}
+                >
+                  {balance.kind === 'balanced'
+                    ? 'Balanced'
+                    : `${balance.kind === 'deficit' ? 'Deficit' : 'Surplus'} ${fmtNum(balance.difference)} kcal`}
+                </Text>
+                {balance.kind !== 'balanced' && <Text style={styles.label}>≈ {fmtNum(balance.perDay)} a day</Text>}
+              </View>
+            </>
+          )}
           <View style={styles.line}>
             <Text style={styles.label}>Goal</Text>
             <Text style={styles.value}>
@@ -99,6 +126,7 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.medium, fontSize: 14, color: colors.inkMuted },
   value: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
   verdictLine: { justifyContent: 'flex-start', alignItems: 'center', gap: 8, marginTop: 2 },
+  balance: { fontFamily: fonts.bold, fontSize: 15 },
   verdict: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink },
   message: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink, textAlign: 'center', paddingTop: 10 },
 });

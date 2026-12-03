@@ -48,3 +48,36 @@ export async function readFitnessGoalInputs(
   const buckets = days.map((d) => ({ startDate: d.startDate, kcal: d.sumQuantity?.quantity ?? 0 }));
   return { moveGoal, restingDailyTotals: restingDaysInWindow(buckets, windowStart, startOfToday) };
 }
+
+// Total calories burned (active + resting) per local date (YYYY-MM-DD) for
+// the given dates, from Health. Days without data are left out.
+export async function readDailyBurned(dates: string[]): Promise<Record<string, number>> {
+  if (dates.length === 0) return {};
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const HK = require('@kingstinct/react-native-healthkit') as typeof HealthKitTypes;
+  await HK.requestAuthorization({
+    toRead: ['HKQuantityTypeIdentifierActiveEnergyBurned', 'HKQuantityTypeIdentifierBasalEnergyBurned'],
+  });
+  const sorted = [...dates].sort();
+  const [fy, fm, fd] = sorted[0].split('-').map(Number);
+  const [ly, lm, ld] = sorted[sorted.length - 1].split('-').map(Number);
+  const start = new Date(fy, fm - 1, fd);
+  const end = new Date(ly, lm - 1, ld + 1);
+  const key = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  const totals: Record<string, number> = {};
+  for (const type of ['HKQuantityTypeIdentifierActiveEnergyBurned', 'HKQuantityTypeIdentifierBasalEnergyBurned'] as const) {
+    const buckets = await HK.queryStatisticsCollectionForQuantity(type, ['cumulativeSum'], start, { day: 1 }, {
+      filter: { date: { startDate: start, endDate: end, strictStartDate: true, strictEndDate: true } },
+      unit: 'kcal',
+    });
+    for (const b of buckets) {
+      if (!b.startDate) continue;
+      const k = key(new Date(b.startDate));
+      if (!dates.includes(k)) continue;
+      totals[k] = (totals[k] ?? 0) + (b.sumQuantity?.quantity ?? 0);
+    }
+  }
+  return totals;
+}

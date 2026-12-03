@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { weekDaysToCount, weekSummary, type DayIntake } from '../weekSummary.ts';
+import { energyBalance, weekDaysToCount, weekSummary, type DayIntake } from '../weekSummary.ts';
 
 const day = (d: number, calories: number, mealCount = calories > 0 ? 2 : 0): DayIntake =>
   ({ date: `2026-11-${String(d).padStart(2, '0')}`, calories, mealCount });
@@ -49,4 +49,32 @@ test('a goal of 0 never produces NaN', () => {
 test('only days before today count', () => {
   const week = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'];
   assert.deepEqual(weekDaysToCount(week, '2026-12-02'), ['2026-11-30', '2026-12-01']);
+});
+
+const intake = (d: number, calories: number, mealCount = 2) => ({ date: `2026-11-${d}`, calories, mealCount });
+
+test('deficit when more was burned than eaten, with a per-day average', () => {
+  const days = [intake(23, 1968), intake(24, 1968), intake(25, 1968), intake(26, 1968), intake(27, 1968), intake(28, 0, 0)];
+  const burned = { '2026-11-23': 2522, '2026-11-24': 2522, '2026-11-25': 2522, '2026-11-26': 2522, '2026-11-27': 2522, '2026-11-28': 2400 };
+  assert.deepEqual(energyBalance(days, burned), {
+    burned: 12610, consumed: 9840, days: 5, counted: 5, kind: 'deficit', difference: 2770, perDay: 554,
+  });
+});
+
+test('surplus and balanced', () => {
+  assert.equal(energyBalance([intake(23, 3000)], { '2026-11-23': 2500 })?.kind, 'surplus');
+  assert.equal(energyBalance([intake(23, 2480)], { '2026-11-23': 2500 })?.kind, 'balanced');
+});
+
+test('counted days without Health data stay out of the balance', () => {
+  const r = energyBalance([intake(23, 2000), intake(24, 5000)], { '2026-11-23': 2500 });
+  assert.equal(r?.days, 1);
+  assert.equal(r?.counted, 2);
+  assert.equal(r?.consumed, 2000);
+  assert.equal(r?.burned, 2500);
+});
+
+test('no Health data means no balance', () => {
+  assert.equal(energyBalance([intake(23, 2000)], {}), null);
+  assert.equal(energyBalance([intake(23, 2000)], { '2026-11-23': 0 }), null);
 });

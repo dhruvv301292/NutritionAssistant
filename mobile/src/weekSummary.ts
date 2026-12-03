@@ -44,3 +44,38 @@ export function weekSummary(days: DayIntake[], dailyGoal: number, isCurrentWeek:
     goal > 0 ? (percent <= ON_TRACK_PERCENT ? 'on-track' : eaten > goal ? 'over' : 'under') : eaten > 0 ? 'over' : 'on-track';
   return { kind: 'summary', counted: logged.length, total: days.length, eaten, goal, status, percent };
 }
+
+export type EnergyBalance = {
+  burned: number;
+  consumed: number;
+  // Logged days that also have Health data, out of the logged (counted) days.
+  days: number;
+  counted: number;
+  kind: 'deficit' | 'surplus' | 'balanced';
+  difference: number;
+  perDay: number;
+};
+
+// Within this many kcal either way counts as balanced.
+const BALANCED_KCAL = 50;
+
+// Burned vs consumed over the week's logged days that also have Health
+// data (active + resting kcal per date). Null when there's no Health data.
+export function energyBalance(days: DayIntake[], burnedByDate: Record<string, number>): EnergyBalance | null {
+  const logged = days.filter((d) => d.mealCount > 0);
+  const both = logged.filter((d) => (burnedByDate[d.date] ?? 0) > 0);
+  if (both.length === 0) return null;
+  const burned = Math.round(both.reduce((s, d) => s + burnedByDate[d.date], 0));
+  const consumed = Math.round(both.reduce((s, d) => s + d.calories, 0));
+  const diff = burned - consumed;
+  const kind = Math.abs(diff) <= BALANCED_KCAL ? 'balanced' : diff > 0 ? 'deficit' : 'surplus';
+  return {
+    burned,
+    consumed,
+    days: both.length,
+    counted: logged.length,
+    kind,
+    difference: Math.abs(diff),
+    perDay: Math.round(Math.abs(diff) / both.length),
+  };
+}

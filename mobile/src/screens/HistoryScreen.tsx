@@ -13,7 +13,8 @@ import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import WeekSummaryCard from '../components/WeekSummaryCard';
-import { weekDaysToCount, weekSummary, type DayIntake, type WeekResult } from '../weekSummary';
+import { energyBalance, weekDaysToCount, weekSummary, type DayIntake, type EnergyBalance, type WeekResult } from '../weekSummary';
+import { healthAvailable, readDailyBurned } from '../fitnessData';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
 import { dateKey, daySwipe, historyLastDay, historyRange, pageOfWeek, shiftSelection, startOfWeek, weekAtPage, weekDates, weekRangeLabel } from '../dateUtils';
@@ -211,7 +212,7 @@ export default function HistoryScreen({
 
   // Long-press on the week strip: summary of the week shown. Keyed by the
   // week's start so a result for a week swiped away is dropped.
-  const [weekCard, setWeekCard] = useState<{ week: string; state: 'loading' | WeekResult } | null>(null);
+  const [weekCard, setWeekCard] = useState<{ week: string; state: 'loading' | WeekResult; balance?: EnergyBalance | null } | null>(null);
   const shownWeekRef = useRef('');
   shownWeekRef.current = dateKey(weekStart);
   const closeWeekCard = useCallback(() => setWeekCard(null), []);
@@ -230,16 +231,24 @@ export default function HistoryScreen({
     const current = isCurrentWeek;
     const dailyGoal = goals.calorie_goal;
     setWeekCard({ week, state: 'loading' });
-    Promise.all(
-      dates.map(async (d): Promise<DayIntake> => {
-        const s = cacheRef.current.get(d) ?? (await dailySummary(d));
-        cacheRef.current.set(d, s);
-        return { date: d, calories: s.total.calories, mealCount: s.meals.length };
-      })
-    )
-      .then((days) => {
+    // Calories burned come from Health alongside; any Health failure just
+    // hides the burned/balance lines.
+    const burned = healthAvailable() ? readDailyBurned(dates).catch(() => ({})) : Promise.resolve({});
+    Promise.all([
+      Promise.all(
+        dates.map(async (d): Promise<DayIntake> => {
+          const s = cacheRef.current.get(d) ?? (await dailySummary(d));
+          cacheRef.current.set(d, s);
+          return { date: d, calories: s.total.calories, mealCount: s.meals.length };
+        })
+      ),
+      burned,
+    ])
+      .then(([days, burnedByDate]) => {
         if (shownWeekRef.current !== week) return;
-        setWeekCard((c) => (c && c.week === week ? { week, state: weekSummary(days, dailyGoal, current) } : c));
+        const state = weekSummary(days, dailyGoal, current);
+        const balance = state.kind === 'summary' ? energyBalance(days, burnedByDate) : null;
+        setWeekCard((c) => (c && c.week === week ? { week, state, balance } : c));
       })
       .catch(() => {
         setWeekCard((c) =>
@@ -394,6 +403,7 @@ export default function HistoryScreen({
           {weekCard && (
             <WeekSummaryCard
               state={weekCard.state}
+              balance={weekCard.balance ?? null}
               weekLabel={weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
               dailyGoal={goals?.calorie_goal ?? 0}
             />
