@@ -14,7 +14,7 @@ import { dangerKeys, newlyInDanger, type CaloriesDef, type MacroDef } from '../m
 import { haptics } from '../haptics';
 import { colors, fonts, radius } from '../theme';
 import { dateKey, formatDateLabel } from '../dateUtils';
-import type { DailySummary, Goals } from '../types/api';
+import type { DailySummary, Goals, Slot } from '../types/api';
 
 export default function TodayScreen({ focused }: { focused: boolean }) {
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -23,6 +23,8 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetMode, setSheetMode] = useState<InputMode>('keyboard');
+  // Slot to start on when opened from an empty slot (else the time of day).
+  const [sheetSlot, setSheetSlot] = useState<Slot | undefined>(undefined);
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
 
   // Danger glows seen on the last load, to buzz when a log adds a new one.
@@ -44,8 +46,9 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
 
   useEffect(() => { if (focused) load(); }, [focused, load]);
 
-  function openSheet(mode: InputMode) {
+  function openSheet(mode: InputMode, slot?: Slot) {
     setSheetMode(mode);
+    setSheetSlot(slot);
     setSheetOpen(true);
   }
 
@@ -62,7 +65,14 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
             </Pressable>
           )}
           {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
-          {summary && goals && <Dashboard summary={summary} goals={goals} onOpenMacro={setActiveMacro} onChanged={load} now={now} />}
+          {summary && goals && <Dashboard
+              summary={summary}
+              goals={goals}
+              onOpenMacro={setActiveMacro}
+              onChanged={load}
+              now={now}
+              onAddToSlot={(slot) => openSheet('keyboard', slot)}
+            />}
         </ScrollView>
 
         <FadingHeader onHeight={setHeaderHeight}>
@@ -80,6 +90,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
           onMealSaved={load}
           trackedMacros={goals?.tracked_macros ?? []}
           mode={sheetMode}
+          forSlot={sheetSlot}
         />
 
         {summary && activeMacro && (
