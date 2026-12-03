@@ -49,6 +49,8 @@ const NO_LABEL = "Couldn't read a nutrition label in that photo";
 
 type Photo = { base64: string; uri: string };
 
+const EMPTY_PROMPT_AFTER_LOG = 'Anything else?';
+
 export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode, forDate, forSlot }: Props) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
@@ -407,6 +409,9 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     })
   ).current;
 
+  // The last meal is logged: the empty field asks for more instead.
+  const afterLogged = meals.length > 0 && meals[meals.length - 1].saved && !pendingPhoto;
+
   const canSendTyped = draftText.trim().length > 0 && !sending;
 
   return (
@@ -550,11 +555,11 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               {bottom === 'idle' && <Text style={[styles.big, styles.prompt]}>How much did you have?</Text>}
             </View>
           )}
-          {/* After a meal is logged, invite another one; tapping opens the keyboard. */}
-          {meals.length > 0 && meals[meals.length - 1].saved && bottom === 'idle' && !sending && !pendingPhoto && (
-            <Pressable onPress={startKeyboard} accessibilityRole="button" accessibilityLabel="Add more" style={styles.addMore}>
-              <Feather name="plus-circle" size={18} color={colors.text} />
-              <Text style={styles.addMoreText}>Anything else? Tap to add more</Text>
+          {/* After a meal is logged, the same faint prompt as the empty field
+              invites another one; tapping it opens the keyboard there. */}
+          {afterLogged && bottom === 'idle' && !sending && (
+            <Pressable onPress={startKeyboard} haptic={false} accessibilityRole="button" accessibilityLabel="Add more">
+              <Text style={[styles.big, { color: colors.textFaint }]}>{EMPTY_PROMPT_AFTER_LOG}</Text>
             </Pressable>
           )}
           {sending && <ActivityIndicator color={colors.text} style={styles.spinner} />}
@@ -569,7 +574,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               onBlur={() => {
                 if (!draftText.trim() && bottomRef.current === 'keyboard') setBottom('idle');
               }}
-              placeholder={pendingPhoto ? 'How much did you have?' : 'What did you eat?'}
+              placeholder={pendingPhoto ? 'How much did you have?' : afterLogged ? EMPTY_PROMPT_AFTER_LOG : 'What did you eat?'}
               placeholderTextColor={colors.textFaint}
               accessibilityLabel="Describe what you ate"
               multiline
@@ -578,7 +583,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             />
           )}
           {bottom === 'mic' && (
-            <Text style={[styles.big, !transcript && { color: colors.textFaint }]}>{transcript || (pendingPhoto ? 'How much did you have?' : 'What did you eat?')}</Text>
+            <Text style={[styles.big, !transcript && { color: colors.textFaint }]}>{transcript || (pendingPhoto ? 'How much did you have?' : afterLogged ? EMPTY_PROMPT_AFTER_LOG : 'What did you eat?')}</Text>
           )}
         </ScrollView>
 
@@ -654,17 +659,6 @@ const styles = StyleSheet.create({
   headerSub: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.accent, marginTop: 2 },
   slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
   usual: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
-  addMore: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-  },
-  addMoreText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   usualTitle: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   usualList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   usualChip: {
