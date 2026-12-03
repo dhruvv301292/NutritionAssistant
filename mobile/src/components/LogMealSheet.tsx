@@ -383,7 +383,14 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   closeRef.current = handleClose;
   const sheetPan = useRef(
     PanResponder.create({
+      // Claim touches that start on the handle or title right away (nothing
+      // else would, and iOS then never offers the later moves); buttons in
+      // the area still take their own taps first.
+      onStartShouldSetPanResponder: () => true,
+      // A downward pull that starts on a chip or the close button is taken
+      // over once it's clearly a drag.
       onMoveShouldSetPanResponderCapture: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => dragY.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_, g) => {
         if (g.dy > 120 || g.vy > 0.8) {
@@ -409,7 +416,9 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       <Pressable style={styles.backdrop} onPress={handleClose} />
       <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]}>
         <View {...sheetPan.panHandlers}>
-        <View style={styles.grabber} />
+        <View style={styles.grabberArea}>
+          <View style={styles.grabber} />
+        </View>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>Log a meal</Text>
@@ -619,14 +628,9 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: colors.backdrop },
-  grabber: {
-    alignSelf: 'center',
-    width: 38,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.surfaceRaised,
-    marginTop: 8,
-  },
+  // Taller touch area around the small handle bar.
+  grabberArea: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
+  grabber: { width: 38, height: 5, borderRadius: 3, backgroundColor: colors.surfaceRaised },
   sheet: {
     position: 'absolute',
     left: 0,
@@ -641,7 +645,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
+    paddingTop: 2,
     paddingRight: 16,
     paddingBottom: 12,
     paddingLeft: 20,
