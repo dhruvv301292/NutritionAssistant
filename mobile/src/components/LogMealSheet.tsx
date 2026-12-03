@@ -6,7 +6,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { chatLabel, chatMeal, dailySummary, getSuggestions, NoLabelError, saveMeal } from '../api/client';
-import { inPairs, isSuggested, loggedInSlot, toggleSuggestion } from '../suggestions';
+import { isSuggested, loggedInSlot, toggleSuggestion } from '../suggestions';
 import { PhotoPermissionDenied, pickLabelPhoto } from '../labelPhoto';
 import { colors, fonts, radius } from '../theme';
 import { SLOT_LABEL, SLOT_ORDER, suggestedSlot } from '../slots';
@@ -14,6 +14,7 @@ import { backdatedLoggedAt, dateKey, loggingForLabel } from '../dateUtils';
 import type { Candidate, Food, MealLog, Slot, Suggestion, SuggestionsResponse, TrackedMacro } from '../types/api';
 import NutritionTags from './NutritionTags';
 import MealResultCard from './MealResultCard';
+import UsualChips from './UsualChips';
 import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
 import { currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
@@ -472,9 +473,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             <Text style={styles.usualTitle}>Already logged for {SLOT_LABEL[slot].toLowerCase()}</Text>
             {loggedForSlot.map((m, i) => (
               <View key={i} style={styles.loggedRow}>
-                <Text style={styles.loggedText} numberOfLines={1}>
-                  <Text style={styles.loggedTitle}>{m.title}</Text>
-                  {m.foods ? <Text style={styles.loggedFoods}>{'  '}{m.foods}</Text> : null}
+                <Text style={[styles.loggedText, styles.loggedTitle]} numberOfLines={1}>
+                  {m.title}
                 </Text>
                 <Text style={styles.loggedKcal}>{m.calories} kcal</Text>
               </View>
@@ -482,32 +482,17 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
           </View>
         )}
 
+        {loggedForSlot.length > 0 && usualForSlot.length > 0 && <View style={styles.divider} />}
+
         {usualForSlot.length > 0 && (
           <View style={styles.usual}>
             <Text style={styles.usualTitle}>Your usual {SLOT_LABEL[slot].toLowerCase()}</Text>
-            {inPairs(usualForSlot).map((pair, ri) => (
-            <View key={ri} style={styles.usualList}>
-              {pair.map((s) => {
-                const on = isSuggested(activeRows, s.food.id);
-                return (
-                  <Pressable
-                    key={s.food.id}
-                    onPress={() => toggleUsual(s)}
-                    haptic="select"
-                    disabled={usualLocked}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on, disabled: usualLocked }}
-                    style={[styles.usualChip, on && styles.usualChipOn, usualLocked && { opacity: 0.5 }]}
-                  >
-                    <Feather name={on ? 'check-square' : 'square'} size={15} color={on ? colors.ink : colors.textMuted} />
-                    <Text style={[styles.usualText, on && styles.usualTextOn]} numberOfLines={1}>
-                      {s.food.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            ))}
+            <UsualChips
+              items={usualForSlot}
+              isOn={(id) => isSuggested(activeRows, id)}
+              locked={usualLocked}
+              onToggle={toggleUsual}
+            />
           </View>
         )}
 
@@ -693,26 +678,11 @@ const styles = StyleSheet.create({
   slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
   usual: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
   usualTitle: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
-  // Up to two usual foods per row; a long name shrinks (with …) to share.
-  usualList: { flexDirection: 'row', gap: 6 },
   loggedRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   loggedText: { flex: 1 },
   loggedTitle: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
-  loggedFoods: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.textFaint, marginHorizontal: 16, marginBottom: 12 },
   loggedKcal: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
-  usualChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-  },
-  usualChipOn: { backgroundColor: colors.white },
-  usualText: { flexShrink: 1, fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
-  usualTextOn: { color: colors.ink },
   slotChip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
   slotChipActive: { backgroundColor: colors.white },
   slotChipText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },

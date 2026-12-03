@@ -18,26 +18,29 @@ export function toggleSuggestion(rows: ResultRow[], s: Suggestion): ResultRow[] 
   ];
 }
 
-// Usual foods are shown at most two to a row.
-export function inPairs<T>(xs: T[]): T[][] {
-  const rows: T[][] = [];
-  for (let i = 0; i < xs.length; i += 2) rows.push(xs.slice(i, i + 2));
+// Usual foods sit at most two to a row, and only when both fit at full
+// width (names are never cut short). Takes each chip's natural width and
+// the row width; returns the chips' indexes per row.
+export function packRows(widths: number[], rowWidth: number, gap: number): number[][] {
+  const rows: number[][] = [];
+  for (let i = 0; i < widths.length; i++) {
+    const last = rows[rows.length - 1];
+    if (last && last.length === 1 && widths[last[0]] + gap + widths[i] <= rowWidth) last.push(i);
+    else rows.push([i]);
+  }
   return rows;
 }
 
-export type LoggedLine = { title: string; foods: string; calories: number };
+export type LoggedLine = { title: string; calories: number };
 
 // Meals already logged in this slot (so the user doesn't log them twice):
-// the title (or the food, for an untitled single item), the foods in it
-// when that adds anything, and the calories.
+// the title (or the foods, when untitled) and the calories.
 export function loggedInSlot(meals: MealLog[], slot: Slot): LoggedLine[] {
   return meals
     .filter((m) => m.slot === slot)
     .map((m) => {
       const names = m.items.map((i) => i.food?.name ?? `food #${i.food_id}`);
       const calories = Math.round(m.items.reduce((s, i) => s + (i.nutrition?.calories ?? 0), 0));
-      const title = m.title || names.join(', ');
-      const foods = m.title && names.length > 1 ? names.join(', ') : '';
-      return { title, foods, calories };
+      return { title: m.title || names.join(', '), calories };
     });
 }
