@@ -18,7 +18,7 @@ import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
 import { currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
 import { createInFlight } from '../inFlight';
-import { appendRows, applyEditReply, dropLastMessage, type MealDraft, type MealMessage } from '../mealDraft';
+import { appendRows, applyEditReply, dropLastMessage, removeRow, type MealDraft, type MealMessage } from '../mealDraft';
 import { SheetCloseButton } from './AccountButton';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
@@ -476,7 +476,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   saving={meal.saving || sending}
                   onEditQuantity={(r) => setEditing({ meal: mi, key: r.key, kind: 'quantity' })}
                   onEditValues={(r) => setEditing({ meal: mi, key: r.key, kind: 'values' })}
-                  onRemove={(r) => updateMeal(mi, (m) => ({ ...m, rows: m.rows.filter((x) => x.key !== r.key) }))}
+                  onRemove={(r) => setMeals((prev) => removeRow(prev, mi, r.key))}
                   onPickCandidate={(r: ResultRow, c: Candidate) => updateRow(mi, r.key, (row) => pickCandidate(row, c))}
                   onLog={() => handleLogMeal(mi)}
                 />

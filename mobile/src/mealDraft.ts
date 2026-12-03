@@ -42,3 +42,13 @@ export function dropLastMessage(meals: MealDraft[], index: number): MealDraft[] 
     return messages.length === 0 && !m.started ? [] : [{ ...m, messages }];
   });
 }
+
+// Removes a row from meal `index`; removing its last row removes the whole
+// meal (card and the messages that built it).
+export function removeRow(meals: MealDraft[], index: number, key: string): MealDraft[] {
+  return meals.flatMap((m, i) => {
+    if (i !== index) return [m];
+    const rows = m.rows.filter((r) => r.key !== key);
+    return rows.length === 0 ? [] : [{ ...m, rows }];
+  });
+}
