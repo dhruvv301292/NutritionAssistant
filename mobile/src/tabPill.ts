@@ -11,3 +11,11 @@ export function tabPill(
   const width = (barWidth - padding * 2 - gap * (tabs - 1)) / tabs;
   return { width, x: progress * (width + gap) };
 }
+
+// Pager position while the pill is dragged: `start` is where the drag began,
+// `dx` the finger's travel and `step` the distance between two tabs' pills.
+// Clamped to the first and last tab.
+export function dragPosition(start: number, dx: number, step: number, last: number): number {
+  if (step <= 0) return start;
+  return Math.min(last, Math.max(0, start + dx / step));
+}

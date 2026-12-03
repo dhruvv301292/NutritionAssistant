@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
 import Pressable from './src/components/HapticPressable';
 import { haptics } from './src/haptics';
 import PagerView from 'react-native-pager-view';
@@ -18,7 +18,7 @@ import TodayScreen from './src/screens/TodayScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import GoalsScreen from './src/screens/GoalsScreen';
 import LoginScreen from './src/screens/LoginScreen';
-import { tabPill } from './src/tabPill';
+import { dragPosition, tabPill } from './src/tabPill';
 import { TabBarSpaceContext } from './src/tabBarSpace';
 import { GlassFill } from './src/components/Glass';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
@@ -33,24 +33,32 @@ const INITIAL_PAGE = 1; // Today
 
 const TAB_PADDING = 5;
 const TAB_GAP = 4;
+// A light wash so the selected tab's glass stands out from the bar's.
+const PILL_TINT = 'rgba(255,255,255,0.18)';
 
-// The white pill slides under the tabs, following the pager while swiping;
-// a tab's icon and label turn dark once the pill is more than halfway onto it.
+// The glass pill slides under the tabs, following the pager while swiping.
+// It can also be dragged along the bar: it lifts, follows the finger, and
+// on release settles on the nearest tab, which then opens.
 function TabBar({
   progress,
   onSelect,
   onHeight,
+  pagerDriven,
 }: {
   progress: Animated.Value;
-  onSelect: (i: number) => void;
+  onSelect: (i: number, instant?: boolean) => void;
   onHeight: (h: number) => void;
+  // Off while the pill is dragged or settling, so pager events don't fight it.
+  pagerDriven: { current: boolean };
 }) {
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
   const [highlighted, setHighlighted] = useState(INITIAL_PAGE);
+  const highlightedRef = useRef(INITIAL_PAGE);
   useEffect(() => {
     const id = progress.addListener(({ value }) => {
       const nearest = Math.round(value);
+      highlightedRef.current = nearest;
       setHighlighted((prev) => (prev === nearest ? prev : nearest));
     });
     return () => progress.removeListener(id);
@@ -58,11 +66,53 @@ function TabBar({
 
   const last = PAGES.length - 1;
   const pill = tabPill(0, barWidth, PAGES.length, TAB_PADDING, TAB_GAP);
+  const step = tabPill(1, barWidth, PAGES.length, TAB_PADDING, TAB_GAP).x;
   const translateX = progress.interpolate({
     inputRange: [0, last],
     outputRange: [0, tabPill(last, barWidth, PAGES.length, TAB_PADDING, TAB_GAP).x],
     extrapolate: 'clamp',
   });
+
+  const lift = useRef(new Animated.Value(1)).current;
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const dragStart = useRef(0);
+  const dragTab = useRef(0);
+  const drag = useRef(
+    PanResponder.create({
+      // Taps stay with the tab buttons; a sideways move takes over as a drag.
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        pagerDriven.current = false;
+        progress.stopAnimation((value) => {
+          dragStart.current = value;
+        });
+        dragTab.current = highlightedRef.current;
+        Animated.spring(lift, { toValue: 1.12, useNativeDriver: false, speed: 30, bounciness: 6 }).start();
+      },
+      onPanResponderMove: (_, g) => {
+        const position = dragPosition(dragStart.current, g.dx, stepRef.current, PAGES.length - 1);
+        progress.setValue(position);
+        const nearest = Math.round(position);
+        if (nearest !== dragTab.current) {
+          dragTab.current = nearest;
+          haptics.tick();
+        }
+      },
+      onPanResponderRelease: () => settle(),
+      onPanResponderTerminate: () => settle(),
+    })
+  ).current;
+
+  function settle() {
+    const target = dragTab.current;
+    Animated.spring(lift, { toValue: 1, useNativeDriver: false, speed: 30, bounciness: 6 }).start();
+    Animated.spring(progress, { toValue: target, useNativeDriver: false, speed: 20, bounciness: 4 }).start(() => {
+      pagerDriven.current = true;
+    });
+    onSelect(target, true);
+  }
 
   return (
     <View
@@ -70,17 +120,19 @@ function TabBar({
       style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
       onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
     >
-      <View style={styles.tabBar} onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
+      <View style={styles.tabBar} onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)} {...drag.panHandlers}>
         <GlassFill fallback={colors.surface} borderRadius={999} />
         {barWidth > 0 && (
           <Animated.View
             pointerEvents="none"
-            style={[styles.tabPill, { width: pill.width, transform: [{ translateX }] }]}
-          />
+            style={[styles.tabPill, { width: pill.width, transform: [{ translateX }, { scale: lift }] }]}
+          >
+            <GlassFill fallback={colors.surfaceRaised} tint={PILL_TINT} borderRadius={999} />
+          </Animated.View>
         )}
         {PAGES.map((page, i) => {
           const active = i === highlighted;
-          const color = active ? colors.ink : colors.textMuted;
+          const color = active ? colors.text : colors.textMuted;
           return (
             <Pressable
               key={page.key}
@@ -110,8 +162,13 @@ function MainTabs() {
   const progress = useRef(new Animated.Value(INITIAL_PAGE)).current;
   const pagerRef = useRef<PagerView>(null);
 
-  function selectPage(i: number) {
-    pagerRef.current?.setPage(i);
+  // False while the tab bar's pill is being dragged or settling; it drives
+  // `progress` itself then.
+  const pagerDriven = useRef(true);
+
+  function selectPage(i: number, instant?: boolean) {
+    if (instant) pagerRef.current?.setPageWithoutAnimation(i);
+    else pagerRef.current?.setPage(i);
   }
 
   // History locks the pager's swiping (it uses horizontal swipes to change
@@ -131,9 +188,12 @@ function MainTabs() {
           ref={pagerRef}
           style={{ flex: 1 }}
           initialPage={INITIAL_PAGE}
-          onPageScroll={(e) => progress.setValue(e.nativeEvent.position + e.nativeEvent.offset)}
+          onPageScroll={(e) => {
+            if (pagerDriven.current) progress.setValue(e.nativeEvent.position + e.nativeEvent.offset);
+          }}
           onPageSelected={(e) => {
-            if (e.nativeEvent.position !== activeIndex) haptics.tick();
+            // A dragged pill already ticked as it crossed each tab.
+            if (e.nativeEvent.position !== activeIndex && pagerDriven.current) haptics.tick();
             setActiveIndex(e.nativeEvent.position);
             setHandingOver(false);
           }}
@@ -151,7 +211,7 @@ function MainTabs() {
             </View>
           ))}
         </PagerView>
-        <TabBar progress={progress} onSelect={selectPage} onHeight={setTabBarSpace} />
+        <TabBar progress={progress} onSelect={selectPage} onHeight={setTabBarSpace} pagerDriven={pagerDriven} />
       </View>
     </TabBarSpaceContext.Provider>
   );
@@ -213,7 +273,6 @@ const styles = StyleSheet.create({
     bottom: TAB_PADDING,
     left: TAB_PADDING,
     borderRadius: 999,
-    backgroundColor: colors.white,
   },
   tabLabel: { fontFamily: fonts.semiBold, fontSize: 11 },
 });
