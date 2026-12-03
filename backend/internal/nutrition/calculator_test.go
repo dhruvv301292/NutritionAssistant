@@ -31,7 +31,7 @@ func TestCalculateNutrition_ConvertsOuncesBeforeScaling(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	wantGrams := 8 * gramsPerOunce
+	wantGrams := 8 * gramsPer["oz"]
 	wantCalories := (145.0 / 112.0) * wantGrams
 	if diff := got.Calories - wantCalories; diff > 1e-9 || diff < -1e-9 {
 		t.Errorf("calories: got %v, want %v", got.Calories, wantCalories)

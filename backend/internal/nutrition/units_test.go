@@ -39,9 +39,46 @@ func TestToBasis_OuncesForSolid(t *testing.T) {
 	}
 }
 
-func TestToBasis_OuncesForLiquidErrors(t *testing.T) {
-	if _, err := ToBasis(8, "oz", liquid()); !errors.Is(err, ErrUnitMismatch) {
-		t.Errorf("err = %v, want ErrUnitMismatch", err)
+func TestToBasis_OuncesForLiquidAreFluidOunces(t *testing.T) {
+	// The "20oz ube latte" that used to fail.
+	if got := mustBasis(t, 20, "oz", liquid()); !approx(got, 591.47) {
+		t.Errorf("got %v, want 591.47", got)
+	}
+}
+
+func TestToBasis_EverydayUnits(t *testing.T) {
+	cases := []struct {
+		q    float64
+		unit string
+		food Food
+		want float64
+	}{
+		{0.5, "l", liquid(), 500},
+		{2, "tbsp", liquid(), 29.5736},
+		{3, "tsp", liquid(), 14.78676},
+		{1.5, "cup", liquid(), 354.882},
+		{1.2, "kg", solid(), 1200},
+		{2, "lb", solid(), 907.184},
+	}
+	for _, c := range cases {
+		if got := mustBasis(t, c.q, c.unit, c.food); !approx(got, c.want) {
+			t.Errorf("%v %s: got %v, want %v", c.q, c.unit, got, c.want)
+		}
+	}
+}
+
+func TestToBasis_WrongKindOfUnitErrors(t *testing.T) {
+	cases := []struct {
+		unit string
+		food Food
+	}{
+		{"l", solid()}, {"tsp", solid()}, {"tbsp", solid()}, {"cup", solid()},
+		{"kg", liquid()}, {"lb", liquid()},
+	}
+	for _, c := range cases {
+		if _, err := ToBasis(1, c.unit, c.food); !errors.Is(err, ErrUnitMismatch) {
+			t.Errorf("%s on a %s food: got %v, want ErrUnitMismatch", c.unit, c.food.Unit, err)
+		}
 	}
 }
 
