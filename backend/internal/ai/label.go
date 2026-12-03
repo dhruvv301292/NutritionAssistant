@@ -39,7 +39,13 @@ type labelInput struct {
 
 var (
 	labelBases = map[string]bool{"serving": true, "piece": true, "100": true}
-	labelUnits = map[string]bool{"g": true, "ml": true, "oz": true, "count": true, "serving": true, "pack": true}
+	labelUnits = func() map[string]bool {
+		m := map[string]bool{"pack": true}
+		for _, u := range ParseUnits {
+			m[u] = true
+		}
+		return m
+	}()
 	labelForms = map[string]bool{nutrition.FormSolid: true, nutrition.FormLiquid: true}
 )
 
@@ -71,8 +77,8 @@ func (c *Client) ReadLabel(ctx context.Context, image []byte, mediaType, amountT
 			"pieces_per_pack":      optNum("pieces in the pack if printed (e.g. 内容量 3枚 → 3)"),
 			"pack_size":            optNum("g or ml of the whole pack if printed"),
 			"amount_quantity":      num("how much the user had, read from their amount text"),
-			"amount_unit": map[string]any{"type": "string", "enum": []string{"g", "ml", "oz", "count", "serving", "pack"},
-				"description": "unit of amount_quantity. A bare number on a per-piece label means count; 'half the box' is 0.5 pack; 'a serving' is 1 serving"},
+			"amount_unit": map[string]any{"type": "string", "enum": append(append([]string{}, ParseUnits...), "pack"),
+				"description": "unit of amount_quantity, as the user said it (oz on a drink means fluid ounces). A bare number on a per-piece label means count; 'half the box' is 0.5 pack; 'a serving' is 1 serving"},
 		},
 		Required: []string{"found", "name", "form", "basis", "basis_size", "basis_size_estimated", "calories", "protein", "carbs", "fat",
 			"fiber", "sodium_mg", "salt_g", "pieces_per_pack", "pack_size", "amount_quantity", "amount_unit"},

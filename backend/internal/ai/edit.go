@@ -37,8 +37,8 @@ func (c *Client) EditMeal(ctx context.Context, text string, current []CurrentIte
 			"update the amount of an existing row, or remove a row. Never list rows the user " +
 			"didn't mention. Refs must be copied from the current items. If the user says it was " +
 			"a different food (\"it was diet coke, not regular\"), remove the old row and add the " +
-			"new food. Amounts use the same units as adding a food; for an update given by size " +
-			"or weight, use the row's own unit (g or ml). Never compute nutrition. " +
+			"new food. Amounts use the same units as adding a food: keep the unit the user said " +
+			"(the app converts it). Never compute nutrition. " +
 			"If the message asks for nothing you can do, return an empty list.",
 	}
 	system.CacheControl = anthropic.NewCacheControlEphemeralParam()
