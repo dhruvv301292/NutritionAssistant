@@ -196,21 +196,21 @@ func withBrand(estimate NutritionEstimate, brand string) NutritionEstimate {
 	return estimate
 }
 
-// GenerateMealTitle comes up with a short, fun name for a logged meal based
-// on its ingredient list (e.g. "diet coke, whey protein powder" -> "Whey
-// Coke Float"). Purely cosmetic — never affects matching, calculation, or
+// GenerateMealTitle comes up with a short, plain name for a logged meal
+// based on its ingredient list (e.g. "chicken thigh, white rice, broccoli"
+// -> "Chicken, Rice & Broccoli"). Purely cosmetic — never affects matching, calculation, or
 // anything else in the nutrition pipeline — so a forced-schema Haiku call
 // is enough, same tier as VerifyBrandMatch.
 func (c *Client) GenerateMealTitle(ctx context.Context, ingredients []string) (string, error) {
 	tool := anthropic.ToolUnionParamOfTool(anthropic.ToolInputSchemaParam{
 		Properties: map[string]any{
-			"title": map[string]any{"type": "string", "description": "a short, fun, punny title (2-5 words) for a meal made of these ingredients — playful, not literal, no quotes around it"},
+			"title": map[string]any{"type": "string", "description": "a short, plain, descriptive title (2-5 words) naming the main foods in this meal, e.g. 'Chicken, Rice & Broccoli' or 'Greek Yogurt Bowl' — no puns, jokes or adjectives, no quotes around it"},
 		},
 		Required: []string{"title"},
 	}, generateMealTitleToolName)
 
 	prompt := "Ingredients: " + strings.Join(ingredients, ", ") +
-		"\n\nCome up with a short, fun title for this meal."
+		"\n\nName this meal simply by its main foods."
 
 	message, err := c.anthropic.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:      anthropic.ModelClaudeHaiku4_5,

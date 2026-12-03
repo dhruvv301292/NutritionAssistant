@@ -82,3 +82,24 @@ func TestLive_ReadLabelMatcha(t *testing.T) {
 	}
 }
 
+
+func TestLive_MealTitlePlain(t *testing.T) {
+	if os.Getenv("AI_LIVE_TEST") != "1" || os.Getenv("ANTHROPIC_API_KEY") == "" {
+		t.Skip("set AI_LIVE_TEST=1 and ANTHROPIC_API_KEY to run")
+	}
+	c := NewClient()
+	for _, ingredients := range [][]string{
+		{"diet coke", "whey protein powder"},
+		{"chicken thigh", "white rice", "broccoli"},
+		{"greek yogurt", "grapes", "whey protein powder"},
+	} {
+		title, err := c.GenerateMealTitle(context.Background(), ingredients)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%v -> %q", ingredients, title)
+		if n := len(strings.Fields(title)); n < 1 || n > 6 {
+			t.Errorf("title %q has %d words", title, n)
+		}
+	}
+}
