@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -100,6 +101,33 @@ func TestLive_MealTitlePlain(t *testing.T) {
 		t.Logf("%v -> %q", ingredients, title)
 		if n := len(strings.Fields(title)); n < 1 || n > 6 {
 			t.Errorf("title %q has %d words", title, n)
+		}
+	}
+}
+
+func TestLive_ParseKeepsEverydayUnits(t *testing.T) {
+	if os.Getenv("AI_LIVE_TEST") != "1" || os.Getenv("ANTHROPIC_API_KEY") == "" {
+		t.Skip("set AI_LIVE_TEST=1 and ANTHROPIC_API_KEY to run")
+	}
+	c := NewClient()
+	parsed, err := c.ParseMeal(context.Background(), "20oz ube latte, half a liter of water, 2 tbsp olive oil, 2 tbsp peanut butter and 3 tbsp milk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"latte": "oz", "water": "l", "olive": "tbsp", "peanut": "tbsp", "milk": "tbsp"}
+	for _, it := range parsed.Items {
+		g := "nil"
+		if it.VolumeInG != nil {
+			g = fmt.Sprint(*it.VolumeInG)
+		}
+		t.Logf("%s: %v %s (≈ %s g)", it.Name, it.Quantity, it.Unit, g)
+		for k, u := range want {
+			if strings.Contains(strings.ToLower(it.Name), k) && it.Unit != u {
+				t.Errorf("%s: unit %q, want %q", it.Name, it.Unit, u)
+			}
+		}
+		if (strings.Contains(it.Name, "peanut") || strings.Contains(it.Name, "olive")) && (it.VolumeInG == nil || *it.VolumeInG <= 0) {
+			t.Errorf("%s: no gram estimate for a volume", it.Name)
 		}
 	}
 }

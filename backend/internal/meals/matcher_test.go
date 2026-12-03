@@ -418,3 +418,21 @@ func TestMatcher_OwnFoodFarBehindDoesNotWin(t *testing.T) {
 		t.Errorf("matched %+v, want shared 21 (own food is a much worse match)", r.MatchedFood)
 	}
 }
+
+func TestConvert_VolumeOfASolidUsesTheGramEstimate(t *testing.T) {
+	pb := nutrition.Food{Form: nutrition.FormSolid, Unit: nutrition.UnitG, UnitQuantity: 100, Calories: 588}
+	g := 32.0
+	q, n, err := convert(pb, ItemRequest{Quantity: 2, Unit: "tbsp", EstimatedGrams: &g})
+	if err != nil || q != 32 || n.Calories < 188 || n.Calories > 189 {
+		t.Fatalf("got q=%v kcal=%v err=%v, want 32 g", q, n.Calories, err)
+	}
+	// No estimate: still a unit mismatch (the card asks for the amount).
+	if _, _, err := convert(pb, ItemRequest{Quantity: 2, Unit: "tbsp"}); !errors.Is(err, nutrition.ErrUnitMismatch) {
+		t.Fatalf("err = %v, want ErrUnitMismatch", err)
+	}
+	// A drink uses the volume itself, not the estimate.
+	milk := nutrition.Food{Form: nutrition.FormLiquid, Unit: nutrition.UnitML, UnitQuantity: 100}
+	if q, _, _ := convert(milk, ItemRequest{Quantity: 2, Unit: "tbsp", EstimatedGrams: &g}); q < 29.57 || q > 29.58 {
+		t.Fatalf("milk: got %v ml, want 29.57", q)
+	}
+}

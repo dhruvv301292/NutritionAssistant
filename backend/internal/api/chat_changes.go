@@ -28,5 +28,5 @@ func splitChanges(changes []ai.MealChange, current []ai.CurrentItem) (edits []ai
 }
 
 func toItemRequest(p ai.ParsedItem) meals.ItemRequest {
-	return meals.ItemRequest{FoodName: p.Name, Quantity: p.Quantity, Unit: p.Unit, Preparation: p.Preparation, Brand: p.Brand}
+	return meals.ItemRequest{FoodName: p.Name, Quantity: p.Quantity, Unit: p.Unit, Preparation: p.Preparation, Brand: p.Brand, EstimatedGrams: p.VolumeInG}
 }

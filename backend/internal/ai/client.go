@@ -45,7 +45,7 @@ func (c *Client) ParseMeal(ctx context.Context, text string) (ParsedMeal, error)
 				"items": map[string]any{
 					"type":       "object",
 					"properties": parsedItemProperties(),
-					"required":   []string{"name", "quantity", "unit", "preparation", "brand"},
+					"required":   []string{"name", "quantity", "unit", "preparation", "brand", "volume_in_g"},
 				},
 			},
 		},
@@ -322,7 +322,8 @@ func parsedItemProperties() map[string]any {
 	return map[string]any{
 		"name":        map[string]any{"type": "string", "description": "the food's name, as plainly as possible — strip subjective/filler words (e.g. 'chicken thigh', not 'delicious chicken'), but KEEP words that distinguish one product variant from another, since e.g. 'diet'/'zero'/'zero sugar'/'light' change the nutrition values and must not be dropped. IMPORTANT: name and brand are concatenated as 'brand name' later — name must NEVER repeat the brand or any word/spelling that IS the brand under a different name (Coke/Coca-Cola, Coors/Coors, Bud/Budweiser are the same brand). Correct: brand='Coca-Cola', name='Zero Sugar' (for coke zero) or name='Diet' (for diet coke) or name='' (for plain coke, nothing to add beyond the brand itself). Wrong: name='Diet Coke' or name='Cola' when brand is already 'Coca-Cola' — that duplicates to 'Coca-Cola Diet Coke' / 'Coca-Cola Cola'. If brand is null, name stands alone and should include the generic category word (e.g. name='cola')."},
 		"quantity":    map[string]any{"type": "number"},
-		"unit":        map[string]any{"type": "string", "enum": ParseUnits, "description": "Keep the unit the user said; the app converts it. Solids by weight: g, kg, oz, lb. Drinks and other liquids by volume: ml, l, oz (fluid ounces), tsp, tbsp, cup. count for discrete pieces/containers (eggs, slices, bars, cans, bottles). serving only when the user said serving/scoop/portion and gave no weight or volume. Only for a SOLID measured by volume (tsp/tbsp/cup of peanut butter, rice, oats...) or by an unlisted unit, estimate the amount in g yourself. Size words with no number (large/small/bowl/cup/plate/regular) mean your best estimate of that size in g or ml, not serving."},
+		"unit":        map[string]any{"type": "string", "enum": ParseUnits, "description": "The unit the user said; the app converts it (do not convert yourself). Weights: g, kg, oz, lb. Volumes: ml, l, oz (fluid ounces, for drinks), tsp, tbsp, cup. count for discrete pieces/containers (eggs, slices, bars, cans, bottles). serving only when the user said serving/scoop/portion and gave no weight or volume. For an unlisted unit, estimate the amount in g (solids) or ml (drinks). Size words with no number (large/small/bowl/cup/plate/regular) mean your best estimate of that size in g or ml, not serving."},
+		"volume_in_g": map[string]any{"type": []string{"number", "null"}, "description": "When unit is a volume (ml, l, tsp, tbsp, cup, or fluid oz): your best estimate of that amount's weight in g (e.g. 2 tbsp peanut butter ≈ 32). Used only if the food is stored by weight. null otherwise."},
 		"preparation": map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'raw', 'grilled', 'cooked' — null if not specified"},
 		"brand":       map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'Quest'. Expand common brand abbreviations/initialisms to the full brand name (e.g. 'ON' or 'on' before a protein product means 'Optimum Nutrition', not the word \"on\" — don't fold it into name or drop it as a filler word). Null only if no brand is mentioned at all."},
 	}

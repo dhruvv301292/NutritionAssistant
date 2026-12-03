@@ -10,6 +10,8 @@ type ParsedItem struct {
 	Unit        string  `json:"unit"`
 	Preparation *string `json:"preparation"`
 	Brand       *string `json:"brand"`
+	// For a volume amount: the AI's estimate of its weight in g.
+	VolumeInG *float64 `json:"volume_in_g"`
 }
 
 type ParsedMeal struct {

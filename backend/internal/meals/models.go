@@ -12,6 +12,9 @@ type ItemRequest struct {
 	Unit        string  `json:"unit"`
 	Preparation *string `json:"preparation,omitempty"`
 	Brand       *string `json:"brand,omitempty"`
+	// The AI's weight estimate for a volume (e.g. 2 tbsp of peanut butter
+	// ≈ 32 g), used only when the matched food is measured by weight.
+	EstimatedGrams *float64 `json:"estimated_grams,omitempty"`
 }
 
 type CalculateRequest struct {

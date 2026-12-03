@@ -2,6 +2,7 @@ package meals
 
 import (
 	"context"
+	"errors"
 
 	"github.com/dhruvv301292/nutrichat/internal/foods"
 	"github.com/dhruvv301292/nutrichat/internal/nutrition"
@@ -93,7 +94,6 @@ func preferOwn(candidates []foods.ScoredFood, userID int) []foods.ScoredFood {
 	return own
 }
 
-
 // searchQuery builds the food name used for the brand-agnostic path (no
 // brand on the item) and for external/LLM lookups. Preparation is folded in
 // since raw vs. cooked nutrition profiles differ meaningfully; see the
@@ -180,6 +180,11 @@ func ambiguous(result ItemResult, candidates []foods.ScoredFood, item ItemReques
 // computes its nutrition.
 func convert(food nutrition.Food, item ItemRequest) (float64, nutrition.Nutrition, error) {
 	q, err := nutrition.ToBasis(item.Quantity, item.Unit, food)
+	if errors.Is(err, nutrition.ErrUnitMismatch) && food.Unit == nutrition.UnitG &&
+		item.EstimatedGrams != nil && *item.EstimatedGrams > 0 {
+		// A volume of something stored by weight: use the AI's gram estimate.
+		q, err = *item.EstimatedGrams, nil
+	}
 	if err != nil {
 		return 0, nutrition.Nutrition{}, err
 	}
