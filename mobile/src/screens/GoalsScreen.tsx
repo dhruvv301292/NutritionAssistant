@@ -15,6 +15,7 @@ import { fitnessCalorieGoal, fitnessGoalOptions } from '../fitnessGoal';
 import { colors, fonts, numberText, radius } from '../theme';
 import type { Goals, TrackedMacro } from '../types/api';
 import { useTabBarSpace } from '../tabBarSpace';
+import { GlassFill, glassAvailable } from '../components/Glass';
 
 type NumericGoalKey = 'calorie_goal' | 'protein_goal' | 'carb_goal' | 'fat_goal' | 'fiber_goal' | 'sodium_goal';
 
@@ -149,6 +150,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                         accessibilityRole="button"
                         style={styles.importButton}
                       >
+                        <GlassFill fallback="rgba(0,0,0,0.07)" tint="rgba(0,0,0,0.07)" interactive borderRadius={999} />
                         {importing ? (
                           <ActivityIndicator color={colors.ink} size="small" />
                         ) : (
@@ -185,6 +187,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
           <KeyboardAvoidingView behavior="padding" style={styles.offerBackdrop}>
             {fitnessOffer && (
               <View style={styles.offerCard}>
+                <GlassFill fallback={colors.surface} borderRadius={radius.card} />
                 <Text style={styles.offerTitle}>Calorie goal from Fitness</Text>
                 <Text style={styles.offerMath}>
                   You burn about {fmtNum(fitnessOffer.total)} kcal a day (Move goal {fmtNum(fitnessOffer.moveGoal)} + resting
@@ -207,6 +210,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                           accessibilityRole="button"
                           style={styles.offerOption}
                         >
+                          <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={radius.lg} />
                           <Text style={styles.offerOptionText}>{label}</Text>
                           {kcal !== null && <Text style={styles.offerOptionKcal}>{fmtNum(kcal)} kcal</Text>}
                         </Pressable>
@@ -232,6 +236,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                       accessibilityRole="button"
                       style={[styles.customSave, !(Number(customGoal) > 0) && { opacity: 0.4 }]}
                     >
+                      <GlassFill fallback={colors.white} tint="rgba(255,255,255,0.85)" interactive borderRadius={999} />
                       <Text style={styles.offerUseText}>Save</Text>
                     </Pressable>
                   </View>
@@ -289,15 +294,25 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
   const plusBg = on ? (solid ? colors.ink : accent) : colors.surfaceRaised;
   const plusFg = on ? (solid ? colors.white : s.chipFg) : colors.inkMuted;
 
+  // On Liquid Glass the tile is glass washed with the macro's colour (white
+  // for calories) and draws no outline; otherwise the solid fill and outline.
+  const glass = glassAvailable();
+  const glassTint = !on ? undefined : solid ? 'rgba(255,255,255,0.8)' : withAlpha(accent, 0.4);
+
   return (
     <View
       style={[
         styles.tile,
         fullWidth ? styles.full : styles.half,
-        on ? { backgroundColor: tileBg, borderColor: accent } : { backgroundColor: colors.surface, borderColor: colors.surface },
+        glass
+          ? styles.tileGlass
+          : on
+            ? { backgroundColor: tileBg, borderColor: accent }
+            : { backgroundColor: colors.surface, borderColor: colors.surface },
         !on && styles.tileOff,
       ]}
     >
+      {glass && <GlassFill fallback={colors.surface} tint={glassTint} borderRadius={radius.lg} />}
       <View style={styles.tileTop}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.tileLabel, { color: fg }]}>
@@ -330,8 +345,9 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
             accessibilityRole="button"
             accessibilityLabel={`Decrease ${label.toLowerCase()}`}
             hitSlop={4}
-            style={[styles.stepButton, { backgroundColor: minusBg }]}
+            style={styles.stepButton}
           >
+            <GlassFill fallback={minusBg} tint={minusBg} interactive borderRadius={20} />
             <Text style={[styles.stepText, { color: minusFg }]}>−</Text>
           </Pressable>
           <View style={styles.valueWrap}>
@@ -345,8 +361,9 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
             accessibilityRole="button"
             accessibilityLabel={`Increase ${label.toLowerCase()}`}
             hitSlop={4}
-            style={[styles.stepButton, { backgroundColor: plusBg }]}
+            style={styles.stepButton}
           >
+            <GlassFill fallback={plusBg} tint={plusBg} interactive borderRadius={20} />
             <Text style={[styles.stepText, { color: plusFg }]}>+</Text>
           </Pressable>
         </View>
@@ -378,18 +395,16 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.07)',
   },
   importText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.ink },
   offerBackdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: 24 },
-  offerCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, gap: 12 },
+  offerCard: { borderRadius: radius.card, padding: 20, gap: 12 },
   offerTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
   offerMath: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.textMuted },
   offerOption: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surfaceRaised,
     borderRadius: radius.lg,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -407,7 +422,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: colors.text,
   },
-  customSave: { backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 20 },
+  customSave: { borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 20 },
   offerUse: { backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
   offerUseText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
   offerCancel: { paddingVertical: 8, alignItems: 'center' },
@@ -427,6 +442,8 @@ const styles = StyleSheet.create({
     gap: 10,
     overflow: 'hidden',
   },
+  // Glass tiles have no outline, so the 2pt border becomes padding.
+  tileGlass: { borderWidth: 0, padding: 16 },
   // Switched off: just the name and switch, so no fixed height, and it
   // doesn't stretch to match a switched-on neighbour in its row.
   tileOff: { minHeight: 0, justifyContent: 'center', alignSelf: 'flex-start' },
