@@ -79,3 +79,9 @@ export function energyBalance(days: DayIntake[], burnedByDate: Record<string, nu
     perDay: Math.round(Math.abs(diff) / both.length),
   };
 }
+
+// "2,340 kcal burned" for one day in History (active + resting, from
+// Health); null when Health has nothing for that day.
+export function dayBurnedText(kcal: number | undefined): string | null {
+  return kcal && kcal > 0 ? `${Math.round(kcal).toLocaleString('en-US')} kcal burned` : null;
+}

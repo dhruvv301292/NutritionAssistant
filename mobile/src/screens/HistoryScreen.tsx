@@ -13,7 +13,7 @@ import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import WeekSummaryCard from '../components/WeekSummaryCard';
-import { energyBalance, weekDaysToCount, weekSummary, type DayIntake, type EnergyBalance, type WeekResult } from '../weekSummary';
+import { dayBurnedText, energyBalance, weekDaysToCount, weekSummary, type DayIntake, type EnergyBalance, type WeekResult } from '../weekSummary';
 import { healthAvailable, readDailyBurned } from '../fitnessData';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
@@ -87,8 +87,17 @@ export default function HistoryScreen({
   const selectedRef = useRef(selectedDate);
   selectedRef.current = selectedDate;
 
+  // Calories burned per day from Health (active + resting); a Health
+  // failure just leaves the line out.
+  const [burnedByDate, setBurnedByDate] = useState<Record<string, number>>({});
+
   const load = useCallback((date: string) => {
     setError(null);
+    if (healthAvailable()) {
+      readDailyBurned([date])
+        .then((r) => setBurnedByDate((b) => ({ ...b, [date]: r[date] ?? 0 })))
+        .catch(() => {});
+    }
     const cached = cacheRef.current.get(date);
     if (cached) setLoaded({ date, data: cached });
     Promise.all([dailySummary(date), getGoals()])
@@ -270,6 +279,9 @@ export default function HistoryScreen({
           <ScrollView style={{ flex: 1 }} scrollEnabled={!dragging} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 40 + tabBarSpace }]}>
             {error && <Text style={styles.errorText}>{error}</Text>}
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
+            {summary && goals && dayBurnedText(burnedByDate[selectedDate]) && (
+              <Text style={styles.burned}>{dayBurnedText(burnedByDate[selectedDate])}</Text>
+            )}
             {summary && goals && summary.meals.length === 0 && (
               <Pressable
                 onPress={() => setAddFor({ date: selectedDate })}
@@ -487,6 +499,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  burned: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.textMuted, marginBottom: 10, fontVariant: ['tabular-nums'] },
   emptyTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
   emptySub: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint },
   errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, paddingHorizontal: 8 },

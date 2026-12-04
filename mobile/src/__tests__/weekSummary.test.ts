@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { energyBalance, weekDaysToCount, weekSummary, type DayIntake } from '../weekSummary.ts';
+import { dayBurnedText, energyBalance, weekDaysToCount, weekSummary, type DayIntake } from '../weekSummary.ts';
 
 const day = (d: number, calories: number, mealCount = calories > 0 ? 2 : 0): DayIntake =>
   ({ date: `2026-11-${String(d).padStart(2, '0')}`, calories, mealCount });
@@ -77,4 +77,10 @@ test('counted days without Health data stay out of the balance', () => {
 test('no Health data means no balance', () => {
   assert.equal(energyBalance([intake(23, 2000)], {}), null);
   assert.equal(energyBalance([intake(23, 2000)], { '2026-11-23': 0 }), null);
+});
+
+test('dayBurnedText shows the day total burned, or nothing without Health data', () => {
+  assert.equal(dayBurnedText(2340.4), '2,340 kcal burned');
+  assert.equal(dayBurnedText(0), null);
+  assert.equal(dayBurnedText(undefined), null);
 });
