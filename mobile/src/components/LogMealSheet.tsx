@@ -600,7 +600,11 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   <Feather name="x" size={14} color={colors.ink} />
                 </Pressable>
               </View>
-              {bottom === 'idle' && <Text style={[styles.big, styles.prompt]}>How much did you have?</Text>}
+              {bottom === 'idle' && (
+                <Pressable onPress={startKeyboard} haptic={false} accessibilityRole="button" accessibilityLabel="Type how much you had">
+                  <Text style={[styles.big, styles.prompt]}>How much did you have?</Text>
+                </Pressable>
+              )}
             </View>
           )}
           {/* After a meal is logged, the same faint prompt as the empty field
