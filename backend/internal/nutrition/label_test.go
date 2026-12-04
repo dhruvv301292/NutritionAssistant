@@ -112,3 +112,20 @@ func TestFromLabel_NoBasisSize(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// "Serving size 2 tortillas (52g)", values per serving, user had 3 tortillas.
+func TestFromLabel_ServingOfSeveralPiecesCountsPieces(t *testing.T) {
+	l := Label{
+		Name: "Tortillas", Form: FormSolid, Basis: "serving", BasisSize: f(52),
+		Calories: 150, Protein: 4, Carbs: 26, Fat: 4, SodiumMg: f(430),
+		PiecesPerServing: f(2), AmountQuantity: 3, AmountUnit: "count",
+	}
+	food, q, err := FromLabel(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if food.PieceSize == nil || *food.PieceSize != 26 || food.ServingSize == nil || *food.ServingSize != 52 {
+		t.Errorf("piece %v serving %v, want 26 / 52", food.PieceSize, food.ServingSize)
+	}
+	near(t, "quantity", q, 78)
+}

@@ -23,9 +23,12 @@ type Label struct {
 	SodiumMg           *float64
 	SaltG              *float64 // labels that give salt instead of sodium
 	PiecesPerPack      *float64
-	PackSize           *float64 // g or ml of the whole pack
-	AmountQuantity     float64
-	AmountUnit         string // g | ml | oz | count | serving | pack
+	// PiecesPerServing is how many pieces one serving is, when the label
+	// says so ("Serving size 2 tortillas (52g)" → 2).
+	PiecesPerServing *float64
+	PackSize         *float64 // g or ml of the whole pack
+	AmountQuantity   float64
+	AmountUnit       string // g | ml | oz | count | serving | pack
 }
 
 var (
@@ -74,6 +77,10 @@ func FromLabel(l Label) (Food, float64, error) {
 			food.PieceSize = &size
 		} else {
 			food.ServingSize = &size
+			if l.PiecesPerServing != nil && *l.PiecesPerServing > 0 {
+				piece := size / *l.PiecesPerServing
+				food.PieceSize = &piece
+			}
 		}
 	}
 	food.Calories, food.Protein, food.Carbs = per100.Calories, per100.Protein, per100.Carbs

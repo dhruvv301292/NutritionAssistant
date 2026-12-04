@@ -32,6 +32,7 @@ type labelInput struct {
 	SodiumMg           *float64 `json:"sodium_mg"`
 	SaltG              *float64 `json:"salt_g"`
 	PiecesPerPack      *float64 `json:"pieces_per_pack"`
+	PiecesPerServing   *float64 `json:"pieces_per_serving"`
 	PackSize           *float64 `json:"pack_size"`
 	AmountQuantity     float64  `json:"amount_quantity"`
 	AmountUnit         string   `json:"amount_unit"`
@@ -75,13 +76,14 @@ func (c *Client) ReadLabel(ctx context.Context, image []byte, mediaType, amountT
 			"sodium_mg":            optNum("mg sodium per basis if the label gives sodium (convert g to mg only by moving the unit); null otherwise"),
 			"salt_g":               optNum("g salt / salt equivalent per basis if the label gives salt (e.g. 食塩相当量); null otherwise"),
 			"pieces_per_pack":      optNum("pieces in the pack if printed (e.g. 内容量 3枚 → 3)"),
+			"pieces_per_serving":   optNum("for basis serving: how many pieces one serving is, if the serving size names a count (e.g. 'Serving size 2 tortillas (52g)' → 2, '3 cookies (30g)' → 3); null otherwise"),
 			"pack_size":            optNum("g or ml of the whole pack if printed"),
 			"amount_quantity":      num("how much the user had, read from their amount text"),
 			"amount_unit": map[string]any{"type": "string", "enum": append(append([]string{}, ParseUnits...), "pack"),
 				"description": "unit of amount_quantity, as the user said it (oz on a drink means fluid ounces). A bare number on a per-piece label means count; 'half the box' is 0.5 pack; 'a serving' is 1 serving"},
 		},
 		Required: []string{"found", "name", "form", "basis", "basis_size", "basis_size_estimated", "calories", "protein", "carbs", "fat",
-			"fiber", "sodium_mg", "salt_g", "pieces_per_pack", "pack_size", "amount_quantity", "amount_unit"},
+			"fiber", "sodium_mg", "salt_g", "pieces_per_pack", "pieces_per_serving", "pack_size", "amount_quantity", "amount_unit"},
 	}, readLabelToolName)
 
 	system := "You read nutrition labels from photos, in any language. Copy every number exactly as printed; " +
@@ -137,7 +139,7 @@ func decodeLabel(input []byte) (nutrition.Label, error) {
 		Basis: in.Basis, BasisSize: in.BasisSize, BasisSizeEstimated: in.BasisSizeEstimated,
 		Calories: in.Calories, Protein: in.Protein, Carbs: in.Carbs, Fat: in.Fat,
 		Fiber: in.Fiber, SodiumMg: in.SodiumMg, SaltG: in.SaltG,
-		PiecesPerPack: in.PiecesPerPack, PackSize: in.PackSize,
+		PiecesPerPack: in.PiecesPerPack, PiecesPerServing: in.PiecesPerServing, PackSize: in.PackSize,
 		AmountQuantity: in.AmountQuantity, AmountUnit: in.AmountUnit,
 	}, nil
 }
