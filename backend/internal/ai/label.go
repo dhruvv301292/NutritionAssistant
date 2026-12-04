@@ -36,6 +36,7 @@ type labelInput struct {
 	PackSize           *float64 `json:"pack_size"`
 	AmountQuantity     float64  `json:"amount_quantity"`
 	AmountUnit         string   `json:"amount_unit"`
+	AmountPreparation  *string  `json:"amount_preparation"`
 }
 
 var (
@@ -79,11 +80,13 @@ func (c *Client) ReadLabel(ctx context.Context, image []byte, mediaType, amountT
 			"pieces_per_serving":   optNum("for basis serving: how many pieces one serving is, if the serving size names a count (e.g. 'Serving size 2 tortillas (52g)' → 2, '3 cookies (30g)' → 3); null otherwise"),
 			"pack_size":            optNum("g or ml of the whole pack if printed"),
 			"amount_quantity":      num("how much the user had, read from their amount text"),
+			"amount_preparation": map[string]any{"type": []string{"string", "null"},
+				"description": "if the user says the amount was weighed prepared (e.g. '136 g of cooked ground chicken' → 'cooked'; also grilled, boiled, baked, fried...), that word; null otherwise"},
 			"amount_unit": map[string]any{"type": "string", "enum": append(append([]string{}, ParseUnits...), "pack"),
 				"description": "unit of amount_quantity, as the user said it (oz on a drink means fluid ounces). A bare number on a per-piece label means count; 'half the box' is 0.5 pack; 'a serving' is 1 serving"},
 		},
 		Required: []string{"found", "name", "form", "basis", "basis_size", "basis_size_estimated", "calories", "protein", "carbs", "fat",
-			"fiber", "sodium_mg", "salt_g", "pieces_per_pack", "pieces_per_serving", "pack_size", "amount_quantity", "amount_unit"},
+			"fiber", "sodium_mg", "salt_g", "pieces_per_pack", "pieces_per_serving", "pack_size", "amount_quantity", "amount_unit", "amount_preparation"},
 	}, readLabelToolName)
 
 	system := "You read nutrition labels from photos, in any language. Copy every number exactly as printed; " +
@@ -140,6 +143,6 @@ func decodeLabel(input []byte) (nutrition.Label, error) {
 		Calories: in.Calories, Protein: in.Protein, Carbs: in.Carbs, Fat: in.Fat,
 		Fiber: in.Fiber, SodiumMg: in.SodiumMg, SaltG: in.SaltG,
 		PiecesPerPack: in.PiecesPerPack, PiecesPerServing: in.PiecesPerServing, PackSize: in.PackSize,
-		AmountQuantity: in.AmountQuantity, AmountUnit: in.AmountUnit,
+		AmountQuantity: in.AmountQuantity, AmountUnit: in.AmountUnit, AmountPreparation: in.AmountPreparation,
 	}, nil
 }

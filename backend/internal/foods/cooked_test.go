@@ -128,3 +128,18 @@ func TestGetVisible_HidesOtherUsersFood(t *testing.T) {
 		t.Errorf("other user's food: err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestSaveLabelFood_SavesUserOnlyAndSyncs(t *testing.T) {
+	s, st := newTestService(nil)
+	serving := 112.0
+	draft := nutrition.Food{Name: "Ground Chicken", Form: nutrition.FormSolid, ServingSize: &serving, Calories: 142.86, Sodium: 93.75}
+	if _, err := s.SaveLabelFood(context.Background(), 1, draft); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.calls) != 2 || st.calls[0] != "InsertUserOnly" || st.calls[1] != "SyncCookedVersion" {
+		t.Fatalf("calls = %v, want InsertUserOnly then SyncCookedVersion", st.calls)
+	}
+	if st.last.Per100.Calories != 142.86 || st.last.Per100.Sodium != 93.75 || st.last.ServingSize == nil || *st.last.ServingSize != 112 {
+		t.Errorf("saved values %+v", st.last)
+	}
+}

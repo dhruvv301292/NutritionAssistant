@@ -103,3 +103,23 @@ func (s *Service) GetVisible(ctx context.Context, userID, id int) (nutrition.Foo
 	}
 	return f, nil
 }
+
+// SaveLabelFood saves a food read from the user's own label photo as their
+// user-only food (updating it if they already have one of that brand and
+// name), keeping its cooked version in step.
+func (s *Service) SaveLabelFood(ctx context.Context, userID int, draft nutrition.Food) (nutrition.Food, error) {
+	if strings.TrimSpace(draft.Name) == "" {
+		return nutrition.Food{}, fmt.Errorf("%w: label food needs a name", ErrInvalidValues)
+	}
+	v := Values{Form: draft.Form, ServingSize: positiveOrNil(draft.ServingSize), PieceSize: positiveOrNil(draft.PieceSize),
+		Per100: nutrition.Nutrition{Calories: draft.Calories, Protein: draft.Protein, Carbs: draft.Carbs,
+			Fat: draft.Fat, Fiber: draft.Fiber, Sodium: draft.Sodium}}
+	saved, err := s.repo.InsertUserOnly(ctx, userID, draft.Name, draft.Brand, v)
+	if err != nil {
+		return nutrition.Food{}, err
+	}
+	if err := s.repo.SyncCookedVersion(ctx, userID, saved.ID); err != nil {
+		return nutrition.Food{}, err
+	}
+	return saved, nil
+}

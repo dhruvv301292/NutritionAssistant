@@ -29,6 +29,9 @@ type Label struct {
 	PackSize         *float64 // g or ml of the whole pack
 	AmountQuantity   float64
 	AmountUnit       string // g | ml | oz | count | serving | pack
+	// AmountPreparation is how the amount was weighed when the user says
+	// ("136 g of cooked ground chicken" → "cooked"); the label is as sold.
+	AmountPreparation *string
 }
 
 var (

@@ -1,14 +1,17 @@
 package api
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 
 	"github.com/dhruvv301292/nutrichat/internal/ai"
 	"github.com/dhruvv301292/nutrichat/internal/auth"
+	"github.com/dhruvv301292/nutrichat/internal/foods"
 	"github.com/dhruvv301292/nutrichat/internal/meals"
 	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 )
@@ -79,7 +82,8 @@ func labelItemResult(l nutrition.Label) (meals.ItemResult, error) {
 // user's "how much did you have" text.
 func (h *Handler) ChatLabel(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	if _, ok := auth.UserIDFromContext(r.Context()); !ok {
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
 		return
 	}
@@ -108,7 +112,49 @@ func (h *Handler) ChatLabel(w http.ResponseWriter, r *http.Request) {
 		writeNoLabel(w)
 		return
 	}
-	json.NewEncoder(w).Encode(res)
+	json.NewEncoder(w).Encode(cookedLabelResult(r.Context(), h.foodService, userID, label, res))
+}
+
+// cookedLabeler saves a label as the user's raw food and gives its cooked
+// version (foods.Service).
+type cookedLabeler interface {
+	SaveLabelFood(ctx context.Context, userID int, draft nutrition.Food) (nutrition.Food, error)
+	CookedVersion(ctx context.Context, userID int, raw nutrition.Food) (nutrition.Food, error)
+}
+
+// cookedLabelResult handles a label (as sold) with an amount weighed
+// cooked ("136 g of cooked ground chicken"): the label is saved as the
+// user's raw food and the amount goes on its cooked version, as when they
+// type "cooked X". Anything that doesn't fit returns res unchanged.
+func cookedLabelResult(ctx context.Context, svc cookedLabeler, userID int, l nutrition.Label, res meals.ItemResult) meals.ItemResult {
+	if res.Draft == nil || res.ErrorKind != "" || res.Draft.Form != nutrition.FormSolid ||
+		l.AmountPreparation == nil || !nutrition.IsCookedWord(*l.AmountPreparation) {
+		return res
+	}
+	raw, err := svc.SaveLabelFood(ctx, userID, *res.Draft)
+	if err != nil {
+		log.Printf("save label food: %v", err)
+		return res
+	}
+	cooked, err := svc.CookedVersion(ctx, userID, raw)
+	if err != nil {
+		if !errors.Is(err, foods.ErrNoYield) {
+			log.Printf("cooked version of label food %d: %v", raw.ID, err)
+		}
+		return res
+	}
+	q, err := nutrition.ToBasis(l.AmountQuantity, l.AmountUnit, cooked)
+	if err != nil {
+		return res
+	}
+	n, err := nutrition.CalculateNutrition(cooked, q, cooked.Unit)
+	if err != nil {
+		return res
+	}
+	return meals.ItemResult{
+		FoodName: cooked.Name, Brand: cooked.Brand, Quantity: q, Unit: cooked.Unit,
+		ParsedQuantity: l.AmountQuantity, ParsedUnit: l.AmountUnit, MatchedFood: &cooked, Nutrition: &n,
+	}
 }
 
 func writeNoLabel(w http.ResponseWriter) {
