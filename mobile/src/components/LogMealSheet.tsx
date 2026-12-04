@@ -27,7 +27,7 @@ import { SheetCloseButton } from './AccountButton';
 import { GlassFill, glassAvailable } from './Glass';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
-import PlatingLoader from './PlatingLoader';
+import MealCardSkeleton from './MealCardSkeleton';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 
 type Bottom = 'idle' | 'keyboard' | 'mic';
@@ -615,7 +615,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               <Text style={[styles.big, { color: colors.textFaint }]}>{EMPTY_PROMPT_AFTER_LOG}</Text>
             </Pressable>
           )}
-          {sending && <PlatingLoader />}
+          {sending && <MealCardSkeleton />}
           {notice && <Text style={styles.notice}>{notice}</Text>}
 
           {bottom === 'keyboard' && (
