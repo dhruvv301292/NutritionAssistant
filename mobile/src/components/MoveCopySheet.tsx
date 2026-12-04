@@ -9,7 +9,7 @@ import { haptics } from '../haptics';
 import { fmtNum } from '../macros';
 import { dateKey } from '../dateUtils';
 import { SLOT_LABEL } from '../slots';
-import { copyItems, copyLoggedAt, moveBody, rowsFromMeal } from '../mealDrag';
+import { allFoodsLoaded, copyItems, copyLoggedAt, moveBody, rowsFromMeal } from '../mealDrag';
 import { amountChipText, mealTotal, type ResultRow } from '../resultRows';
 import { colors, fonts, radius } from '../theme';
 import type { MealLog, Slot, TrackedMacro } from '../types/api';
@@ -48,9 +48,12 @@ export default function MoveCopySheet({
   const total = mealTotal(rows);
   const title = meal?.title || rows.map((r) => r.name).join(', ');
   const editingRow = rows.find((r) => r.key === editing) ?? null;
+  // Saving without a food that didn't load would drop it from the meal.
+  const complete = !!meal && allFoodsLoaded(meal);
+  const blocked = !!saving || !complete;
 
   async function commit(kind: 'move' | 'copy') {
-    if (!meal || !to || saving) return;
+    if (!meal || !to || blocked) return;
     setSaving(kind);
     setError(null);
     try {
@@ -98,22 +101,23 @@ export default function MoveCopySheet({
         </View>
       </View>
 
+      {!complete && <Text style={styles.error}>Couldn't load every food in this meal.</Text>}
       {error && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.buttons}>
         <Pressable
           onPress={() => commit('move')}
-          disabled={!!saving}
+          disabled={blocked}
           accessibilityRole="button"
-          style={[styles.button, styles.secondary]}
+          style={[styles.button, styles.secondary, !complete && styles.off]}
         >
           {saving === 'move' ? <ActivityIndicator color={colors.text} /> : <Text style={styles.secondaryText}>Move</Text>}
         </Pressable>
         <Pressable
           onPress={() => commit('copy')}
-          disabled={!!saving}
+          disabled={blocked}
           accessibilityRole="button"
-          style={[styles.button, styles.primary]}
+          style={[styles.button, styles.primary, !complete && styles.off]}
         >
           {saving === 'copy' ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryText}>Copy</Text>}
         </Pressable>
@@ -151,6 +155,7 @@ const styles = StyleSheet.create({
   secondaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
   primary: { backgroundColor: colors.white },
   primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
+  off: { opacity: 0.4 },
   cancel: { alignItems: 'center', paddingVertical: 12 },
   cancelText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.textMuted },
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyItems, copyLoggedAt, itemIdOf, moveBody, rowsFromMeal, slotAt } from '../mealDrag.ts';
+import { allFoodsLoaded, copyItems, copyLoggedAt, itemIdOf, moveBody, rowsFromMeal, slotAt } from '../mealDrag.ts';
 import { backdatedLoggedAt } from '../dateUtils.ts';
 import type { Food, MealLog } from '../types/api.ts';
 
@@ -76,4 +76,10 @@ test('copyItems sends each food with its amount', () => {
 test('a copy on a past day is backdated to that day; on today it is logged now', () => {
   assert.equal(copyLoggedAt('2026-12-01', '2026-12-03'), backdatedLoggedAt('2026-12-01'));
   assert.equal(copyLoggedAt('2026-12-03', '2026-12-03'), undefined);
+});
+
+test('a meal with a food that did not load cannot be moved or copied (it would lose that item)', () => {
+  assert.equal(allFoodsLoaded(meal), true);
+  const missing: MealLog = { ...meal, items: [...meal.items, { id: 9, food_id: 103, quantity: 50, unit: 'g' }] };
+  assert.equal(allFoodsLoaded(missing), false);
 });

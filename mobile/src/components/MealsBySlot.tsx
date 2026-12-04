@@ -166,7 +166,9 @@ export default function MealsBySlot({
 
   const [dragged, setDragged] = useState<MealLog | null>(null);
   const [over, setOver] = useState<Slot | null>(null);
-  const [drop, setDrop] = useState<{ meal: MealLog; to: Slot } | null>(null);
+  // The dropped meal, its new slot, and the day it was dropped on (kept so a
+  // day change behind the box can't redirect a copy).
+  const [drop, setDrop] = useState<{ meal: MealLog; to: Slot; day: string } | null>(null);
   const dragY = useRef(new Animated.Value(0)).current;
   const lift = useRef(new Animated.Value(1)).current;
   const sectionRefs = useRef<Partial<Record<Slot, View | null>>>({});
@@ -175,6 +177,9 @@ export default function MealsBySlot({
   const draggedRef = useRef<MealLog | null>(null);
   const overRef = useRef<Slot | null>(null);
   const moving = useRef(false);
+  // The PanResponder is created once; it reads the latest props from here.
+  const latest = useRef({ day, onDragChange, setPagerLocked });
+  latest.current = { day, onDragChange, setPagerLocked };
 
   const slots = SLOT_ORDER.filter((slot) => slot !== 'snack' || dragged || (mealsBySlot.snack ?? []).length > 0);
 
@@ -203,8 +208,8 @@ export default function MealsBySlot({
     dragY.setValue(0);
     setDragged(meal);
     setOver(meal.slot);
-    onDragChange?.(true);
-    setPagerLocked(true);
+    latest.current.onDragChange?.(true);
+    latest.current.setPagerLocked(true);
     Animated.spring(lift, { toValue: 1.03, useNativeDriver: true, speed: 30, bounciness: 6 }).start();
   }
 
@@ -220,9 +225,18 @@ export default function MealsBySlot({
       Animated.spring(lift, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 6 }),
     ]).start(() => setDragged(null));
     setOver(null);
-    onDragChange?.(false);
-    setPagerLocked(false);
-    if (to && to !== meal.slot) setDrop({ meal, to });
+    if (to && to !== meal.slot) {
+      // Stay locked while the box is open: its touches still reach the
+      // screen's swipe handlers through the React tree.
+      setDrop({ meal, to, day: latest.current.day });
+    } else {
+      unlock();
+    }
+  }
+
+  function unlock() {
+    latest.current.onDragChange?.(false);
+    latest.current.setPagerLocked(false);
   }
 
   // A long press let go without moving: the card just settles back. (When
@@ -312,11 +326,15 @@ export default function MealsBySlot({
       <MoveCopySheet
         meal={drop?.meal ?? null}
         to={drop?.to ?? null}
-        day={day}
+        day={drop?.day ?? day}
         trackedMacros={trackedMacros}
-        onClose={() => setDrop(null)}
+        onClose={() => {
+          setDrop(null);
+          unlock();
+        }}
         onDone={() => {
           setDrop(null);
+          unlock();
           onChanged();
         }}
       />

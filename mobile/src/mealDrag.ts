@@ -54,3 +54,9 @@ export function copyItems(rows: ResultRow[]): { food_id: number; quantity: numbe
 export function copyLoggedAt(day: string, today: string): string | undefined {
   return day === today ? undefined : backdatedLoggedAt(day);
 }
+
+// Every item's food came back with the meal. If one didn't, the Move / Copy
+// box can't show it, and saving would drop that item from the meal.
+export function allFoodsLoaded(meal: MealLog): boolean {
+  return meal.items.every((item) => !!item.food);
+}
