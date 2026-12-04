@@ -8,14 +8,17 @@ import { GlassFill, glassAvailable } from './Glass';
 export type InputMode = 'keyboard' | 'mic' | 'camera';
 
 // The round mic, camera and keyboard buttons that start a message.
-// Used floating on Today (60pt) and in the Log a meal sheet when idle (48pt).
+// Used floating on Today (76pt, shrinking while scrolling) and in the Log a
+// meal sheet when idle (48pt).
 export default function InputModeButtons({
   size,
+  gap = 18,
   onPick,
   disabled,
   camera = true,
 }: {
   size: number;
+  gap?: number;
   onPick: (mode: InputMode) => void;
   disabled?: boolean;
   // Offer the camera (label photo) button; it's also hidden on builds
@@ -28,7 +31,7 @@ export default function InputModeButtons({
   // Glass draws its own edge; the light rim is only for the solid fallback.
   const onGlass = glassAvailable();
   return (
-    <View style={[styles.row, disabled && { opacity: 0.4 }]}>
+    <View style={[styles.row, { gap }, disabled && { opacity: 0.4 }]}>
       <Pressable
         onPress={() => onPick('mic')}
         disabled={disabled}
@@ -66,7 +69,7 @@ export default function InputModeButtons({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'center', gap: 18 },
+  row: { flexDirection: 'row', justifyContent: 'center' },
   // Lifted look: a deep shadow below, and a faint light rim on the dark
   // button so it separates from the black background.
   button: {
