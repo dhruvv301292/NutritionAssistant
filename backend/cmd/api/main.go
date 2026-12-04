@@ -51,6 +51,8 @@ func (p aiEstimatorProvider) Lookup(ctx context.Context, query string) (*foods.E
 		ServingSize: estimate.ServingSize,
 		PieceSize:   estimate.PieceSize,
 		Source:      "llm",
+		// The page the AI read the values from; nil when it estimated.
+		LookupSource: estimate.SourceURL,
 	}, nil
 }
 

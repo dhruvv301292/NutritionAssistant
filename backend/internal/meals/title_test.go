@@ -6,7 +6,6 @@ import (
 	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 )
 
-
 func TestTitleIngredient_PrefixesBrand(t *testing.T) {
 	got := titleIngredient(nutrition.Food{Name: "Fudge Brownie Protein Bar", Brand: strp("David")})
 	if got != "David Fudge Brownie Protein Bar (brand: David)" {

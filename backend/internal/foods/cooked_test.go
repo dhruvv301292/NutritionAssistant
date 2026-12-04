@@ -113,8 +113,8 @@ func fp(v float64) *float64 { return &v }
 
 func TestGetVisible_HidesOtherUsersFood(t *testing.T) {
 	s, _ := newTestService(map[int]nutrition.Food{
-		5: {ID: 5},
-		9: {ID: 9, OwnerUserID: intp(2)},
+		5:  {ID: 5},
+		9:  {ID: 9, OwnerUserID: intp(2)},
 		11: {ID: 11, OwnerUserID: intp(1)},
 	})
 	ctx := context.Background()

@@ -268,3 +268,12 @@ func TestFetchExternal_DropsZeroSizes(t *testing.T) {
 		t.Errorf("sizes = %v/%v, want nil", draft.PieceSize, draft.ServingSize)
 	}
 }
+
+func TestFetchExternal_CarriesLookupSource(t *testing.T) {
+	url := "https://tljus.com/menus/breads/croque-monsieur"
+	s := &Service{providers: []ExternalLookup{fakeProvider{&ExternalResult{Name: "Croque Monsieur", Form: "solid", Source: "llm", LookupSource: &url}}}}
+	draft := s.FetchExternal(context.Background(), "croque monsieur", "Tous les Jours")
+	if draft == nil || draft.LookupSource == nil || *draft.LookupSource != url {
+		t.Fatalf("lookup source = %v, want %s", draft, url)
+	}
+}

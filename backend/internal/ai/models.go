@@ -39,7 +39,10 @@ type NutritionEstimate struct {
 	Fiber    float64 `json:"fiber"`
 	Sodium   float64 `json:"sodium"`
 	// Values above are per 100 g (Form solid) or per 100 ml (Form liquid).
-	Form        string   `json:"form"`
+	Form string `json:"form"`
+	// SourceURL is the page the values were taken from, kept only if the
+	// response really consulted it (see verifiedSource); nil = estimated.
+	SourceURL   *string  `json:"source_url"`
 	ServingSize *float64 `json:"serving_size,omitempty"`
 	PieceSize   *float64 `json:"piece_size,omitempty"`
 }

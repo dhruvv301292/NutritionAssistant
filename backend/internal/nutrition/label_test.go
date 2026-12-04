@@ -129,3 +129,13 @@ func TestFromLabel_ServingOfSeveralPiecesCountsPieces(t *testing.T) {
 	}
 	near(t, "quantity", q, 78)
 }
+
+func TestFromLabel_LookupSourceIsLabel(t *testing.T) {
+	food, _, err := FromLabel(matcha(1, "count"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if food.LookupSource == nil || *food.LookupSource != LookupSourceLabel {
+		t.Errorf("lookup source = %v, want %q", food.LookupSource, LookupSourceLabel)
+	}
+}

@@ -35,6 +35,8 @@ type ExternalResult struct {
 	PieceSize   *float64
 	// Source is the provider name stored on the food: llm, usda, fatsecret.
 	Source string
+	// LookupSource is the page the values were read from (nil: estimated).
+	LookupSource *string
 }
 
 // store is the subset of *Repository the service uses, so tests can fake it.
@@ -110,6 +112,7 @@ func (s *Service) FetchExternal(ctx context.Context, query, brand string) *nutri
 			ServingSize:  positiveOrNil(result.ServingSize),
 			PieceSize:    positiveOrNil(result.PieceSize),
 			Source:       result.Source,
+			LookupSource: result.LookupSource,
 		}
 		if brand != "" {
 			food.Brand = &brand

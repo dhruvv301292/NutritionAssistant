@@ -110,9 +110,10 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 			"sodium":       map[string]any{"type": "number", "description": "milligrams per 100 g/ml"},
 			"form":         map[string]any{"type": "string", "enum": []string{"solid", "liquid"}, "description": "liquid for drinks, shakes, milk, soups eaten as a drink; solid otherwise (yogurt, oatmeal and other spoonable foods are solid). Sets whether values are per 100 g or per 100 ml."},
 			"serving_size": map[string]any{"type": "number", "description": "the product label's serving size in g (solid) or ml (liquid), e.g. 31 for one scoop of whey; for unbranded foods a typical single serving"},
+			"source_url":   map[string]any{"type": []string{"string", "null"}, "description": "the exact URL of the page you took these values from (as it appeared in the search results or as fetched); null if you estimated them"},
 			"piece_size":   map[string]any{"type": "number", "description": "size of ONE discrete piece/container in g or ml (one egg ≈ 50, one slice of bread ≈ 40, one 12 fl oz can ≈ 355). Omit for foods without a natural piece (rice, sauce, oil)."},
 		},
-		Required: []string{"name", "calories", "protein", "carbs", "fat", "fiber", "sodium", "form", "serving_size"},
+		Required: []string{"name", "calories", "protein", "carbs", "fat", "fiber", "sodium", "form", "serving_size", "source_url"},
 	}, estimateNutritionToolName)
 	// Cache breakpoints on both the tool schema and the system instructions
 	// below: neither changes between calls, only the food name does. Once
@@ -186,6 +187,7 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 		return NutritionEstimate{}, fmt.Errorf("anthropic request failed: %w", err)
 	}
 	if estimate, ok := extractEstimate(message); ok {
+		estimate.SourceURL = verifiedSource(estimate.SourceURL, consultedURLs(rawBlocks(message)))
 		return withBrand(estimate, brand), nil
 	}
 
@@ -207,6 +209,7 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 		return NutritionEstimate{}, fmt.Errorf("anthropic request failed: %w", err)
 	}
 	if estimate, ok := extractEstimate(message); ok {
+		estimate.SourceURL = nil // no web tools on this retry: always an estimate
 		return withBrand(estimate, brand), nil
 	}
 

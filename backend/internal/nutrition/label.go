@@ -65,7 +65,8 @@ func FromLabel(l Label) (Food, float64, error) {
 		values.Sodium = *l.SaltG * mgSodiumPerGramSalt
 	}
 
-	food := Food{Name: l.Name, Brand: l.Brand, Form: form, Unit: UnitForForm(form), UnitQuantity: 100, Source: "llm"}
+	labelSource := LookupSourceLabel
+	food := Food{Name: l.Name, Brand: l.Brand, Form: form, Unit: UnitForForm(form), UnitQuantity: 100, Source: "llm", LookupSource: &labelSource}
 	per100 := values
 	if l.Basis != "100" {
 		if l.BasisSize == nil || *l.BasisSize <= 0 {
