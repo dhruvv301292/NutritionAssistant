@@ -24,6 +24,9 @@ export type Food = {
   // Set on a cooked version: the raw food and cooked weight ÷ raw weight.
   cooked_from_food_id?: number;
   cooked_yield?: number;
+  // On a draft: the page its values came from, 'label', or absent (an AI
+  // estimate). See lookupSource.ts.
+  lookup_source?: string;
 };
 
 export type Nutrition = {

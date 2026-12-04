@@ -1,6 +1,7 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { Feather } from '@expo/vector-icons';
+import { sourceLabel } from '../lookupSource';
 import { colors, fonts, numberText, radius } from '../theme';
 import { amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { macroDef } from '../macros';
@@ -73,6 +74,7 @@ export default function MealResultCard({
             <Text style={styles.name} numberOfLines={2}>
               {row.food?.name ?? row.name}
             </Text>
+            {row.food && <Text style={styles.source}>{sourceLabel(row.food, row.isDraft)}</Text>}
 
             {row.candidates && !row.food ? (
               <>
@@ -174,6 +176,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
   },
   name: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, marginBottom: 7 },
+  source: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.textFaint, marginTop: -4, marginBottom: 7 },
   note: { fontFamily: fonts.regular, fontSize: 13, color: colors.accent, marginBottom: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 10 },
