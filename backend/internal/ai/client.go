@@ -212,13 +212,13 @@ func withBrand(estimate NutritionEstimate, brand string) NutritionEstimate {
 func (c *Client) GenerateMealTitle(ctx context.Context, ingredients []string) (string, error) {
 	tool := anthropic.ToolUnionParamOfTool(anthropic.ToolInputSchemaParam{
 		Properties: map[string]any{
-			"title": map[string]any{"type": "string", "description": "a short, plain, descriptive title (2-5 words) naming the main foods in this meal, e.g. 'Chicken, Rice & Broccoli' or 'Greek Yogurt Bowl' — no puns, jokes or adjectives, no quotes around it"},
+			"title": map[string]any{"type": "string", "description": "a short, plain, descriptive title (2-5 words) naming the main foods in this meal, e.g. 'Chicken, Rice & Broccoli' or 'Greek Yogurt Bowl'; a branded food keeps its brand and drops its flavor, e.g. 'David Fudge Brownie Protein Bar (brand: David)' -> 'David Protein Bar' — no puns, jokes or adjectives, no quotes around it"},
 		},
 		Required: []string{"title"},
 	}, generateMealTitleToolName)
 
 	prompt := "Ingredients: " + strings.Join(ingredients, ", ") +
-		"\n\nName this meal simply by its main foods."
+		"\n\nName this meal simply by its main foods. Keep the brand name of any branded food (marked \"brand:\"), followed by the kind of product, without its flavor."
 
 	message, err := c.anthropic.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:      anthropic.ModelClaudeHaiku4_5,

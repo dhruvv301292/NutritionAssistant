@@ -135,7 +135,7 @@ func (s *Service) Save(ctx context.Context, userID int, req SaveRequest) (Log, e
 			food = &created
 		}
 		logItems = append(logItems, LogItem{FoodID: food.ID, Quantity: it.Quantity, Unit: food.Unit})
-		ingredients = append(ingredients, food.Name)
+		ingredients = append(ingredients, titleIngredient(*food))
 	}
 
 	// Title generation is best-effort cosmetic flair, not part of the
