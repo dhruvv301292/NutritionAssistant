@@ -136,7 +136,11 @@ func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest)
 	}
 
 	if cooked, ok := m.cookedVersion(ctx, userID, item); ok {
-		return finalizeMatch(result, cooked, item)
+		// A cooked version has no piece or serving size, so "2 boiled eggs"
+		// can't be weighed on it: keep the usual cooked lookup for those.
+		if _, _, err := convert(cooked, item); err == nil {
+			return finalizeMatch(result, cooked, item)
+		}
 	}
 
 	query := searchQuery(item)

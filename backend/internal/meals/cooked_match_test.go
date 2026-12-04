@@ -76,3 +76,26 @@ func TestResolveItem_CookedWithoutYieldFallsBack(t *testing.T) {
 		t.Errorf("matched %+v, want today's cooked lookup (20)", got.MatchedFood)
 	}
 }
+
+func TestResolveItem_CookedCountFallsBackWhenCookedVersionCantConvert(t *testing.T) {
+	raw := per100Solid(10, "Egg", 143)
+	owner, piece := 7, 50.0
+	raw.OwnerUserID, raw.PieceSize = &owner, &piece
+	cookedEgg := per100Solid(11, "Egg (cooked)", 160) // no piece size
+	y, rawID := 0.9, 10
+	cookedEgg.OwnerUserID, cookedEgg.CookedFromFoodID, cookedEgg.CookedYield = &owner, &rawID, &y
+	boiled := per100Solid(30, "Egg, boiled", 155)
+	boiled.PieceSize = &piece
+	f := &fakeSearcher{
+		byQuery: map[string][]foods.ScoredFood{
+			"egg":        {{Food: raw, Similarity: 1}},
+			"boiled egg": {{Food: boiled, Similarity: 0.9}},
+		},
+		cooked: map[int]nutrition.Food{10: cookedEgg},
+	}
+	got := (&Matcher{foodService: f}).resolveItem(context.Background(), 7,
+		ItemRequest{FoodName: "egg", Quantity: 2, Unit: "count", Preparation: strp("boiled")})
+	if got.MatchedFood == nil || got.MatchedFood.ID != 30 || got.ErrorKind != "" {
+		t.Errorf("matched %+v error %q, want today's boiled egg (30) with no error", got.MatchedFood, got.ErrorKind)
+	}
+}

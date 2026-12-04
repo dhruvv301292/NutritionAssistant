@@ -42,6 +42,7 @@ export function useCookedEditors<C>(trackedMacros: TrackedMacro[], onUpdated: (c
       <ValuesEditorSheet
         row={raw?.row ?? null}
         trackedMacros={trackedMacros}
+        subtitle="Raw label (before cooking) · the cooked values follow it"
         onClose={() => setRaw(null)}
         onSaved={async () => {
           const current = raw;

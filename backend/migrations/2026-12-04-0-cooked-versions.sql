@@ -19,8 +19,9 @@ CREATE UNIQUE INDEX foods_user_cooked_key ON foods (owner_user_id, cooked_from_f
   WHERE cooked_from_food_id IS NOT NULL;
 
 -- User-only foods stay unique per (brand, name), cooked versions aside.
-DROP INDEX foods_user_only_key;
-CREATE UNIQUE INDEX foods_user_only_key ON foods (owner_user_id, brand, name) NULLS NOT DISTINCT
+-- The old foods_user_only_key stays until the new backend is live (the old
+-- code's ON CONFLICT only matches it); 2026-12-04-1 drops it after deploy.
+CREATE UNIQUE INDEX foods_user_only_raw_key ON foods (owner_user_id, brand, name) NULLS NOT DISTINCT
   WHERE owner_user_id IS NOT NULL AND based_on_food_id IS NULL AND cooked_from_food_id IS NULL;
 
 COMMIT;

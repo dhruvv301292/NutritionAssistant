@@ -28,11 +28,13 @@ export default function ValuesEditorSheet({
   trackedMacros,
   onClose,
   onSaved,
+  subtitle = 'Copy these from the label',
 }: {
   row: ResultRow | null;
   trackedMacros: TrackedMacro[];
   onClose: () => void;
   onSaved: (food: Food) => void;
+  subtitle?: string;
 }) {
   const fields: Field[] = [
     ...ALWAYS,
@@ -103,7 +105,7 @@ export default function ValuesEditorSheet({
   }
 
   return (
-    <EditorSheet visible={!!row} title={food?.name ?? ''} subtitle="Copy these from the label" onClose={onClose}>
+    <EditorSheet visible={!!row} title={food?.name ?? ''} subtitle={subtitle} onClose={onClose}>
       <View style={s.segment}>
         {(['solid', 'liquid'] as FoodForm[]).map((f) => (
           <Pressable
