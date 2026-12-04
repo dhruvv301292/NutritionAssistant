@@ -69,6 +69,7 @@ func main() {
 	aiClient := ai.NewClient()
 
 	foodService := foods.NewService(foodRepo, aiEstimatorProvider{client: aiClient})
+	foodService.SetYieldEstimator(aiClient)
 
 	mealRepo := meals.NewRepository(pool)
 	matcher := meals.NewMatcher(foodService, aiClient)

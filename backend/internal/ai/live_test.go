@@ -131,3 +131,16 @@ func TestLive_ParseKeepsEverydayUnits(t *testing.T) {
 		}
 	}
 }
+
+func TestLive_EstimateCookedYield(t *testing.T) {
+	if os.Getenv("AI_LIVE_TEST") != "1" || os.Getenv("ANTHROPIC_API_KEY") == "" {
+		t.Skip("set AI_LIVE_TEST=1 and ANTHROPIC_API_KEY to run")
+	}
+	y, err := NewClient().EstimateCookedYield(context.Background(), "salmon fillet")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if y < 0.6 || y > 0.95 {
+		t.Errorf("salmon cooked/raw ratio = %v, want 0.6–0.95", y)
+	}
+}

@@ -331,3 +331,46 @@ func parsedItemProperties() map[string]any {
 		"brand":       map[string]any{"type": []string{"string", "null"}, "description": "e.g. 'Quest'. Expand common brand abbreviations/initialisms to the full brand name (e.g. 'ON' or 'on' before a protein product means 'Optimum Nutrition', not the word \"on\" — don't fold it into name or drop it as a filler word). Null only if no brand is mentioned at all."},
 	}
 }
+
+const estimateCookedYieldToolName = "record_cooked_yield"
+
+// EstimateCookedYield suggests a typical cooked weight / raw (as sold)
+// weight ratio for a food. The model only gives the number; the backend
+// validates it and does all nutrition math with it.
+func (c *Client) EstimateCookedYield(ctx context.Context, foodName string) (float64, error) {
+	tool := anthropic.ToolUnionParamOfTool(anthropic.ToolInputSchemaParam{
+		Properties: map[string]any{
+			"cooked_yield": map[string]any{"type": "number", "description": "typical cooked weight ÷ raw (as sold) weight, e.g. 0.75 for ground chicken, 3.0 for dry rice boiled"},
+		},
+		Required: []string{"cooked_yield"},
+	}, estimateCookedYieldToolName)
+
+	prompt := fmt.Sprintf("Food (raw, as sold): %q\n\nWhen this food is cooked the usual home way, what is "+
+		"the typical ratio of its cooked weight to its raw weight? Meat and fish lose water (below 1); "+
+		"dry grains and pasta absorb water (above 1).", foodName)
+
+	// Haiku: one number from common cooking knowledge, no search.
+	message, err := c.anthropic.Messages.New(ctx, anthropic.MessageNewParams{
+		Model:      anthropic.ModelClaudeHaiku4_5,
+		MaxTokens:  256,
+		ToolChoice: anthropic.ToolChoiceParamOfTool(estimateCookedYieldToolName),
+		Tools:      []anthropic.ToolUnionParam{tool},
+		Messages:   []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(prompt))},
+	})
+	if err != nil {
+		return 0, fmt.Errorf("anthropic request failed: %w", err)
+	}
+	for _, block := range message.Content {
+		if block.Type != "tool_use" || block.Name != estimateCookedYieldToolName {
+			continue
+		}
+		var out struct {
+			CookedYield float64 `json:"cooked_yield"`
+		}
+		if err := json.Unmarshal(block.Input, &out); err != nil {
+			return 0, fmt.Errorf("failed to decode tool_use input: %w", err)
+		}
+		return out.CookedYield, nil
+	}
+	return 0, errNoToolUse
+}
