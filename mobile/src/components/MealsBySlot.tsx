@@ -10,6 +10,7 @@ import { fmtNum } from '../macros';
 import { SLOT_LABEL, SLOT_ORDER } from '../slots';
 import NutritionTags from './NutritionTags';
 import MoveCopySheet from './MoveCopySheet';
+import MealEditSheet from './MealEditSheet';
 import { slotAt, type SlotFrame } from '../mealDrag';
 import { usePagerLock } from '../pagerLock';
 import type { MealLog, Nutrition, Slot, TrackedMacro } from '../types/api';
@@ -62,6 +63,7 @@ function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: C
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingMeal, setEditingMeal] = useState(false);
   const heading = meal.title || ingredientList(meal);
 
   function toggle() {
@@ -84,6 +86,7 @@ function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: C
   }
 
   return (
+    <>
     <Pressable
       style={styles.mealCard}
       onPress={toggle}
@@ -125,6 +128,10 @@ function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: C
             </>
           ) : (
             <View style={styles.actionRow}>
+              <Pressable style={[styles.actionButton, styles.actionGhost]} onPress={() => setEditingMeal(true)} accessibilityRole="button">
+                <Feather name="edit-2" size={15} color={colors.text} />
+                <Text style={styles.actionText}>Edit</Text>
+              </Pressable>
               <Pressable style={[styles.actionButton, styles.actionGhost]} onPress={() => setConfirmDelete(true)} accessibilityRole="button">
                 <Feather name="trash-2" size={15} color={colors.danger} />
                 <Text style={[styles.actionText, { color: colors.danger }]}>Delete</Text>
@@ -135,6 +142,17 @@ function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: C
         </View>
       )}
     </Pressable>
+    {/* Outside the card's Pressable so touches in the box can't press or
+        long-press the card behind it. */}
+    <MealEditSheet
+      meal={editingMeal ? meal : null}
+      trackedMacros={trackedMacros}
+      onClose={(changed) => {
+        setEditingMeal(false);
+        if (changed) onChanged();
+      }}
+    />
+    </>
   );
 }
 

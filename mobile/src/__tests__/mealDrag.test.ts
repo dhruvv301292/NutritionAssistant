@@ -83,3 +83,14 @@ test('a meal with a food that did not load cannot be moved or copied (it would l
   const missing: MealLog = { ...meal, items: [...meal.items, { id: 9, food_id: 103, quantity: 50, unit: 'g' }] };
   assert.equal(allFoodsLoaded(missing), false);
 });
+
+test("editing a meal's amounts keeps its own slot and lists every item", () => {
+  const rows = rowsFromMeal(meal).map((r) => (itemIdOf(r) === 8 ? { ...r, quantity: 120 } : r));
+  assert.deepEqual(moveBody(meal.slot, rows), {
+    slot: 'lunch',
+    items: [
+      { id: 7, quantity: 230 },
+      { id: 8, quantity: 120 },
+    ],
+  });
+});
