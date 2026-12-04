@@ -49,7 +49,8 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 
 // foodColumns is the SELECT list every query scans with scanFood.
 const foodColumns = `f.id, f.name, f.brand, f.calories, f.protein, f.carbs, f.fat, f.fiber, f.sodium,
-	f.form, f.unit, f.unit_quantity, f.serving_size, f.piece_size, f.source, f.owner_user_id, f.based_on_food_id`
+	f.form, f.unit, f.unit_quantity, f.serving_size, f.piece_size, f.source, f.owner_user_id, f.based_on_food_id,
+	f.cooked_from_food_id, f.cooked_yield`
 
 // visibleTo restricts foods f to what user $1 may log: shared foods plus
 // their own, hiding any shared food they have a personal copy of (the copy
@@ -60,7 +61,8 @@ const visibleTo = `(f.owner_user_id IS NULL OR f.owner_user_id = $1)
 
 func foodDest(f *nutrition.Food) []any {
 	return []any{&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium,
-		&f.Form, &f.Unit, &f.UnitQuantity, &f.ServingSize, &f.PieceSize, &f.Source, &f.OwnerUserID, &f.BasedOnFoodID}
+		&f.Form, &f.Unit, &f.UnitQuantity, &f.ServingSize, &f.PieceSize, &f.Source, &f.OwnerUserID, &f.BasedOnFoodID,
+		&f.CookedFromFoodID, &f.CookedYield}
 }
 
 func collectFoods(rows pgx.Rows) ([]nutrition.Food, error) {
@@ -223,7 +225,7 @@ func (r *Repository) InsertUserOnly(ctx context.Context, userID int, name string
 		INSERT INTO foods AS f (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity,
 		                        serving_size, piece_size, source, owner_user_id)
 		VALUES ($2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 100, $12, $13, 'user', $1)
-		ON CONFLICT (owner_user_id, brand, name) WHERE owner_user_id IS NOT NULL AND based_on_food_id IS NULL DO UPDATE SET
+		ON CONFLICT (owner_user_id, brand, name) WHERE owner_user_id IS NOT NULL AND based_on_food_id IS NULL AND cooked_from_food_id IS NULL DO UPDATE SET
 			calories = EXCLUDED.calories, protein = EXCLUDED.protein, carbs = EXCLUDED.carbs, fat = EXCLUDED.fat,
 			fiber = EXCLUDED.fiber, sodium = EXCLUDED.sodium, form = EXCLUDED.form, unit = EXCLUDED.unit,
 			serving_size = EXCLUDED.serving_size, piece_size = EXCLUDED.piece_size

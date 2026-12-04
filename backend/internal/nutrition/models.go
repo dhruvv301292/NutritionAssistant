@@ -28,6 +28,10 @@ type Food struct {
 	Source        string   `json:"source"`
 	OwnerUserID   *int     `json:"owner_user_id,omitempty"`
 	BasedOnFoodID *int     `json:"based_on_food_id,omitempty"`
+	// Set on a cooked version: the raw food it is cooked from and the
+	// cooked weight / raw weight ratio its values are derived with.
+	CookedFromFoodID *int     `json:"cooked_from_food_id,omitempty"`
+	CookedYield      *float64 `json:"cooked_yield,omitempty"`
 }
 
 // UnitForForm returns the basis unit for a food form: g for solids, ml for
@@ -58,7 +62,7 @@ func (n *Nutrition) Add(food Food, quantityConsumed float64) {
 }
 
 type CalculateNutritionRequest struct {
-    FoodName string  `json:"food_name"`
-    Quantity float64 `json:"quantity"`
-    Unit     string  `json:"unit"`
+	FoodName string  `json:"food_name"`
+	Quantity float64 `json:"quantity"`
+	Unit     string  `json:"unit"`
 }
