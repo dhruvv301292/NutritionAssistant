@@ -47,11 +47,16 @@ type store interface {
 	UpsertCopy(ctx context.Context, userID, baseFoodID int, v Values) (nutrition.Food, error)
 	InsertUserOnly(ctx context.Context, userID int, name string, brand *string, v Values) (nutrition.Food, error)
 	UpdateOwned(ctx context.Context, userID, foodID int, v Values) (nutrition.Food, error)
+	GetCookedVersion(ctx context.Context, userID, rawID int) (nutrition.Food, error)
+	UpsertCookedVersion(ctx context.Context, userID int, raw nutrition.Food, yield float64) (nutrition.Food, error)
+	SetCookedYield(ctx context.Context, userID, cookedID int, yield float64) (nutrition.Food, error)
+	SyncCookedVersion(ctx context.Context, userID, rawID int) error
 }
 
 type Service struct {
 	repo      store
 	providers []ExternalLookup
+	yields    YieldEstimator
 }
 
 func NewService(repo *Repository, providers ...ExternalLookup) *Service {

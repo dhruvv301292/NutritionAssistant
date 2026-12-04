@@ -2,6 +2,7 @@ package foods
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 
@@ -130,5 +131,108 @@ func TestDB_GetForUserPrefersTheUsersCopy(t *testing.T) {
 	}
 	if _, err := r.GetForUser(ctx, 1, 999999); err != ErrNotFound {
 		t.Errorf("missing food: want ErrNotFound, got %v", err)
+	}
+}
+
+func rawChicken(t *testing.T, r *Repository) nutrition.Food {
+	t.Helper()
+	serving := 112.0
+	raw, err := r.InsertUserOnly(context.Background(), 1, "Ground Chicken", nil,
+		Values{Form: nutrition.FormSolid, ServingSize: &serving, Per100: nutrition.Nutrition{Calories: 200, Protein: 20, Sodium: 80}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func near(a, b float64) bool { return a-b < 0.01 && b-a < 0.01 }
+
+func TestDB_UpsertCookedVersionCreatesLinkedFood(t *testing.T) {
+	r := testRepo(t)
+	raw := rawChicken(t, r)
+	c, err := r.UpsertCookedVersion(context.Background(), 1, raw, 0.75)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Name != "Ground Chicken (cooked)" || !near(c.Calories, 266.67) || c.ServingSize != nil ||
+		c.CookedFromFoodID == nil || *c.CookedFromFoodID != raw.ID || c.CookedYield == nil || *c.CookedYield != 0.75 ||
+		c.OwnerUserID == nil || *c.OwnerUserID != 1 || c.Unit != nutrition.UnitG {
+		t.Errorf("cooked version = %+v", c)
+	}
+}
+
+func TestDB_UpsertCookedVersionIsIdempotent(t *testing.T) {
+	r := testRepo(t)
+	raw := rawChicken(t, r)
+	a, err := r.UpsertCookedVersion(context.Background(), 1, raw, 0.75)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := r.UpsertCookedVersion(context.Background(), 1, raw, 0.75)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.ID != b.ID {
+		t.Errorf("second upsert made a new row: %d vs %d", a.ID, b.ID)
+	}
+}
+
+func TestDB_SaveValuesResyncsCookedVersion(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	raw := rawChicken(t, r)
+	if _, err := r.UpsertCookedVersion(ctx, 1, raw, 0.75); err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(r)
+	_, err := s.SaveValues(ctx, 1, SaveValuesRequest{BaseFoodID: &raw.ID, Form: nutrition.FormSolid, ServingSize: 100,
+		PerServing: nutrition.Nutrition{Calories: 240}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := r.GetCookedVersion(ctx, 1, raw.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(c.Calories, 320) {
+		t.Errorf("cooked calories = %v, want 320", c.Calories)
+	}
+}
+
+func TestDB_SetCookedYieldRecomputes(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	raw := rawChicken(t, r)
+	c, err := r.UpsertCookedVersion(ctx, 1, raw, 0.75)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.SetCookedYield(ctx, 1, c.ID, 0.8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(got.Calories, 250) || *got.CookedYield != 0.8 {
+		t.Errorf("after yield 0.8: calories %v yield %v, want 250 / 0.8", got.Calories, *got.CookedYield)
+	}
+	if _, err := r.SetCookedYield(ctx, 2, c.ID, 0.8); !errors.Is(err, ErrNotOwned) {
+		t.Errorf("other user: err = %v, want ErrNotOwned", err)
+	}
+}
+
+func TestDB_SearchSkipsCookedVersions(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	raw := rawChicken(t, r)
+	if _, err := r.UpsertCookedVersion(ctx, 1, raw, 0.75); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := r.SearchWithScore(ctx, 1, "ground chicken")
+	for _, g := range got {
+		if g.Food.CookedFromFoodID != nil {
+			t.Errorf("search returned cooked version %+v", g.Food)
+		}
+	}
+	if len(got) == 0 {
+		t.Error("raw food should still be found")
 	}
 }

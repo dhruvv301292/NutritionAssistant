@@ -11,9 +11,32 @@ import (
 
 // fakeStore records which write path SaveValues took.
 type fakeStore struct {
-	byID  map[int]nutrition.Food
-	calls []string
-	last  Values
+	byID      map[int]nutrition.Food
+	cooked    map[int]nutrition.Food // by raw food id
+	calls     []string
+	last      Values
+	lastYield float64
+}
+
+func (f *fakeStore) GetCookedVersion(_ context.Context, _, rawID int) (nutrition.Food, error) {
+	if c, ok := f.cooked[rawID]; ok {
+		return c, nil
+	}
+	return nutrition.Food{}, ErrNotFound
+}
+func (f *fakeStore) UpsertCookedVersion(_ context.Context, userID int, raw nutrition.Food, yield float64) (nutrition.Food, error) {
+	f.calls = append(f.calls, "UpsertCookedVersion")
+	f.lastYield = yield
+	return nutrition.Food{ID: 60, OwnerUserID: &userID, CookedFromFoodID: &raw.ID, CookedYield: &yield}, nil
+}
+func (f *fakeStore) SetCookedYield(_ context.Context, _, cookedID int, yield float64) (nutrition.Food, error) {
+	f.calls = append(f.calls, "SetCookedYield")
+	f.lastYield = yield
+	return nutrition.Food{ID: cookedID, CookedYield: &yield}, nil
+}
+func (f *fakeStore) SyncCookedVersion(context.Context, int, int) error {
+	f.calls = append(f.calls, "SyncCookedVersion")
+	return nil
 }
 
 func (f *fakeStore) GetForUser(ctx context.Context, _, id int) (nutrition.Food, error) {
@@ -84,8 +107,8 @@ func TestSaveValues_SharedBaseCreatesCopy(t *testing.T) {
 	if _, err := s.SaveValues(context.Background(), 1, req); err != nil {
 		t.Fatal(err)
 	}
-	if len(st.calls) != 1 || st.calls[0] != "UpsertCopy" {
-		t.Fatalf("calls = %v, want UpsertCopy", st.calls)
+	if len(st.calls) != 2 || st.calls[0] != "UpsertCopy" || st.calls[1] != "SyncCookedVersion" {
+		t.Fatalf("calls = %v, want UpsertCopy then SyncCookedVersion", st.calls)
 	}
 	if math.Abs(st.last.Per100.Calories-387.0968) > 1e-3 {
 		t.Errorf("per-100 calories = %v, want ≈387.10", st.last.Per100.Calories)
@@ -104,8 +127,8 @@ func TestSaveValues_SecondSaveUpdatesCopy(t *testing.T) {
 	if _, err := s.SaveValues(context.Background(), 1, req); err != nil {
 		t.Fatal(err)
 	}
-	if len(st.calls) != 1 || st.calls[0] != "UpdateOwned" {
-		t.Errorf("calls = %v, want UpdateOwned only", st.calls)
+	if len(st.calls) != 2 || st.calls[0] != "UpdateOwned" || st.calls[1] != "SyncCookedVersion" {
+		t.Errorf("calls = %v, want UpdateOwned then SyncCookedVersion", st.calls)
 	}
 }
 

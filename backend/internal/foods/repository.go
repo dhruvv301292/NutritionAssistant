@@ -94,7 +94,7 @@ func (r *Repository) SearchWithScore(ctx context.Context, userID int, query stri
 	rows, err := r.pool.Query(ctx, `
 		SELECT `+foodColumns+`, similarity(f.name, $2)
 		FROM foods f
-		WHERE similarity(f.name, $2) > $3 AND `+visibleTo+`
+		WHERE similarity(f.name, $2) > $3 AND f.cooked_from_food_id IS NULL AND `+visibleTo+`
 		ORDER BY similarity(f.name, $2) DESC, (f.owner_user_id IS NOT NULL) DESC
 	`, userID, query, similarityThreshold)
 	if err != nil {
@@ -128,7 +128,7 @@ func (r *Repository) SearchBranded(ctx context.Context, userID int, brand, produ
 		       similarity(coalesce(f.brand, ''), $3) AS brand_sim,
 		       similarity(f.name, $5) AS name_sim
 		FROM foods f
-		WHERE similarity(coalesce(f.brand, '') || ' ' || f.name, $2) > $4 AND `+visibleTo+`
+		WHERE similarity(coalesce(f.brand, '') || ' ' || f.name, $2) > $4 AND f.cooked_from_food_id IS NULL AND `+visibleTo+`
 		ORDER BY combined_sim DESC, (f.owner_user_id IS NOT NULL) DESC
 		LIMIT 10
 	`, userID, combined, brand, similarityThreshold, productName)
@@ -249,4 +249,67 @@ func (r *Repository) UpdateOwned(ctx context.Context, userID, foodID int, v Valu
 		return nutrition.Food{}, ErrNotOwned
 	}
 	return out, err
+}
+
+// GetCookedVersion returns userID's cooked version of raw food rawID, or
+// ErrNotFound.
+func (r *Repository) GetCookedVersion(ctx context.Context, userID, rawID int) (nutrition.Food, error) {
+	var f nutrition.Food
+	err := r.pool.QueryRow(ctx, `SELECT `+foodColumns+` FROM foods f
+		WHERE f.owner_user_id = $1 AND f.cooked_from_food_id = $2`, userID, rawID).Scan(foodDest(&f)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nutrition.Food{}, ErrNotFound
+	}
+	return f, err
+}
+
+// cookedValues sets a cooked version f's nutrients from raw row r divided
+// by yield (a SQL expression).
+func cookedValues(yield string) string {
+	return `calories = r.calories / ` + yield + `, protein = r.protein / ` + yield +
+		`, carbs = r.carbs / ` + yield + `, fat = r.fat / ` + yield +
+		`, fiber = r.fiber / ` + yield + `, sodium = r.sodium / ` + yield
+}
+
+// UpsertCookedVersion creates userID's cooked version of their raw food
+// (named "<raw> (cooked)", per-100 g = raw / yield, no serving or piece
+// size). If one already exists it is returned unchanged.
+func (r *Repository) UpsertCookedVersion(ctx context.Context, userID int, raw nutrition.Food, yield float64) (nutrition.Food, error) {
+	var out nutrition.Food
+	err := r.pool.QueryRow(ctx, `
+		WITH y AS (SELECT $3::numeric(6,3) AS v)
+		INSERT INTO foods AS f (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity,
+		                        source, owner_user_id, cooked_from_food_id, cooked_yield)
+		SELECT b.name || ' (cooked)', b.brand, b.calories / y.v, b.protein / y.v, b.carbs / y.v, b.fat / y.v,
+		       b.fiber / y.v, b.sodium / y.v, 'solid', 'g', 100, 'user', $1, b.id, y.v
+		FROM foods b, y WHERE b.id = $2 AND b.owner_user_id = $1
+		ON CONFLICT (owner_user_id, cooked_from_food_id) WHERE cooked_from_food_id IS NOT NULL DO UPDATE SET name = f.name
+		RETURNING `+foodColumns, userID, raw.ID, yield).Scan(foodDest(&out)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nutrition.Food{}, ErrNotOwned
+	}
+	return out, err
+}
+
+// SetCookedYield changes the ratio of userID's cooked version cookedID and
+// recomputes its values from its raw food.
+func (r *Repository) SetCookedYield(ctx context.Context, userID, cookedID int, yield float64) (nutrition.Food, error) {
+	var out nutrition.Food
+	err := r.pool.QueryRow(ctx, `
+		UPDATE foods AS f SET cooked_yield = $3::numeric(6,3), `+cookedValues("$3::numeric(6,3)")+`
+		FROM foods r WHERE f.id = $2 AND f.owner_user_id = $1 AND r.id = f.cooked_from_food_id
+		RETURNING `+foodColumns, userID, cookedID, yield).Scan(foodDest(&out)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nutrition.Food{}, ErrNotOwned
+	}
+	return out, err
+}
+
+// SyncCookedVersion recomputes userID's cooked version of rawID (if any)
+// after the raw food's values changed.
+func (r *Repository) SyncCookedVersion(ctx context.Context, userID, rawID int) error {
+	_, err := r.pool.Exec(ctx, `
+		UPDATE foods AS f SET `+cookedValues("f.cooked_yield")+`
+		FROM foods r WHERE f.owner_user_id = $1 AND f.cooked_from_food_id = $2 AND r.id = $2`, userID, rawID)
+	return err
 }

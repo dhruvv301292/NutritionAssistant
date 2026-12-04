@@ -84,15 +84,27 @@ func (s *Service) SaveValues(ctx context.Context, userID int, req SaveValuesRequ
 	if err != nil {
 		return nutrition.Food{}, err
 	}
+	if base.CookedFromFoodID != nil {
+		return nutrition.Food{}, fmt.Errorf("%w: a cooked version's values come from its raw food; edit that", ErrInvalidValues)
+	}
 	v.PieceSize = base.PieceSize
+	var saved nutrition.Food
 	switch {
 	case base.OwnerUserID == nil:
-		return s.repo.UpsertCopy(ctx, userID, base.ID, v)
+		saved, err = s.repo.UpsertCopy(ctx, userID, base.ID, v)
 	case *base.OwnerUserID == userID:
-		return s.repo.UpdateOwned(ctx, userID, base.ID, v)
+		saved, err = s.repo.UpdateOwned(ctx, userID, base.ID, v)
 	default:
 		return nutrition.Food{}, ErrFoodNotVisible
 	}
+	if err != nil {
+		return nutrition.Food{}, err
+	}
+	// The user's cooked version of this food (if any) derives from it.
+	if err := s.repo.SyncCookedVersion(ctx, userID, saved.ID); err != nil {
+		return nutrition.Food{}, err
+	}
+	return saved, nil
 }
 
 // providerSources are the only sources a shared food may have.
