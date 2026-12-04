@@ -20,7 +20,7 @@ import { useReduceMotion } from '../useReduceMotion';
 
 // The floating input buttons are big at rest and shrink to COMPACT_SIZE while
 // scrolling down the page; scrolling back up (or reaching the top) grows them.
-const BIG_SIZE = 76;
+const BIG_SIZE = 68;
 const COMPACT_SIZE = 60;
 const COMPACT_SCALE = COMPACT_SIZE / BIG_SIZE;
 // Ignore jitter smaller than this (points) when deciding the direction.
@@ -58,7 +58,15 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   }
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    const y = e.nativeEvent.contentOffset.y;
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const y = contentOffset.y;
+    // At the bottom the bounce scrolls back up on its own: not the user
+    // scrolling up, so leave the buttons as they are.
+    const bottomY = contentSize.height - layoutMeasurement.height;
+    if (y > TOP_ZONE && y >= bottomY - TOP_ZONE) {
+      lastY.current = y;
+      return;
+    }
     const dy = y - lastY.current;
     if (y <= TOP_ZONE) setBig(true);
     else if (dy > SCROLL_SLOP) setBig(false);

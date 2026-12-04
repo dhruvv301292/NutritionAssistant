@@ -8,7 +8,7 @@ import { GlassFill, glassAvailable } from './Glass';
 export type InputMode = 'keyboard' | 'mic' | 'camera';
 
 // The round mic, camera and keyboard buttons that start a message.
-// Used floating on Today (76pt, shrinking while scrolling) and in the Log a
+// Used floating on Today (68pt, shrinking while scrolling) and in the Log a
 // meal sheet when idle (48pt).
 export default function InputModeButtons({
   size,
