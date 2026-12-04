@@ -3,6 +3,7 @@ package nutrition
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Everyday units and how much of the food's basis unit one of them is (US
@@ -18,6 +19,38 @@ var (
 	ErrNoServingSize = errors.New("this food has no known serving size")
 	ErrUnknownUnit   = errors.New("unknown unit")
 )
+
+// unitAliases maps spelled-out and plural forms to the parse units.
+var unitAliases = map[string]string{
+	"gram": "g", "grams": "g", "kilogram": "kg", "kilograms": "kg", "kgs": "kg",
+	"ounce": "oz", "ounces": "oz", "fl oz": "oz", "fl. oz": "oz", "floz": "oz", "fluid ounce": "oz", "fluid ounces": "oz",
+	"pound": "lb", "pounds": "lb", "lbs": "lb",
+	"milliliter": "ml", "milliliters": "ml", "millilitre": "ml", "millilitres": "ml",
+	"liter": "l", "liters": "l", "litre": "l", "litres": "l",
+	"teaspoon": "tsp", "teaspoons": "tsp", "tablespoon": "tbsp", "tablespoons": "tbsp", "cups": "cup",
+	"servings": "serving", "scoop": "serving", "scoops": "serving", "portion": "serving", "portions": "serving",
+}
+
+// NormalizeUnit maps the unit the AI returned onto a unit ToBasis knows.
+// The model sometimes answers outside its list ("can", "grams", "Tbsp"):
+// spelled-out and plural measures become their short form, and any other
+// word (can, bottle, bar, slice) is a container or piece, so count.
+func NormalizeUnit(unit string) string {
+	u := strings.ToLower(strings.TrimSpace(unit))
+	if u == "count" || u == "serving" {
+		return u
+	}
+	if _, ok := gramsPer[u]; ok {
+		return u
+	}
+	if _, ok := mlPer[u]; ok {
+		return u
+	}
+	if short, ok := unitAliases[u]; ok {
+		return short
+	}
+	return "count"
+}
 
 // ToBasis converts a parsed quantity into the food's basis unit (g for
 // solids, ml for liquids). Weights (g, kg, oz, lb) fit solids; volumes (ml,

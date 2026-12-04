@@ -3,6 +3,7 @@ package api
 import (
 	"github.com/dhruvv301292/nutrichat/internal/ai"
 	"github.com/dhruvv301292/nutrichat/internal/meals"
+	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 )
 
 // splitChanges separates an edit message's changes into edits the app
@@ -20,6 +21,9 @@ func splitChanges(changes []ai.MealChange, current []ai.CurrentItem) (edits []ai
 			adds = append(adds, toItemRequest(ch.ParsedItem))
 		case "update", "remove":
 			if known[ch.Ref] {
+				if ch.Unit != "" {
+					ch.Unit = nutrition.NormalizeUnit(ch.Unit)
+				}
 				edits = append(edits, ch)
 			}
 		}
@@ -28,5 +32,5 @@ func splitChanges(changes []ai.MealChange, current []ai.CurrentItem) (edits []ai
 }
 
 func toItemRequest(p ai.ParsedItem) meals.ItemRequest {
-	return meals.ItemRequest{FoodName: p.Name, Quantity: p.Quantity, Unit: p.Unit, Preparation: p.Preparation, Brand: p.Brand, EstimatedGrams: p.VolumeInG}
+	return meals.ItemRequest{FoodName: p.Name, Quantity: p.Quantity, Unit: nutrition.NormalizeUnit(p.Unit), Preparation: p.Preparation, Brand: p.Brand, EstimatedGrams: p.VolumeInG}
 }

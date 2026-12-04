@@ -161,3 +161,31 @@ func TestCalculateNutrition_Per100(t *testing.T) {
 		t.Errorf("got %+v, want calories 120 protein 24", n)
 	}
 }
+
+func TestNormalizeUnit(t *testing.T) {
+	cases := map[string]string{
+		// Already a parse unit: unchanged.
+		"g": "g", "ml": "ml", "oz": "oz", "count": "count", "serving": "serving",
+		// Spelled out, plural or capitalised.
+		"Grams": "g", "kilograms": "kg", "ounces": "oz", "fl oz": "oz", "lbs": "lb",
+		"mL": "ml", "litres": "l", "liter": "l", "teaspoons": "tsp", "Tbsp": "tbsp", "cups": "cup",
+		"scoop": "serving", "servings": "serving", "portion": "serving",
+		// Containers and pieces the model sometimes says instead of count.
+		"can": "count", "Cans": "count", "bottle": "count", "bar": "count", "slice": "count", "piece": "count",
+		" can ": "count",
+	}
+	for in, want := range cases {
+		if got := NormalizeUnit(in); got != want {
+			t.Errorf("NormalizeUnit(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestToBasis_CanOfADrinkUsesItsPieceSize(t *testing.T) {
+	piece := 355.0
+	food := Food{Unit: UnitML, PieceSize: &piece}
+	got, err := ToBasis(1, NormalizeUnit("can"), food)
+	if err != nil || got != 355 {
+		t.Fatalf("got %v, %v; want 355", got, err)
+	}
+}
