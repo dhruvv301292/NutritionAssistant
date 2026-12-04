@@ -109,6 +109,12 @@ export function getFirstLogDay(): Promise<{ first_day: string | null }> {
   return request(`/meals/first-day?tz_offset_minutes=${tzOffsetMinutes}`);
 }
 
+// Move a meal to another slot and/or change its items' amounts. Every item
+// of the meal must be listed.
+export function updateMeal(mealId: number, body: { slot: Slot; items: { id: number; quantity: number }[] }): Promise<void> {
+  return request(`/meals/${mealId}`, { method: 'PUT', body: JSON.stringify(body) });
+}
+
 export function deleteMeal(mealId: number): Promise<void> {
   return request(`/meals/${mealId}`, { method: 'DELETE' });
 }
