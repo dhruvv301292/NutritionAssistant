@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View, type DimensionValue } from 'react-native';
+import { Animated, Easing, StyleSheet, View, type DimensionValue } from 'react-native';
 import { colors, radius } from '../theme';
+import { useReduceMotion } from '../useReduceMotion';
 
 // Placeholder in the shape of a MealResultCard, shown while a meal is looked
 // up. A soft light band sweeps across it; the real card then takes its place
@@ -28,17 +29,7 @@ function Chips({ widths }: { widths: number[] }) {
 export default function MealCardSkeleton() {
   const t = useRef(new Animated.Value(0)).current;
   const [width, setWidth] = useState(0);
-  const [reduceMotion, setReduceMotion] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((on) => alive && setReduceMotion(on));
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
     t.setValue(0);

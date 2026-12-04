@@ -28,6 +28,7 @@ import { GlassFill, glassAvailable } from './Glass';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
 import MealCardSkeleton from './MealCardSkeleton';
+import CardTransition from './CardTransition';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 
 type Bottom = 'idle' | 'keyboard' | 'mic';
@@ -95,6 +96,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const [volume, setVolume] = useState(0);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // The meal being discarded: it animates out, then is removed.
+  const [leavingMeal, setLeavingMeal] = useState<number | null>(null);
   // A label photo waiting for its "how much did you have" line.
   const [pendingPhoto, setPendingPhotoState] = useState<Photo | null>(null);
   const pendingPhotoRef = useRef<Photo | null>(null);
@@ -403,6 +406,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     setVolume(0);
     setSending(false);
     setNotice(null);
+    setLeavingMeal(null);
     setPendingPhoto(null);
     setUsual(null);
     setSlot(suggestedSlot(new Date()));
@@ -531,7 +535,19 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
         >
           {meals.map((meal, mi) => (
-            <View key={mi} style={styles.meal}>
+            <CardTransition
+              key={mi}
+              leaving={leavingMeal === mi}
+              onLeft={() => {
+                // Drop the card and the messages behind it, then let the user
+                // describe the meal again.
+                setMeals((prev) => prev.filter((_, i) => i !== mi));
+                setLeavingMeal(null);
+                setNotice(null);
+                startKeyboard();
+              }}
+            >
+            <View style={styles.meal}>
               {meal.messages.map((msg, ti) => {
                 const latest =
                   mi === meals.length - 1 && ti === meal.messages.length - 1 && bottom === 'idle' && !pendingPhoto;
@@ -544,6 +560,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                 );
               })}
               {meal.saved ? (
+                <CardTransition>
                 <View style={styles.loggedCard}>
                   <Text style={styles.savedTotal}>{Math.round(mealTotal(meal.rows).calories)} kcal</Text>
                   <NutritionTags nutrition={mealTotal(meal.rows)} trackedMacros={trackedMacros} size="sm" hideCalories />
@@ -552,7 +569,9 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                     <Text style={styles.savedText}>{meal.savedSlot ? SLOT_LABEL[meal.savedSlot] : 'Meal'} logged</Text>
                   </View>
                 </View>
+                </CardTransition>
               ) : meal.started ? (
+                <CardTransition>
                 <MealResultCard
                   rows={meal.rows}
                   trackedMacros={trackedMacros}
@@ -572,19 +591,13 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   // Hidden while a reply is on its way (it would land on the
                   // wrong card).
                   onDiscard={
-                    sending
-                      ? undefined
-                      : () => {
-                          // Drop the card and the messages behind it, then let
-                          // the user describe the meal again.
-                          setMeals((prev) => prev.filter((_, i) => i !== mi));
-                          setNotice(null);
-                          startKeyboard();
-                        }
+                    sending || leavingMeal !== null ? undefined : () => setLeavingMeal(mi)
                   }
                 />
+                </CardTransition>
               ) : null}
             </View>
+            </CardTransition>
           ))}
 
           {pendingPhoto && (
