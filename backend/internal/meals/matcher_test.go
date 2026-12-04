@@ -20,6 +20,20 @@ type fakeSearcher struct {
 	err             error
 	mu              sync.Mutex
 	seenUserIDs     []int
+	queries         []string
+	cooked          map[int]nutrition.Food // by raw food id
+	cookedErr       error
+	cookedCalls     int
+}
+
+func (f *fakeSearcher) CookedVersion(_ context.Context, _ int, raw nutrition.Food) (nutrition.Food, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cookedCalls++
+	if f.cookedErr != nil {
+		return nutrition.Food{}, f.cookedErr
+	}
+	return f.cooked[raw.ID], nil
 }
 
 func (f *fakeSearcher) record(userID int) {
@@ -30,6 +44,9 @@ func (f *fakeSearcher) record(userID int) {
 
 func (f *fakeSearcher) Resolve(_ context.Context, userID int, query string) ([]foods.ScoredFood, error) {
 	f.record(userID)
+	f.mu.Lock()
+	f.queries = append(f.queries, query)
+	f.mu.Unlock()
 	if f.err != nil {
 		return nil, f.err
 	}

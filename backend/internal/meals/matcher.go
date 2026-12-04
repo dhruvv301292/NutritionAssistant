@@ -3,6 +3,7 @@ package meals
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 
 	"github.com/dhruvv301292/nutrichat/internal/foods"
@@ -34,6 +35,7 @@ type searcher interface {
 	Resolve(ctx context.Context, userID int, query string) ([]foods.ScoredFood, error)
 	ResolveBranded(ctx context.Context, userID int, brand, productName string) ([]foods.ScoredFood, error)
 	FetchExternal(ctx context.Context, query, brand string) *nutrition.Food
+	CookedVersion(ctx context.Context, userID int, raw nutrition.Food) (nutrition.Food, error)
 }
 
 // brandVerifier is the subset of ai.Client the matcher depends on for
@@ -133,6 +135,10 @@ func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest)
 		return m.resolveBrandedItem(ctx, userID, item, brand, result)
 	}
 
+	if cooked, ok := m.cookedVersion(ctx, userID, item); ok {
+		return finalizeMatch(result, cooked, item)
+	}
+
 	query := searchQuery(item)
 
 	candidates, err := m.foodService.Resolve(ctx, userID, query)
@@ -152,6 +158,37 @@ func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest)
 	}
 
 	return finalizeMatch(result, candidates[0].Food, item)
+}
+
+// cookedVersion handles "cooked X" when X is the user's own raw food: the
+// item is weighed cooked, so it uses the user's cooked version of X (raw
+// values / cooked yield). ok is false in every other case (not a cooked
+// preparation, no single own raw food, no known yield), and the caller
+// carries on with the usual cooked lookup.
+func (m *Matcher) cookedVersion(ctx context.Context, userID int, item ItemRequest) (nutrition.Food, bool) {
+	if item.Preparation == nil || !nutrition.IsCookedWord(*item.Preparation) {
+		return nutrition.Food{}, false
+	}
+	candidates, err := m.foodService.Resolve(ctx, userID, item.FoodName)
+	if err != nil || len(candidates) == 0 {
+		return nutrition.Food{}, false
+	}
+	candidates = preferOwn(candidates, userID)
+	if isAmbiguous(candidates) {
+		return nutrition.Food{}, false
+	}
+	raw := candidates[0].Food
+	if raw.OwnerUserID == nil || *raw.OwnerUserID != userID || raw.CookedFromFoodID != nil || nutrition.IsCookedWord(raw.Name) {
+		return nutrition.Food{}, false
+	}
+	cooked, err := m.foodService.CookedVersion(ctx, userID, raw)
+	if err != nil {
+		if !errors.Is(err, foods.ErrNoYield) {
+			log.Printf("cooked version of food %d: %v", raw.ID, err)
+		}
+		return nutrition.Food{}, false
+	}
+	return cooked, true
 }
 
 // fallbackToDraft asks the external providers (the AI estimator today) for
