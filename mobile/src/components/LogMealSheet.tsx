@@ -18,6 +18,8 @@ import UsualChips from './UsualChips';
 import Collapsible from './Collapsible';
 import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
+import { useCookedEditors } from './CookedEditors';
+import { isCookedVersion } from '../cooked';
 import { currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
 import { createInFlight } from '../inFlight';
 import { appendRows, applyEditReply, dropLastMessage, removeRow, type MealDraft, type MealMessage } from '../mealDraft';
@@ -343,6 +345,9 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     updateMeal(meal, (m) => ({ ...m, rows: m.rows.map((r) => (r.key === key ? fn(r) : r)) }));
   }
 
+  const cooked = useCookedEditors<{ meal: number; key: string }>(trackedMacros, (at, food) =>
+    updateRow(at.meal, at.key, (r) => ({ ...r, food })),
+  );
   const editingRow = editing ? meals[editing.meal]?.rows.find((r) => r.key === editing.key) ?? null : null;
 
   // Rows of the meal being built (the last one, unless it's been logged).
@@ -554,7 +559,12 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   // Log waits for an edit in flight so the saved meal matches the card.
                   saving={meal.saving || sending}
                   onEditQuantity={(r) => setEditing({ meal: mi, key: r.key, kind: 'quantity' })}
-                  onEditValues={(r) => setEditing({ meal: mi, key: r.key, kind: 'values' })}
+                  onEditValues={(r) =>
+                    r.food && isCookedVersion(r.food)
+                      ? cooked.editRawLabel({ meal: mi, key: r.key }, r)
+                      : setEditing({ meal: mi, key: r.key, kind: 'values' })
+                  }
+                  onEditRatio={(r) => r.food && cooked.editRatio({ meal: mi, key: r.key }, r.food)}
                   onRemove={(r) => setMeals((prev) => removeRow(prev, mi, r.key))}
                   onPickCandidate={(r: ResultRow, c: Candidate) => updateRow(mi, r.key, (row) => pickCandidate(row, c))}
                   onLog={() => handleLogMeal(mi)}
@@ -666,6 +676,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
           setEditing(null);
         }}
       />
+      {cooked.sheets}
     </Modal>
   );
 }

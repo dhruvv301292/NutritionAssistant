@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { colors, fonts, numberText, radius } from '../theme';
 import { amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { macroDef } from '../macros';
+import { cookedLine, isCookedVersion } from '../cooked';
 import type { Candidate, TrackedMacro } from '../types/api';
 import MinusButton from './MinusButton';
 import NutritionTags from './NutritionTags';
@@ -15,6 +16,8 @@ type Props = {
   saving: boolean;
   onEditQuantity: (row: ResultRow) => void;
   onEditValues: (row: ResultRow) => void;
+  // Cooked versions only: change the cooked ÷ raw ratio.
+  onEditRatio: (row: ResultRow) => void;
   onRemove: (row: ResultRow) => void;
   onPickCandidate: (row: ResultRow, candidate: Candidate) => void;
   onLog: () => void;
@@ -32,6 +35,7 @@ export default function MealResultCard({
   saving,
   onEditQuantity,
   onEditValues,
+  onEditRatio,
   onRemove,
   onPickCandidate,
   onLog,
@@ -108,6 +112,15 @@ export default function MealResultCard({
                 </Pressable>
               </View>
             ) : null}
+            {row.food && isCookedVersion(row.food) ? (
+              <Pressable
+                onPress={() => onEditRatio(row)}
+                accessibilityRole="button"
+                accessibilityLabel={`Change cooked ratio of ${row.food.name}`}
+              >
+                <Text style={styles.cookedLine}>{cookedLine(row.food)}</Text>
+              </Pressable>
+            ) : null}
             {row.food ? (
               <View style={styles.macroLine}>
                 {macroLine(row.food, trackedMacros).map((m) => (
@@ -171,6 +184,7 @@ const styles = StyleSheet.create({
   macroItem: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text, fontVariant: ['tabular-nums'] },
   macroLabel: { fontFamily: fonts.bold },
   macroPer: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint },
+  cookedLine: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, marginTop: 6 },
   logButton: {
     marginTop: 12,
     backgroundColor: colors.white,

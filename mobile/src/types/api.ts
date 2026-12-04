@@ -21,6 +21,9 @@ export type Food = {
   source: 'llm' | 'usda' | 'fatsecret' | 'user';
   owner_user_id?: number;
   based_on_food_id?: number;
+  // Set on a cooked version: the raw food and cooked weight ÷ raw weight.
+  cooked_from_food_id?: number;
+  cooked_yield?: number;
 };
 
 export type Nutrition = {

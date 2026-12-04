@@ -5,6 +5,8 @@ import EditorSheet from './EditorSheet';
 import NutritionTags from './NutritionTags';
 import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
+import { useCookedEditors } from './CookedEditors';
+import { cookedLine, isCookedVersion } from '../cooked';
 import { updateMeal } from '../api/client';
 import { haptics } from '../haptics';
 import { fmtNum } from '../macros';
@@ -39,6 +41,11 @@ export default function MealEditSheet({
     setChanged(false);
     setError(null);
   }, [meal]);
+
+  const cooked = useCookedEditors<string>(trackedMacros, (key, food) => {
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, food } : r)));
+    setChanged(true);
+  });
 
   const total = mealTotal(rows);
   const title = meal?.title || rows.map((r) => r.name).join(', ');
@@ -92,7 +99,11 @@ export default function MealEditSheet({
                 </Pressable>
                 {row.food && (
                   <Pressable
-                    onPress={() => setEditing({ key: row.key, kind: 'values' })}
+                    onPress={() =>
+                      row.food && isCookedVersion(row.food)
+                        ? cooked.editRawLabel(row.key, row)
+                        : setEditing({ key: row.key, kind: 'values' })
+                    }
                     disabled={saving}
                     accessibilityRole="button"
                     accessibilityLabel={`Correct the nutrition values of ${row.name}`}
@@ -102,6 +113,16 @@ export default function MealEditSheet({
                   </Pressable>
                 )}
               </View>
+              {row.food && isCookedVersion(row.food) && (
+                <Pressable
+                  onPress={() => row.food && cooked.editRatio(row.key, row.food)}
+                  disabled={saving}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Change cooked ratio of ${row.name}`}
+                >
+                  <Text style={styles.cookedLine}>{cookedLine(row.food)}</Text>
+                </Pressable>
+              )}
             </View>
           ))}
         </View>
@@ -143,6 +164,7 @@ export default function MealEditSheet({
           setEditing(null);
         }}
       />
+      {cooked.sheets}
     </EditorSheet>
   );
 }
@@ -158,6 +180,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 12 },
   chipText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text, fontVariant: ['tabular-nums'] },
+  cookedLine: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted },
   error: { fontFamily: fonts.regular, fontSize: 13, color: colors.danger, marginTop: 10 },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 16 },
   button: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: radius.pill },

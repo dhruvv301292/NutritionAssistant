@@ -96,6 +96,16 @@ export function saveFoodValues(req: {
   return request('/foods/values', { method: 'PUT', body: JSON.stringify(req) });
 }
 
+// A food as this user sees it (their corrected copy if they have one).
+export function getFood(id: number): Promise<Food> {
+  return request(`/foods/${id}`);
+}
+
+// Change a cooked version's cooked ÷ raw weight ratio; returns it recomputed.
+export function setCookedYield(id: number, cookedYield: number): Promise<Food> {
+  return request(`/foods/${id}/cooked-yield`, { method: 'PUT', body: JSON.stringify({ cooked_yield: cookedYield }) });
+}
+
 // Usual foods per slot for Log a meal (empty until 3 days are logged).
 export function getSuggestions(): Promise<SuggestionsResponse> {
   const tzOffsetMinutes = new Date().getTimezoneOffset();
