@@ -110,3 +110,21 @@ func TestSetCookedYield_RejectsOutOfRange(t *testing.T) {
 }
 
 func fp(v float64) *float64 { return &v }
+
+func TestGetVisible_HidesOtherUsersFood(t *testing.T) {
+	s, _ := newTestService(map[int]nutrition.Food{
+		5: {ID: 5},
+		9: {ID: 9, OwnerUserID: intp(2)},
+		11: {ID: 11, OwnerUserID: intp(1)},
+	})
+	ctx := context.Background()
+	if f, err := s.GetVisible(ctx, 1, 5); err != nil || f.ID != 5 {
+		t.Errorf("shared: %+v %v", f, err)
+	}
+	if f, err := s.GetVisible(ctx, 1, 11); err != nil || f.ID != 11 {
+		t.Errorf("own: %+v %v", f, err)
+	}
+	if _, err := s.GetVisible(ctx, 1, 9); !errors.Is(err, ErrNotFound) {
+		t.Errorf("other user's food: err = %v, want ErrNotFound", err)
+	}
+}

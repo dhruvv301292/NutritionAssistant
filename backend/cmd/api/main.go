@@ -110,6 +110,8 @@ func main() {
 		r.Post("/chat/label", handler.ChatLabel)
 		r.Post("/meals/calculate", handler.CalculateMeal)
 		r.Put("/foods/values", handler.SaveFoodValues)
+		r.Get("/foods/{id}", handler.GetFood)
+		r.Put("/foods/{id}/cooked-yield", handler.SetCookedYield)
 		r.Post("/meals", handler.SaveMeal)
 		r.Get("/meals/today", handler.MealsToday)
 		r.Get("/meals/suggestions", handler.MealSuggestions)

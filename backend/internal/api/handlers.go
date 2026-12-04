@@ -405,6 +405,67 @@ func (h *Handler) SaveFoodValues(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetFood returns a food as the user sees it (their corrected copy of it
+// if they have one); 404 for another user's food.
+func (h *Handler) GetFood(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "invalid food id", http.StatusBadRequest)
+		return
+	}
+	food, err := h.foodService.GetVisible(r.Context(), userID, id)
+	switch {
+	case err == nil:
+		json.NewEncoder(w).Encode(food)
+	case errors.Is(err, foods.ErrNotFound):
+		http.Error(w, "food not found", http.StatusNotFound)
+	default:
+		log.Printf("get food: %v", err)
+		http.Error(w, "failed to load food", http.StatusInternalServerError)
+	}
+}
+
+// SetCookedYield changes the cooked/raw ratio of the user's cooked version
+// of a food and returns it with its recomputed values.
+func (h *Handler) SetCookedYield(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "invalid food id", http.StatusBadRequest)
+		return
+	}
+	var req struct {
+		CookedYield float64 `json:"cooked_yield"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	food, err := h.foodService.SetCookedYield(r.Context(), userID, id, req.CookedYield)
+	switch {
+	case err == nil:
+		json.NewEncoder(w).Encode(food)
+	case errors.Is(err, foods.ErrInvalidValues):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	case errors.Is(err, foods.ErrNotOwned), errors.Is(err, foods.ErrNotFound):
+		http.Error(w, "food not found", http.StatusNotFound)
+	default:
+		log.Printf("set cooked yield: %v", err)
+		http.Error(w, "failed to save ratio", http.StatusInternalServerError)
+	}
+}
+
 // ChatMeal is the AI path end to end: free text in, structured nutrition
 // out. The LLM only extracts items (ai.Client.ParseMeal); matching foods,
 // converting units, and computing nutrition all happen in mealService,

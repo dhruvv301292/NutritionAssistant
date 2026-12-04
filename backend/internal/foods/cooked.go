@@ -90,3 +90,16 @@ func (s *Service) SetCookedYield(ctx context.Context, userID, cookedID int, yiel
 	}
 	return s.repo.SetCookedYield(ctx, userID, cookedID, yield)
 }
+
+// GetVisible is food id as userID sees it (their corrected copy if any),
+// or ErrNotFound if it belongs to another user.
+func (s *Service) GetVisible(ctx context.Context, userID, id int) (nutrition.Food, error) {
+	f, err := s.repo.GetForUser(ctx, userID, id)
+	if err != nil {
+		return nutrition.Food{}, err
+	}
+	if f.OwnerUserID != nil && *f.OwnerUserID != userID {
+		return nutrition.Food{}, ErrNotFound
+	}
+	return f, nil
+}
