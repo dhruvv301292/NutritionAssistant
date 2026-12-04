@@ -13,6 +13,7 @@ import (
 type fakeMealStore struct {
 	saved    *[]LogItem
 	loggedAt *time.Time
+	logs     []Log // returned by ListByUserAndDateRange
 }
 
 func (f *fakeMealStore) Save(_ context.Context, userID int, slot string, _ *string, items []LogItem, loggedAt *time.Time) (Log, error) {
@@ -21,7 +22,7 @@ func (f *fakeMealStore) Save(_ context.Context, userID int, slot string, _ *stri
 	return Log{ID: 1, UserID: userID, Slot: slot, Items: items, Backdated: loggedAt != nil}, nil
 }
 func (f *fakeMealStore) ListByUserAndDateRange(context.Context, int, string, string) ([]Log, error) {
-	return nil, nil
+	return f.logs, nil
 }
 func (f *fakeMealStore) Delete(context.Context, int, int) error                 { return nil }
 func (f *fakeMealStore) FirstLogDay(context.Context, int, int) (*string, error) { return nil, nil }
@@ -35,6 +36,15 @@ func (f *fakeMealStore) Update(context.Context, int, int, string, []ItemUpdate) 
 type fakeFoods struct {
 	byID          map[int]nutrition.Food
 	createdShared []nutrition.Food
+	// copies[user][food] is that user's corrected copy of the food.
+	copies map[int]map[int]nutrition.Food
+}
+
+func (f *fakeFoods) GetForUser(ctx context.Context, userID, id int) (nutrition.Food, error) {
+	if c, ok := f.copies[userID][id]; ok {
+		return c, nil
+	}
+	return f.GetByID(ctx, id)
 }
 
 func (f *fakeFoods) GetByID(_ context.Context, id int) (nutrition.Food, error) {

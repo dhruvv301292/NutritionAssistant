@@ -158,6 +158,24 @@ func (r *Repository) GetByID(ctx context.Context, id int) (nutrition.Food, error
 	return f, nil
 }
 
+// GetForUser returns the user's personal copy of food id when they have
+// one (their corrected values), otherwise food id itself. Logged meals keep
+// pointing at the food they were logged with, so this is how a correction
+// reaches meals logged before it.
+func (r *Repository) GetForUser(ctx context.Context, userID, id int) (nutrition.Food, error) {
+	var f nutrition.Food
+	err := r.pool.QueryRow(ctx, `SELECT `+foodColumns+` FROM foods f WHERE f.id = COALESCE(
+		(SELECT c.id FROM foods c WHERE c.owner_user_id = $1 AND c.based_on_food_id = $2), $2)`,
+		userID, id).Scan(foodDest(&f)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nutrition.Food{}, ErrNotFound
+	}
+	if err != nil {
+		return nutrition.Food{}, err
+	}
+	return f, nil
+}
+
 // InsertShared saves an unedited draft (AI or external) as a shared food.
 // If a shared food with the same brand and name already exists (e.g. two
 // concurrent first-time logs), the existing row is returned unchanged.

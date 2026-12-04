@@ -16,6 +16,9 @@ type fakeStore struct {
 	last  Values
 }
 
+func (f *fakeStore) GetForUser(ctx context.Context, _, id int) (nutrition.Food, error) {
+	return f.GetByID(ctx, id)
+}
 func (f *fakeStore) GetByID(_ context.Context, id int) (nutrition.Food, error) {
 	food, ok := f.byID[id]
 	if !ok {

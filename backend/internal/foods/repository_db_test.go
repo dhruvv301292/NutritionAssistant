@@ -108,3 +108,27 @@ func TestDB_LiquidStoredInML(t *testing.T) {
 		t.Errorf("want ml per 100, got %s per %v", got.Unit, got.UnitQuantity)
 	}
 }
+
+func TestDB_GetForUserPrefersTheUsersCopy(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	shared, err := r.InsertShared(ctx, whey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.UpsertCopy(ctx, 1, shared.ID, Values{Form: nutrition.FormSolid, Per100: nutrition.Nutrition{Calories: 387}}); err != nil {
+		t.Fatal(err)
+	}
+
+	got1, err := r.GetForUser(ctx, 1, shared.ID)
+	if err != nil || got1.Calories != 387 || got1.BasedOnFoodID == nil || *got1.BasedOnFoodID != shared.ID {
+		t.Errorf("user 1 should get their copy (387 kcal), got %+v, %v", got1, err)
+	}
+	got2, err := r.GetForUser(ctx, 2, shared.ID)
+	if err != nil || got2.ID != shared.ID || got2.Calories != 400 {
+		t.Errorf("user 2 should get the shared food (400 kcal), got %+v, %v", got2, err)
+	}
+	if _, err := r.GetForUser(ctx, 1, 999999); err != ErrNotFound {
+		t.Errorf("missing food: want ErrNotFound, got %v", err)
+	}
+}

@@ -43,6 +43,7 @@ type mealStore interface {
 // foodStore is the subset of *foods.Service the service uses.
 type foodStore interface {
 	GetByID(ctx context.Context, id int) (nutrition.Food, error)
+	GetForUser(ctx context.Context, userID, id int) (nutrition.Food, error)
 	CreateShared(ctx context.Context, draft nutrition.Food) (nutrition.Food, error)
 }
 
@@ -249,7 +250,9 @@ func (s *Service) hydrate(ctx context.Context, logs []Log) ([]Log, error) {
 	for i := range logs {
 		for j := range logs[i].Items {
 			item := &logs[i].Items[j]
-			food, err := s.foodService.GetByID(ctx, item.FoodID)
+			// The user's corrected copy of the food, if they made one after
+			// logging this meal.
+			food, err := s.foodService.GetForUser(ctx, logs[i].UserID, item.FoodID)
 			if err != nil {
 				continue
 			}

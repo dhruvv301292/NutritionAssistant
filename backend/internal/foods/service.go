@@ -39,6 +39,7 @@ type ExternalResult struct {
 
 // store is the subset of *Repository the service uses, so tests can fake it.
 type store interface {
+	GetForUser(ctx context.Context, userID, id int) (nutrition.Food, error)
 	SearchWithScore(ctx context.Context, userID int, query string) ([]ScoredFood, error)
 	SearchBranded(ctx context.Context, userID int, brand, productName string) ([]ScoredFood, error)
 	GetByID(ctx context.Context, id int) (nutrition.Food, error)
@@ -59,6 +60,12 @@ func NewService(repo *Repository, providers ...ExternalLookup) *Service {
 
 func (s *Service) GetByID(ctx context.Context, id int) (nutrition.Food, error) {
 	return s.repo.GetByID(ctx, id)
+}
+
+// GetForUser is the food as this user sees it: their corrected copy of it
+// if they have one.
+func (s *Service) GetForUser(ctx context.Context, userID, id int) (nutrition.Food, error) {
+	return s.repo.GetForUser(ctx, userID, id)
 }
 
 // FetchExternal tries each configured external food database in order and
