@@ -110,7 +110,7 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 			"sodium":       map[string]any{"type": "number", "description": "milligrams per 100 g/ml"},
 			"form":         map[string]any{"type": "string", "enum": []string{"solid", "liquid"}, "description": "liquid for drinks, shakes, milk, soups eaten as a drink; solid otherwise (yogurt, oatmeal and other spoonable foods are solid). Sets whether values are per 100 g or per 100 ml."},
 			"serving_size": map[string]any{"type": "number", "description": "the product label's serving size in g (solid) or ml (liquid), e.g. 31 for one scoop of whey; for unbranded foods a typical single serving"},
-			"piece_size":   map[string]any{"type": "number", "description": "size of ONE discrete piece/container in g or ml (one egg ≈ 50, one slice of bread ≈ 40, one can ≈ 330). Omit for foods without a natural piece (rice, sauce, oil)."},
+			"piece_size":   map[string]any{"type": "number", "description": "size of ONE discrete piece/container in g or ml (one egg ≈ 50, one slice of bread ≈ 40, one 12 fl oz can ≈ 355). Omit for foods without a natural piece (rice, sauce, oil)."},
 		},
 		Required: []string{"name", "calories", "protein", "carbs", "fat", "fiber", "sodium", "form", "serving_size"},
 	}, estimateNutritionToolName)
@@ -121,7 +121,10 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 	tool.OfTool.CacheControl = anthropic.NewCacheControlEphemeralParam()
 
 	system := anthropic.TextBlockParam{
-		Text: "Estimate typical nutrition values for the given food. If a " +
+		Text: "Estimate typical nutrition values for the given food. The user " +
+			"is in the United States: unless another country is named, use the " +
+			"US version of a branded product, its US nutrition label, and US " +
+			"container and serving sizes (a can of soda is 12 fl oz = 355 ml). If a " +
 			"preparation state (raw/cooked/grilled/etc.) is mentioned, use " +
 			"values for that specific state — cooked and raw nutrition profiles " +
 			"differ meaningfully (cooking concentrates most nutrients per gram via " +
