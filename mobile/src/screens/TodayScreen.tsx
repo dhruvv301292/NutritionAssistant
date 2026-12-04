@@ -20,6 +20,8 @@ import { useTabBarSpace } from '../tabBarSpace';
 export default function TodayScreen({ focused }: { focused: boolean }) {
   const [headerHeight, setHeaderHeight] = useState(0);
   const tabBarSpace = useTabBarSpace();
+  // A meal card is being dragged between slots: the page stops scrolling.
+  const [dragging, setDragging] = useState(false);
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [goals, setGoals] = useState<Goals | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 100 + tabBarSpace }]}>
+        <ScrollView style={{ flex: 1 }} scrollEnabled={!dragging} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 100 + tabBarSpace }]}>
           {error && (
             <Pressable onPress={load} style={styles.errorCard}>
               <Text style={styles.errorText}>{error}</Text>
@@ -68,6 +70,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
           )}
           {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
           {summary && goals && <Dashboard
+              onDragChange={setDragging}
               summary={summary}
               goals={goals}
               onOpenMacro={setActiveMacro}

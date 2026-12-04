@@ -20,6 +20,7 @@ export default function Dashboard({
   mealsToggle,
   showMeals = true,
   onAddToSlot,
+  onDragChange,
 }: {
   summary: DailySummary;
   goals: Goals;
@@ -34,6 +35,8 @@ export default function Dashboard({
   showMeals?: boolean;
   // History: tapping an empty slot adds a meal to it.
   onAddToSlot?: (slot: Slot) => void;
+  // A meal card is being dragged between slots: lock the page's scrolling.
+  onDragChange?: (dragging: boolean) => void;
 }) {
   const tracked = trackedMacroDefs(goals.tracked_macros);
   return (
@@ -71,10 +74,24 @@ export default function Dashboard({
       {mealsToggle}
       {compact ? (
         <Collapsible open={showMeals}>
-          <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} onAddToSlot={onAddToSlot} />
+          <MealsBySlot
+            meals={summary.meals}
+            trackedMacros={goals.tracked_macros}
+            onChanged={onChanged}
+            onAddToSlot={onAddToSlot}
+            day={summary.date}
+            onDragChange={onDragChange}
+          />
         </Collapsible>
       ) : (
-        <MealsBySlot meals={summary.meals} trackedMacros={goals.tracked_macros} onChanged={onChanged} onAddToSlot={onAddToSlot} />
+        <MealsBySlot
+            meals={summary.meals}
+            trackedMacros={goals.tracked_macros}
+            onChanged={onChanged}
+            onAddToSlot={onAddToSlot}
+            day={summary.date}
+            onDragChange={onDragChange}
+          />
       )}
     </>
   );

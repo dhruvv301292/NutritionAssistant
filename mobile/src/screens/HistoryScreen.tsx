@@ -39,6 +39,10 @@ export default function HistoryScreen({
 }) {
   const [headerHeight, setHeaderHeight] = useState(0);
   const tabBarSpace = useTabBarSpace();
+  // A meal card is being dragged between slots: no scrolling or day swipes.
+  const [dragging, setDragging] = useState(false);
+  const draggingRef = useRef(false);
+  draggingRef.current = dragging;
   // History is past days only; it opens on yesterday.
   const [selectedDate, setSelectedDate] = useState(() => historyLastDay(new Date()));
   const [weekStart, setWeekStart] = useState(() => {
@@ -156,7 +160,7 @@ export default function HistoryScreen({
   swipeRef.current = { selectedDate, onSwipeToToday };
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onMoveShouldSetPanResponderCapture: (_, g) => !draggingRef.current && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderMove: (_, g) => {
         // On today a left swipe hands over to the Today tab, whose own pager
         // animation moves the whole screen; don't drag the tiles first.
@@ -263,7 +267,7 @@ export default function HistoryScreen({
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
         <Animated.View style={{ flex: 1, opacity: contentDim, transform: [{ translateX: dragX }] }} {...pan.panHandlers}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 40 + tabBarSpace }]}>
+          <ScrollView style={{ flex: 1 }} scrollEnabled={!dragging} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 40 + tabBarSpace }]}>
             {error && <Text style={styles.errorText}>{error}</Text>}
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
             {summary && goals && summary.meals.length === 0 && (
@@ -288,6 +292,7 @@ export default function HistoryScreen({
                   compact
                   showMeals={mealsOpen}
                   onAddToSlot={(slot) => setAddFor({ date: selectedDate, slot })}
+                  onDragChange={setDragging}
                   mealsToggle={
                     <View style={styles.mealsRow}>
                       <Pressable

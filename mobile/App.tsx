@@ -20,6 +20,7 @@ import GoalsScreen from './src/screens/GoalsScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import { dragPosition, tabPill } from './src/tabPill';
 import { TabBarSpaceContext } from './src/tabBarSpace';
+import { PagerLockContext } from './src/pagerLock';
 import { GlassFill } from './src/components/Glass';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { colors, fonts } from './src/theme';
@@ -158,6 +159,8 @@ const TODAY_PAGE = 1;
 function MainTabs() {
   const [activeIndex, setActiveIndex] = useState(INITIAL_PAGE);
   const [tabBarSpace, setTabBarSpace] = useState(0);
+  // Set while a meal card is dragged, so the pager doesn't swipe.
+  const [pagerLocked, setPagerLocked] = useState(false);
   // Live pager position (page + swipe offset) for the tab bar's pill.
   const progress = useRef(new Animated.Value(INITIAL_PAGE)).current;
   const pagerRef = useRef<PagerView>(null);
@@ -183,6 +186,7 @@ function MainTabs() {
 
   return (
     <TabBarSpaceContext.Provider value={tabBarSpace}>
+    <PagerLockContext.Provider value={setPagerLocked}>
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <PagerView
           ref={pagerRef}
@@ -199,7 +203,7 @@ function MainTabs() {
           }}
           // On History, horizontal swipes change the day; History hands over
           // to Today itself when swiping left past today.
-          scrollEnabled={activeIndex !== HISTORY_PAGE || handingOver}
+          scrollEnabled={(activeIndex !== HISTORY_PAGE || handingOver) && !pagerLocked}
         >
           {PAGES.map((page, i) => (
             <View key={page.key} style={{ flex: 1 }}>
@@ -213,6 +217,7 @@ function MainTabs() {
         </PagerView>
         <TabBar progress={progress} onSelect={selectPage} onHeight={setTabBarSpace} pagerDriven={pagerDriven} />
       </View>
+    </PagerLockContext.Provider>
     </TabBarSpaceContext.Provider>
   );
 }

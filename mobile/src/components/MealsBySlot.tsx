@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { haptics } from '../haptics';
 import { Feather } from '@expo/vector-icons';
@@ -9,6 +9,9 @@ import { formatTime } from '../dateUtils';
 import { fmtNum } from '../macros';
 import { SLOT_LABEL, SLOT_ORDER } from '../slots';
 import NutritionTags from './NutritionTags';
+import MoveCopySheet from './MoveCopySheet';
+import { slotAt, type SlotFrame } from '../mealDrag';
+import { usePagerLock } from '../pagerLock';
 import type { MealLog, Nutrition, Slot, TrackedMacro } from '../types/api';
 
 function sumMealNutrition(meal: MealLog): Nutrition {
@@ -47,11 +50,14 @@ type CardProps = {
   meal: MealLog;
   trackedMacros: TrackedMacro[];
   onChanged: () => void;
+  // Long press picks the card up for dragging to another slot.
+  onLongPress: () => void;
+  onPressOut: () => void;
 };
 
 // Tap to expand: shows each ingredient with its quantity, plus Delete,
 // which asks for confirmation inline before calling the API.
-function MealCard({ meal, trackedMacros, onChanged }: CardProps) {
+function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: CardProps) {
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -78,7 +84,15 @@ function MealCard({ meal, trackedMacros, onChanged }: CardProps) {
   }
 
   return (
-    <Pressable style={styles.mealCard} onPress={toggle} accessibilityState={{ expanded }}>
+    <Pressable
+      style={styles.mealCard}
+      onPress={toggle}
+      onLongPress={onLongPress}
+      delayLongPress={300}
+      onPressOut={onPressOut}
+      accessibilityState={{ expanded }}
+      accessibilityHint="Long press and drag to move or copy to another meal"
+    >
       <View style={styles.mealHeaderRow}>
         <Text style={styles.mealName}>{heading}</Text>
         {!meal.backdated && <Text style={styles.mealTime}>{formatTime(meal.logged_at)}</Text>}
@@ -125,29 +139,138 @@ function MealCard({ meal, trackedMacros, onChanged }: CardProps) {
 }
 
 // Breakfast, lunch and dinner always show (with a placeholder when empty);
-// snacks only appear once something has been logged as a snack.
+// snacks only appear once something has been logged as a snack — or while a
+// meal is being dragged, as somewhere to drop it.
+//
+// Long-press a meal to pick it up and drag it onto another slot; letting go
+// there opens the Move / Copy box. The page's scrolling and swipes are
+// locked while dragging (onDragChange, and the pager lock).
 export default function MealsBySlot({
   meals,
   trackedMacros,
   onChanged,
   onAddToSlot,
+  day,
+  onDragChange,
 }: {
   meals: MealLog[];
   trackedMacros: TrackedMacro[];
-  onChanged: () => void; // a meal was deleted; reload the day
+  onChanged: () => void; // a meal was deleted, moved or copied; reload the day
   // When given, an empty slot's placeholder adds a meal to that slot.
   onAddToSlot?: (slot: Slot) => void;
+  day: string; // the day shown (YYYY-MM-DD)
+  onDragChange?: (dragging: boolean) => void;
 }) {
   const mealsBySlot = groupBySlot(meals);
-  const slots = SLOT_ORDER.filter((slot) => slot !== 'snack' || (mealsBySlot.snack ?? []).length > 0);
+  const setPagerLocked = usePagerLock();
+
+  const [dragged, setDragged] = useState<MealLog | null>(null);
+  const [over, setOver] = useState<Slot | null>(null);
+  const [drop, setDrop] = useState<{ meal: MealLog; to: Slot } | null>(null);
+  const dragY = useRef(new Animated.Value(0)).current;
+  const lift = useRef(new Animated.Value(1)).current;
+  const sectionRefs = useRef<Partial<Record<Slot, View | null>>>({});
+  const frames = useRef<SlotFrame[]>([]);
+  // Mirrors of state for the PanResponder's callbacks.
+  const draggedRef = useRef<MealLog | null>(null);
+  const overRef = useRef<Slot | null>(null);
+  const moving = useRef(false);
+
+  const slots = SLOT_ORDER.filter((slot) => slot !== 'snack' || dragged || (mealsBySlot.snack ?? []).length > 0);
+
+  // Measure the slot sections once the drag has rendered (with the Snacks
+  // drop zone, when it's new).
+  useEffect(() => {
+    if (!dragged) return;
+    const frame = requestAnimationFrame(() => {
+      const found: SlotFrame[] = [];
+      for (const slot of SLOT_ORDER) {
+        sectionRefs.current[slot]?.measureInWindow((_x, y, _w, height) => {
+          found.push({ slot, y, height });
+        });
+      }
+      frames.current = found;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [dragged]);
+
+  function pickUp(meal: MealLog) {
+    haptics.tap();
+    draggedRef.current = meal;
+    overRef.current = meal.slot;
+    moving.current = false;
+    frames.current = [];
+    dragY.setValue(0);
+    setDragged(meal);
+    setOver(meal.slot);
+    onDragChange?.(true);
+    setPagerLocked(true);
+    Animated.spring(lift, { toValue: 1.03, useNativeDriver: true, speed: 30, bounciness: 6 }).start();
+  }
+
+  // Ends a drag; `to` is the slot it was let go over (null: nowhere/cancel).
+  function putDown(to: Slot | null) {
+    const meal = draggedRef.current;
+    if (!meal) return;
+    draggedRef.current = null;
+    overRef.current = null;
+    moving.current = false;
+    Animated.parallel([
+      Animated.spring(dragY, { toValue: 0, useNativeDriver: true, speed: 20, bounciness: 4 }),
+      Animated.spring(lift, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 6 }),
+    ]).start(() => setDragged(null));
+    setOver(null);
+    onDragChange?.(false);
+    setPagerLocked(false);
+    if (to && to !== meal.slot) setDrop({ meal, to });
+  }
+
+  // A long press let go without moving: the card just settles back. (When
+  // the drag takes over, the card's press also ends — but `moving` is set
+  // by then, checked a frame later.)
+  function pressOut() {
+    requestAnimationFrame(() => {
+      if (draggedRef.current && !moving.current) putDown(null);
+    });
+  }
+
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: () => !!draggedRef.current,
+      onPanResponderGrant: () => {
+        moving.current = true;
+      },
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => {
+        dragY.setValue(g.dy);
+        const slot = slotAt(g.moveY, frames.current);
+        if (slot !== overRef.current) {
+          overRef.current = slot;
+          setOver(slot);
+          if (slot) haptics.tick();
+        }
+      },
+      onPanResponderRelease: (_, g) => putDown(slotAt(g.moveY, frames.current)),
+      onPanResponderTerminate: () => putDown(null),
+    })
+  ).current;
 
   return (
-    <View style={styles.list}>
+    <View style={styles.list} {...pan.panHandlers}>
       {slots.map((slot) => {
         const slotMeals = mealsBySlot[slot] ?? [];
         const kcal = slotMeals.reduce((a, m) => a + sumMealNutrition(m).calories, 0);
+        const holdsDragged = !!dragged && dragged.slot === slot;
+        const target = !!dragged && over === slot && slot !== dragged.slot;
         return (
-          <View key={slot}>
+          <View
+            key={slot}
+            ref={(v) => {
+              sectionRefs.current[slot] = v;
+            }}
+            style={holdsDragged && styles.raised}
+          >
+            {target && <View pointerEvents="none" style={styles.dropTarget} />}
             <View style={styles.slotHeader}>
               <Text style={styles.slotLabel}>{SLOT_LABEL[slot]}</Text>
               {slotMeals.length > 0 && <Text style={styles.slotTotal}>{fmtNum(kcal)} kcal</Text>}
@@ -155,29 +278,75 @@ export default function MealsBySlot({
             {slotMeals.length === 0 ? (
               <Pressable
                 onPress={onAddToSlot ? () => onAddToSlot(slot) : undefined}
-                disabled={!onAddToSlot}
+                disabled={!onAddToSlot || !!dragged}
                 accessibilityRole={onAddToSlot ? 'button' : undefined}
                 accessibilityLabel={onAddToSlot ? `Nothing logged yet. Add ${slot}` : undefined}
                 style={styles.empty}
               >
-                <Text style={styles.emptyText}>Nothing logged yet</Text>
+                <Text style={styles.emptyText}>{dragged ? 'Drop here' : 'Nothing logged yet'}</Text>
               </Pressable>
             ) : (
               <View style={{ gap: 8 }}>
-                {slotMeals.map((meal) => (
-                  <MealCard key={meal.id} meal={meal} trackedMacros={trackedMacros} onChanged={onChanged} />
-                ))}
+                {slotMeals.map((meal) => {
+                  const isDragged = dragged?.id === meal.id;
+                  return (
+                    <Animated.View
+                      key={meal.id}
+                      style={isDragged ? [styles.lifted, { transform: [{ translateY: dragY }, { scale: lift }] }] : undefined}
+                    >
+                      <MealCard
+                        meal={meal}
+                        trackedMacros={trackedMacros}
+                        onChanged={onChanged}
+                        onLongPress={() => pickUp(meal)}
+                        onPressOut={pressOut}
+                      />
+                    </Animated.View>
+                  );
+                })}
               </View>
             )}
           </View>
         );
       })}
+      <MoveCopySheet
+        meal={drop?.meal ?? null}
+        to={drop?.to ?? null}
+        day={day}
+        trackedMacros={trackedMacros}
+        onClose={() => setDrop(null)}
+        onDone={() => {
+          setDrop(null);
+          onChanged();
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   list: { gap: 18, paddingHorizontal: 2, marginTop: 10 },
+  // The slot holding the dragged card draws above the others.
+  raised: { zIndex: 10 },
+  lifted: {
+    zIndex: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.6,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 10 },
+  },
+  // Outline around the slot a dragged meal would land in.
+  dropTarget: {
+    position: 'absolute',
+    top: -6,
+    bottom: -6,
+    left: -4,
+    right: -4,
+    borderRadius: radius.card + 6,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    backgroundColor: 'rgba(255,159,10,0.08)',
+  },
   slotHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 8, paddingBottom: 8 },
   slotLabel: { fontFamily: fonts.bold, fontSize: 17, letterSpacing: -0.2, color: colors.text },
   slotTotal: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, fontVariant: ['tabular-nums'] },
