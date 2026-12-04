@@ -21,7 +21,7 @@ import { useReduceMotion } from '../useReduceMotion';
 // The floating input buttons are big at rest and shrink to COMPACT_SIZE while
 // scrolling down the page; scrolling back up (or reaching the top) grows them.
 const BIG_SIZE = 68;
-const COMPACT_SIZE = 60;
+const COMPACT_SIZE = 52;
 const COMPACT_SCALE = COMPACT_SIZE / BIG_SIZE;
 // Ignore jitter smaller than this (points) when deciding the direction.
 const SCROLL_SLOP = 4;
