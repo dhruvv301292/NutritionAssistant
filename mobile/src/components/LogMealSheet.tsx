@@ -15,6 +15,7 @@ import type { Candidate, Food, MealLog, Slot, Suggestion, SuggestionsResponse, T
 import NutritionTags from './NutritionTags';
 import MealResultCard from './MealResultCard';
 import UsualChips from './UsualChips';
+import Collapsible from './Collapsible';
 import QuantityEditorSheet from './QuantityEditorSheet';
 import ValuesEditorSheet from './ValuesEditorSheet';
 import { currentItems, mealTotal, pickCandidate, rowsFromItems, type ResultRow } from '../resultRows';
@@ -52,6 +53,8 @@ const NO_LABEL = "Couldn't read a nutrition label in that photo";
 type Photo = { base64: string; uri: string };
 
 const EMPTY_PROMPT_AFTER_LOG = 'Anything else?';
+// How many of the user's usual foods the sheet offers.
+const USUAL_SHOWN = 3;
 
 export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode, forDate, forSlot }: Props) {
   const insets = useSafeAreaInsets();
@@ -346,7 +349,11 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const activeMeal = meals.length > 0 && !meals[meals.length - 1].saved ? meals[meals.length - 1] : null;
   const activeRows = activeMeal?.rows ?? [];
   const loggedForSlot = loggedInSlot(dayMeals, slot);
-  const usualForSlot: Suggestion[] = usual?.eligible ? usual.slots[slot] ?? [] : [];
+  // The three most-logged foods for this slot (the server sends them
+  // most-used first).
+  const usualForSlot: Suggestion[] = usual?.eligible ? (usual.slots[slot] ?? []).slice(0, USUAL_SHOWN) : [];
+  // The usual-foods section can be folded away; it stays as left between opens.
+  const [usualOpen, setUsualOpen] = useState(true);
 
   // Ticking a usual food adds it to the meal card (starting one if needed);
   // unticking removes it.
@@ -487,13 +494,25 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
         {usualForSlot.length > 0 && (
           <View style={styles.usual}>
-            <Text style={styles.usualTitle}>Your usual {SLOT_LABEL[slot].toLowerCase()}</Text>
-            <UsualChips
-              items={usualForSlot}
-              isOn={(id) => isSuggested(activeRows, id)}
-              locked={usualLocked}
-              onToggle={toggleUsual}
-            />
+            <Pressable
+              onPress={() => setUsualOpen((o) => !o)}
+              haptic="select"
+              accessibilityRole="button"
+              accessibilityState={{ expanded: usualOpen }}
+              hitSlop={8}
+              style={styles.usualHeader}
+            >
+              <Text style={styles.usualTitle}>Your usual {SLOT_LABEL[slot].toLowerCase()}</Text>
+              <Feather name={usualOpen ? 'chevron-up' : 'chevron-down'} size={15} color={colors.textMuted} />
+            </Pressable>
+            <Collapsible open={usualOpen}>
+              <UsualChips
+                items={usualForSlot}
+                isOn={(id) => isSuggested(activeRows, id)}
+                locked={usualLocked}
+                onToggle={toggleUsual}
+              />
+            </Collapsible>
           </View>
         )}
 
@@ -679,6 +698,7 @@ const styles = StyleSheet.create({
   headerSub: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.accent, marginTop: 2 },
   slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
   usual: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
+  usualHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   usualTitle: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   loggedRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   loggedText: { flex: 1 },
