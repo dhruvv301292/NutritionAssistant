@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allFoodsLoaded, copyItems, copyLoggedAt, itemIdOf, moveBody, rowsFromMeal, slotAt } from '../mealDrag.ts';
+import { allFoodsLoaded, withCorrectedFood, copyItems, copyLoggedAt, itemIdOf, moveBody, rowsFromMeal, slotAt } from '../mealDrag.ts';
 import { backdatedLoggedAt } from '../dateUtils.ts';
 import type { Food, MealLog } from '../types/api.ts';
 
@@ -93,4 +93,18 @@ test("editing a meal's amounts keeps its own slot and lists every item", () => {
       { id: 8, quantity: 120 },
     ],
   });
+});
+
+test('a corrected food replaces every row of that food in the meal, not just the one edited', () => {
+  const twice: MealLog = { ...meal, items: [...meal.items, { id: 9, food_id: 101, food: food(101, 'Chicken thigh'), quantity: 50, unit: 'g' }] };
+  const fixed = { ...food(101, 'Chicken thigh'), id: 201, sodium: 10 };
+  const rows = withCorrectedFood(rowsFromMeal(twice), 101, fixed);
+  assert.deepEqual(
+    rows.map((r) => [itemIdOf(r), r.food?.id]),
+    [
+      [7, 201],
+      [8, 102],
+      [9, 201],
+    ]
+  );
 });

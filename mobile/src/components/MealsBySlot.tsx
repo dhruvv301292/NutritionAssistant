@@ -54,16 +54,16 @@ type CardProps = {
   // Long press picks the card up for dragging to another slot.
   onLongPress: () => void;
   onPressOut: () => void;
+  onEdit: () => void;
 };
 
 // Tap to expand: shows each ingredient with its quantity, plus Delete,
 // which asks for confirmation inline before calling the API.
-function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: CardProps) {
+function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut, onEdit }: CardProps) {
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [editingMeal, setEditingMeal] = useState(false);
   const heading = meal.title || ingredientList(meal);
 
   function toggle() {
@@ -86,7 +86,6 @@ function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: C
   }
 
   return (
-    <>
     <Pressable
       style={styles.mealCard}
       onPress={toggle}
@@ -128,7 +127,7 @@ function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: C
             </>
           ) : (
             <View style={styles.actionRow}>
-              <Pressable style={[styles.actionButton, styles.actionGhost]} onPress={() => setEditingMeal(true)} accessibilityRole="button">
+              <Pressable style={[styles.actionButton, styles.actionGhost]} onPress={onEdit} accessibilityRole="button">
                 <Feather name="edit-2" size={15} color={colors.text} />
                 <Text style={styles.actionText}>Edit</Text>
               </Pressable>
@@ -142,17 +141,6 @@ function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut }: C
         </View>
       )}
     </Pressable>
-    {/* Outside the card's Pressable so touches in the box can't press or
-        long-press the card behind it. */}
-    <MealEditSheet
-      meal={editingMeal ? meal : null}
-      trackedMacros={trackedMacros}
-      onClose={(changed) => {
-        setEditingMeal(false);
-        if (changed) onChanged();
-      }}
-    />
-    </>
   );
 }
 
@@ -187,6 +175,8 @@ export default function MealsBySlot({
   // The dropped meal, its new slot, and the day it was dropped on (kept so a
   // day change behind the box can't redirect a copy).
   const [drop, setDrop] = useState<{ meal: MealLog; to: Slot; day: string } | null>(null);
+  // The meal open in the Edit box.
+  const [editing, setEditing] = useState<MealLog | null>(null);
   const dragY = useRef(new Animated.Value(0)).current;
   const lift = useRef(new Animated.Value(1)).current;
   const sectionRefs = useRef<Partial<Record<Slot, View | null>>>({});
@@ -250,6 +240,14 @@ export default function MealsBySlot({
     } else {
       unlock();
     }
+  }
+
+  // The page stays locked while the Edit box is open: its touches still
+  // reach the screen's swipe handlers through the React tree.
+  function openEdit(meal: MealLog) {
+    latest.current.onDragChange?.(true);
+    latest.current.setPagerLocked(true);
+    setEditing(meal);
   }
 
   function unlock() {
@@ -332,6 +330,7 @@ export default function MealsBySlot({
                         onChanged={onChanged}
                         onLongPress={() => pickUp(meal)}
                         onPressOut={pressOut}
+                        onEdit={() => openEdit(meal)}
                       />
                     </Animated.View>
                   );
@@ -341,6 +340,15 @@ export default function MealsBySlot({
           </View>
         );
       })}
+      <MealEditSheet
+        meal={editing}
+        trackedMacros={trackedMacros}
+        onClose={(changed) => {
+          setEditing(null);
+          unlock();
+          if (changed) onChanged();
+        }}
+      />
       <MoveCopySheet
         meal={drop?.meal ?? null}
         to={drop?.to ?? null}

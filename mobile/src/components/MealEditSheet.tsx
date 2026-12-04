@@ -8,7 +8,7 @@ import ValuesEditorSheet from './ValuesEditorSheet';
 import { updateMeal } from '../api/client';
 import { haptics } from '../haptics';
 import { fmtNum } from '../macros';
-import { allFoodsLoaded, moveBody, rowsFromMeal } from '../mealDrag';
+import { allFoodsLoaded, moveBody, rowsFromMeal, withCorrectedFood } from '../mealDrag';
 import { amountChipText, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { colors, fonts, radius } from '../theme';
 import type { MealLog, TrackedMacro } from '../types/api';
@@ -137,7 +137,8 @@ export default function MealEditSheet({
         trackedMacros={trackedMacros}
         onClose={() => setEditing(null)}
         onSaved={(food) => {
-          setRows((rs) => rs.map((r) => (r.key === editing?.key ? { ...r, food, unit: food.unit } : r)));
+          const oldId = editingRow?.food?.id;
+          setRows((rs) => (oldId === undefined ? rs : withCorrectedFood(rs, oldId, food)));
           setChanged(true);
           setEditing(null);
         }}

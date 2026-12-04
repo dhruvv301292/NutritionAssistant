@@ -2,7 +2,7 @@
 // and moving or copying it there. Kept free of React for `npm test`.
 import { backdatedLoggedAt } from './dateUtils.ts';
 import type { ResultRow } from './resultRows.ts';
-import type { MealLog, Slot } from './types/api';
+import type { Food, MealLog, Slot } from './types/api';
 
 // A slot section's position on screen (window coordinates).
 export type SlotFrame = { slot: Slot; y: number; height: number };
@@ -59,4 +59,10 @@ export function copyLoggedAt(day: string, today: string): string | undefined {
 // box can't show it, and saving would drop that item from the meal.
 export function allFoodsLoaded(meal: MealLog): boolean {
   return meal.items.every((item) => !!item.food);
+}
+
+// After correcting a food's values: every row of that food in the meal
+// switches to the corrected food (a food can appear twice in one meal).
+export function withCorrectedFood(rows: ResultRow[], oldFoodId: number, food: Food): ResultRow[] {
+  return rows.map((r) => (r.food?.id === oldFoodId ? { ...r, food, unit: food.unit } : r));
 }
