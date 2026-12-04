@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Animated, Dimensions, Image, Keyboard, Modal, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Animated, Dimensions, Image, Keyboard, Modal, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { haptics } from '../haptics';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
@@ -27,6 +27,7 @@ import { SheetCloseButton } from './AccountButton';
 import { GlassFill, glassAvailable } from './Glass';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
+import PlatingLoader from './PlatingLoader';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 
 type Bottom = 'idle' | 'keyboard' | 'mic';
@@ -614,7 +615,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               <Text style={[styles.big, { color: colors.textFaint }]}>{EMPTY_PROMPT_AFTER_LOG}</Text>
             </Pressable>
           )}
-          {sending && <ActivityIndicator color={colors.text} style={styles.spinner} />}
+          {sending && <PlatingLoader />}
           {notice && <Text style={styles.notice}>{notice}</Text>}
 
           {bottom === 'keyboard' && (
@@ -744,7 +745,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  spinner: { alignSelf: 'flex-start' },
   notice: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint },
   loggedCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14 },
   savedTotal: { fontFamily: fonts.extraBold, fontSize: 24, color: colors.text, marginBottom: 6 },
