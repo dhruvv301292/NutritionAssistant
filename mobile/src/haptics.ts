@@ -15,6 +15,12 @@ export const haptics = {
   // Something takes hold: long-press summary, mic starts listening.
   thump: () => quiet(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
   success: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
+  // A meal is logged: a soft tap as the check pops, then the success
+  // double-tap as it settles.
+  celebrate: () => {
+    quiet(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft));
+    setTimeout(() => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)), 140);
+  },
   warning: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
   error: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
 };

@@ -29,6 +29,7 @@ import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
 import MealCardSkeleton from './MealCardSkeleton';
 import CardTransition from './CardTransition';
+import LoggedCheck from './LoggedCheck';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 
 type Bottom = 'idle' | 'keyboard' | 'mic';
@@ -332,7 +333,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         r.isDraft ? { draft: r.food as Food, quantity: r.quantity } : { food_id: (r.food as Food).id, quantity: r.quantity }
       );
       await saveMeal(items, slot, forDate ? backdatedLoggedAt(forDate) : undefined);
-      haptics.success();
+      // The logged check plays the celebrate haptic as it pops in.
       updateMeal(index, (m) => ({ ...m, saved: true, saving: false, savedSlot: slot }));
       onMealSaved();
       setDayVersion((v) => v + 1);
@@ -564,10 +565,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                 <View style={styles.loggedCard}>
                   <Text style={styles.savedTotal}>{Math.round(mealTotal(meal.rows).calories)} kcal</Text>
                   <NutritionTags nutrition={mealTotal(meal.rows)} trackedMacros={trackedMacros} size="sm" hideCalories />
-                  <View style={styles.savedRow}>
-                    <Feather name="check-circle" size={17} color={colors.accent2} />
-                    <Text style={styles.savedText}>{meal.savedSlot ? SLOT_LABEL[meal.savedSlot] : 'Meal'} logged</Text>
-                  </View>
+                  <LoggedCheck label={`${meal.savedSlot ? SLOT_LABEL[meal.savedSlot] : 'Meal'} logged`} />
                 </View>
                 </CardTransition>
               ) : meal.started ? (
@@ -761,8 +759,6 @@ const styles = StyleSheet.create({
   notice: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint },
   loggedCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14 },
   savedTotal: { fontFamily: fonts.extraBold, fontSize: 24, color: colors.text, marginBottom: 6 },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 },
-  savedText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.accent2 },
   bottom: { paddingHorizontal: 16, paddingTop: 10, alignItems: 'stretch' },
   sendRow: { flexDirection: 'row', justifyContent: 'flex-end' },
   sendButton: {
