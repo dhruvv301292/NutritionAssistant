@@ -129,17 +129,33 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 			"values for that specific state — cooked and raw nutrition profiles " +
 			"differ meaningfully (cooking concentrates most nutrients per gram via " +
 			"water loss). If the food is a branded product or a chain restaurant " +
-			"item, use the web_search tool to check the brand's or chain's official " +
-			"nutrition page for exact published values before estimating — don't " +
-			"rely on memory alone for these, since exact values matter and change " +
-			"over time. For unbranded generic foods, a web search usually isn't " +
+			"item, use the web_search tool to find the brand's or chain's official " +
+			"nutrition page, then open that page with web_fetch and take its " +
+			"published values. Fetch the item's own page, using its URL exactly " +
+			"as it appears in the search results (e.g. .../menu/<category>/<item>), " +
+			"never the site's homepage or a guessed URL. If the item's own page " +
+			"isn't in the results, search again limited to the brand's site " +
+			"(e.g. 'site:chick-fil-a.com spicy chicken sandwich') before falling " +
+			"back. Don't rely on memory or search snippets, since exact values " +
+			"matter and change over time. The official site (the " +
+			"brand's own domain) always wins over third-party calorie sites " +
+			"(MyNetDiary, MyFitnessPal, nutribit, FatSecret and the like), which " +
+			"are often wrong; use those only when the brand publishes nothing. " +
+			"For unbranded generic foods, a web search usually isn't " +
 			"necessary. Once you have the values (searched or estimated), call " +
 			estimateNutritionToolName + " with the result.",
 	}
 	system.CacheControl = anthropic.NewCacheControlEphemeralParam()
 
 	webSearch := anthropic.ToolUnionParam{OfWebSearchTool20260209: &anthropic.WebSearchTool20260209Param{
-		MaxUses: anthropic.Int(3),
+		MaxUses: anthropic.Int(5),
+	}}
+	// Search snippets often leave out the official page's numbers, so the
+	// model opens that page in full instead of settling for a third-party
+	// snippet.
+	webFetch := anthropic.ToolUnionParam{OfWebFetchTool20260209: &anthropic.WebFetchTool20260209Param{
+		MaxUses:          anthropic.Int(2),
+		MaxContentTokens: anthropic.Int(20000),
 	}}
 
 	userText := foodName
@@ -159,7 +175,7 @@ func (c *Client) EstimateNutrition(ctx context.Context, foodName, brand string) 
 		Model:     "claude-sonnet-5-5",
 		MaxTokens: 16000,
 		System:    []anthropic.TextBlockParam{system},
-		Tools:     []anthropic.ToolUnionParam{tool, webSearch},
+		Tools:     []anthropic.ToolUnionParam{tool, webSearch, webFetch},
 		Messages: []anthropic.MessageParam{
 			anthropic.NewUserMessage(anthropic.NewTextBlock(userText)),
 		},
