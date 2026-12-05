@@ -64,11 +64,26 @@ export function amountChipText(row: ResultRow): string {
   return row.said ? `${saidText(row.said)} · ${basis}` : basis;
 }
 
-const saidText = (s: { quantity: number; unit: string }) => `${Math.round(s.quantity * 100) / 100} ${s.unit}`;
+const FRACTIONS: [number, string][] = [[1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾']];
+
+// Recipe portions read as fractions ("½ batch"); other amounts are plain numbers.
+function saidNumber(q: number, unit: string): string {
+  if (unit === 'batch') {
+    const f = FRACTIONS.find(([v]) => Math.abs(q - v) <= 0.005);
+    if (f) return f[1];
+  }
+  return String(Math.round(q * 100) / 100);
+}
+
+const saidText = (s: { quantity: number; unit: string }) => `${saidNumber(s.quantity, s.unit)} ${s.unit}`;
+
+// Recipe foods can't have their values edited from a meal (edit the recipe).
+export const RECIPE_VALUES_NOTICE = 'Edit it in Plan → Recipes';
 
 // Keep "as said" only for another weight/volume unit than the food's own.
 function saidAmount(quantity: number, unit: string, food: Food | null): ResultRow['said'] {
-  return food && unit !== food.unit && isEverydayUnit(unit) && quantity > 0 ? { quantity, unit } : undefined;
+  const kept = unit === 'batch' ? !!food?.is_recipe : isEverydayUnit(unit);
+  return food && unit !== food.unit && kept && quantity > 0 ? { quantity, unit } : undefined;
 }
 
 export function mealTotal(rows: ResultRow[]): Nutrition {

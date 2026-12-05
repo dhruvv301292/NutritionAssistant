@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import EditorSheet from './EditorSheet';
 import NutritionTags from './NutritionTags';
@@ -11,7 +11,7 @@ import { updateMeal } from '../api/client';
 import { haptics } from '../haptics';
 import { fmtNum } from '../macros';
 import { allFoodsLoaded, moveBody, rowsFromMeal, withCorrectedFood } from '../mealDrag';
-import { amountChipText, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
+import { RECIPE_VALUES_NOTICE, amountChipText, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { colors, fonts, radius } from '../theme';
 import type { MealLog, TrackedMacro } from '../types/api';
 
@@ -100,16 +100,18 @@ export default function MealEditSheet({
                 {row.food && (
                   <Pressable
                     onPress={() =>
-                      row.food && isCookedVersion(row.food)
-                        ? cooked.editRawLabel(row.key, row)
-                        : setEditing({ key: row.key, kind: 'values' })
+                      row.food?.is_recipe
+                        ? Alert.alert('Recipe', RECIPE_VALUES_NOTICE)
+                        : row.food && isCookedVersion(row.food)
+                          ? cooked.editRawLabel(row.key, row)
+                          : setEditing({ key: row.key, kind: 'values' })
                     }
                     disabled={saving}
                     accessibilityRole="button"
                     accessibilityLabel={`Correct the nutrition values of ${row.name}`}
                     style={styles.chip}
                   >
-                    <Text style={styles.chipText}>{valuesChipText(row.food)} ✎</Text>
+                    <Text style={styles.chipText}>{row.food.is_recipe ? 'Recipe' : `${valuesChipText(row.food)} ✎`}</Text>
                   </Pressable>
                 )}
               </View>

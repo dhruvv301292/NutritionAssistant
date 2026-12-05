@@ -177,3 +177,20 @@ test('an edit giving a volume of a solid uses the gram estimate', () => {
   assert.equal(edited.quantity, 32);
   assert.equal(amountChipText(edited), '2 tbsp · 32 g');
 });
+
+test('recipe portions show as fractions of a batch with the grams', () => {
+  const recipe = { ...whey, is_recipe: true, serving_size: 990 } as Food;
+  const at = (q: number, grams: number) => amountChipText(row(recipe, grams, { said: { quantity: q, unit: 'batch' } }));
+  assert.equal(at(0.5, 495), '½ batch · 495 g');
+  assert.equal(at(0.333, 330), '⅓ batch · 330 g');
+  assert.equal(at(0.667, 660), '⅔ batch · 660 g');
+  assert.equal(at(0.25, 247.5), '¼ batch · 248 g');
+  assert.equal(at(0.75, 742.5), '¾ batch · 743 g');
+  assert.equal(at(0.4, 396), '0.4 batch · 396 g');
+});
+
+test('a batch amount said for a recipe food is kept as said', () => {
+  const recipe = { ...whey, is_recipe: true, serving_size: 990 } as Food;
+  const rows = rowsFromItems([{ food_name: 'Chili', quantity: 495, unit: 'g', parsed_quantity: 0.5, parsed_unit: 'batch', matched_food: recipe } as any]);
+  assert.equal(amountChipText(rows[0]), '½ batch · 495 g');
+});

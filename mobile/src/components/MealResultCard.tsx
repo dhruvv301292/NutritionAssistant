@@ -1,9 +1,9 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { Feather } from '@expo/vector-icons';
 import { sourceLabel } from '../lookupSource';
 import { colors, fonts, numberText, radius } from '../theme';
-import { amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
+import { RECIPE_VALUES_NOTICE, amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { macroDef } from '../macros';
 import { cookedLine, isCookedVersion } from '../cooked';
 import type { Candidate, TrackedMacro } from '../types/api';
@@ -105,12 +105,12 @@ export default function MealResultCard({
                   </Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => onEditValues(row)}
+                  onPress={() => (row.food?.is_recipe ? Alert.alert('Recipe', RECIPE_VALUES_NOTICE) : onEditValues(row))}
                   accessibilityRole="button"
                   accessibilityLabel={`Edit nutrition values of ${row.food.name}`}
                   style={styles.chip}
                 >
-                  <Text style={styles.chipText}>{valuesChipText(row.food)} ✎</Text>
+                  <Text style={styles.chipText}>{row.food.is_recipe ? 'Recipe' : `${valuesChipText(row.food)} ✎`}</Text>
                 </Pressable>
               </View>
             ) : null}
