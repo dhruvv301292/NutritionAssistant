@@ -60,3 +60,7 @@ test('save request carries food ids, drafts, flags and entered amounts', () => {
   assert.equal(req.ingredients[1].cooked_yield, null);
   assert.equal(req.ingredients[1].entered_quantity, null);
 });
+
+test('ratio text shows a long-float ratio with at most 2 decimals', () => {
+  assert.equal(ratioText(row(food(1, 142), 300, 2.3333333333)), '300 g → 700 g cooked ×2.33');
+});

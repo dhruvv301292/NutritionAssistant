@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
 import type { ResultRow } from '../resultRows';
@@ -12,10 +12,13 @@ export default function QuantityEditorSheet({
   row,
   onClose,
   onDone,
+  footer,
 }: {
   row: ResultRow | null;
   onClose: () => void;
   onDone: (quantity: number) => void;
+  // Extra controls under Done (the recipe sheet's cooking ratio link).
+  footer?: ReactNode;
 }) {
   const serving = row?.food?.serving_size;
   const [mode, setMode] = useState<Mode>('basis');
@@ -81,6 +84,7 @@ export default function QuantityEditorSheet({
       >
         <Text style={s.primaryText}>Done</Text>
       </Pressable>
+      {footer}
     </EditorSheet>
   );
 }

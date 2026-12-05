@@ -28,12 +28,16 @@ export default function ValuesEditorSheet({
   trackedMacros,
   onClose,
   onSaved,
+  onApply,
   subtitle = 'Copy these from the label',
 }: {
   row: ResultRow | null;
   trackedMacros: TrackedMacro[];
   onClose: () => void;
   onSaved: (food: Food) => void;
+  // Given: Save changes the food on the card only (a recipe's unsaved
+  // ingredient) instead of saving it; onSaved is not called.
+  onApply?: (food: Food) => void;
   subtitle?: string;
 }) {
   const fields: Field[] = [
@@ -87,6 +91,10 @@ export default function ValuesEditorSheet({
 
   async function save() {
     if (!food || !row || !canSave) return;
+    if (onApply) {
+      onApply({ ...food, ...per100!, form, unit, serving_size: servingSize });
+      return;
+    }
     setSaving(true);
     setError(null);
     try {

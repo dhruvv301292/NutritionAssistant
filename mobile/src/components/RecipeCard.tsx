@@ -1,0 +1,214 @@
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import Pressable from './HapticPressable';
+import { sourceLabel } from '../lookupSource';
+import { colors, fonts, radius } from '../theme';
+import { foodPer100, scale } from '../nutritionMath';
+import { amountChipText, valuesChipText } from '../resultRows';
+import { ratioText, recipeBatchSize, recipePer100, type RecipeRow } from '../recipeCard';
+import { batchText, canSaveRecipe, type RecipeCardState } from '../recipeDraft';
+import type { Candidate, FoodForm, TrackedMacro } from '../types/api';
+import MinusButton from './MinusButton';
+import NutritionTags from './NutritionTags';
+
+type Props = {
+  card: RecipeCardState;
+  trackedMacros: TrackedMacro[];
+  // A save or a prompt is in flight: Save waits.
+  busy: boolean;
+  saving: boolean;
+  saveLabel: string;
+  onTitle: (title: string) => void;
+  onForm: (form: FoodForm) => void;
+  onEditQuantity: (row: RecipeRow) => void;
+  onEditValues: (row: RecipeRow) => void;
+  onEditRatio: (row: RecipeRow) => void;
+  onRemove: (row: RecipeRow) => void;
+  onPickCandidate: (row: RecipeRow, candidate: Candidate) => void;
+  onSave: () => void;
+};
+
+const rowTitle = (row: RecipeRow) =>
+  row.food ? (row.food.brand ? `${row.food.brand} ${row.food.name}` : row.food.name) : row.name;
+
+// The recipe card: title, ingredient rows (amount, cooking ratio, values,
+// macros for the full amount), solid/liquid, batch size and per-100 values.
+// Display math mirrors Go; the backend recomputes on save.
+export default function RecipeCard({
+  card,
+  trackedMacros,
+  busy,
+  saving,
+  saveLabel,
+  onTitle,
+  onForm,
+  onEditQuantity,
+  onEditValues,
+  onEditRatio,
+  onRemove,
+  onPickCandidate,
+  onSave,
+}: Props) {
+  const { rows, form } = card;
+  const size = recipeBatchSize(rows);
+  const per100 = recipePer100(rows);
+  const cooks = rows.some((r) => r.food && r.quantity > 0 && r.cookedYield !== null);
+  const saveEnabled = canSaveRecipe(card.title, rows) && !busy && !saving;
+  const perLabel = form === 'liquid' ? 'Per 100 ml' : `Per 100 g${cooks ? ' cooked' : ''}`;
+
+  return (
+    <View style={styles.card}>
+      <TextInput
+        style={styles.title}
+        value={card.title}
+        onChangeText={onTitle}
+        placeholder="Recipe name"
+        placeholderTextColor={colors.textFaint}
+        accessibilityLabel="Recipe name"
+        keyboardAppearance="dark"
+        returnKeyType="done"
+      />
+      <View style={styles.segment}>
+        {(['solid', 'liquid'] as FoodForm[]).map((f) => (
+          <Pressable
+            key={f}
+            onPress={() => onForm(f)}
+            haptic="select"
+            accessibilityRole="radio"
+            accessibilityState={{ selected: form === f }}
+            style={[styles.segmentItem, form === f && styles.segmentItemActive]}
+          >
+            <Text style={[styles.segmentText, form === f && styles.segmentTextActive]}>
+              {f === 'solid' ? 'Solid (g)' : 'Liquid (ml)'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {rows.length === 0 && <Text style={styles.empty}>No ingredients. Describe what goes in.</Text>}
+
+      {rows.map((row) => {
+        const ratio = row.food ? ratioText(row) : null;
+        return (
+          <View key={row.key} style={styles.row}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.name} numberOfLines={2}>
+                {rowTitle(row)}
+              </Text>
+              {row.food && <Text style={styles.source}>{sourceLabel(row.food, row.isDraft)}</Text>}
+
+              {row.candidates && !row.food ? (
+                <>
+                  <Text style={styles.note}>Which one did you mean?</Text>
+                  <View style={styles.chips}>
+                    {row.candidates.map((c) => (
+                      <Pressable
+                        key={c.food.id}
+                        onPress={() => onPickCandidate(row, c)}
+                        disabled={!!c.error}
+                        style={[styles.chip, styles.pickChip, c.error ? { opacity: 0.4 } : null]}
+                      >
+                        <Text style={styles.chipText}>{c.food.brand ? `${c.food.brand} ${c.food.name}` : c.food.name}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              ) : row.food ? (
+                <View style={styles.chips}>
+                  <Pressable
+                    onPress={() => onEditQuantity(row)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit amount of ${row.food.name}`}
+                    style={styles.chip}
+                  >
+                    <Text style={[styles.chipText, row.quantity > 0 ? null : styles.chipTextError]}>{amountChipText(row)} ✎</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => onEditValues(row)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit nutrition values of ${row.food.name}`}
+                    style={styles.chip}
+                  >
+                    <Text style={styles.chipText}>{valuesChipText(row.food)} ✎</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {ratio && (
+                <Pressable
+                  onPress={() => onEditRatio(row)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Change cooking ratio of ${row.food?.name ?? row.name}`}
+                >
+                  <Text style={styles.ratio}>{ratio} ✎</Text>
+                </Pressable>
+              )}
+              {row.food && row.quantity > 0 && (
+                <View style={styles.macros}>
+                  <NutritionTags nutrition={scale(foodPer100(row.food), row.quantity)} trackedMacros={trackedMacros} size="sm" />
+                </View>
+              )}
+              {!row.food && !row.candidates ? (
+                <Text style={styles.note}>Couldn't find this food. Remove it or describe it differently.</Text>
+              ) : null}
+            </View>
+            <MinusButton onPress={() => onRemove(row)} accessibilityLabel={`Remove ${rowTitle(row)}`} />
+          </View>
+        );
+      })}
+
+      <View style={styles.footer}>
+        <Text style={styles.batch}>{batchText(size, form, cooks)}</Text>
+        <Text style={styles.per}>{perLabel}:</Text>
+        <NutritionTags nutrition={per100} trackedMacros={trackedMacros} size="sm" />
+      </View>
+
+      <Pressable
+        onPress={onSave}
+        disabled={!saveEnabled}
+        accessibilityRole="button"
+        style={[styles.saveButton, !saveEnabled && { opacity: 0.4 }]}
+      >
+        {saving ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.saveText}>{saveLabel}</Text>}
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignSelf: 'stretch' },
+  title: { fontFamily: fonts.extraBold, fontSize: 24, letterSpacing: -0.4, color: colors.text, padding: 0, marginBottom: 10 },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, padding: 3, marginBottom: 6 },
+  segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: radius.pill },
+  segmentItemActive: { backgroundColor: colors.white },
+  segmentText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  segmentTextActive: { color: colors.ink },
+  empty: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint, paddingVertical: 10 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  name: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, marginBottom: 7 },
+  source: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.textFaint, marginTop: -4, marginBottom: 7 },
+  note: { fontFamily: fonts.regular, fontSize: 13, color: colors.accent, marginBottom: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 10 },
+  pickChip: { borderWidth: 1, borderColor: colors.textFaint },
+  chipText: { fontFamily: fonts.semiBold, fontSize: 12.5, color: colors.text, fontVariant: ['tabular-nums'] },
+  chipTextError: { color: colors.danger },
+  ratio: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, marginTop: 6, fontVariant: ['tabular-nums'] },
+  macros: { marginTop: 7 },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: 10, gap: 6 },
+  batch: { fontFamily: fonts.bold, fontSize: 15, color: colors.text, fontVariant: ['tabular-nums'] },
+  per: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted },
+  saveButton: {
+    marginTop: 12,
+    backgroundColor: colors.white,
+    borderRadius: radius.pill,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  saveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
+});

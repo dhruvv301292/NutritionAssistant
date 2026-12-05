@@ -41,7 +41,7 @@ export function recipePer100(rows: RecipeRow[]): Nutrition {
 export function ratioText(row: RecipeRow): string | null {
   const y = row.cookedYield;
   if (y === null) return null;
-  return `${Math.round(row.quantity)} ${row.unit} → ${Math.round(row.quantity * y)} ${row.unit} cooked ×${y}`;
+  return `${Math.round(row.quantity)} ${row.unit} → ${Math.round(row.quantity * y)} ${row.unit} cooked ×${Math.round(y * 100) / 100}`;
 }
 
 export function recipeSaveRequest(title: string, form: FoodForm, rows: RecipeRow[]): RecipeSaveRequest {
