@@ -18,6 +18,8 @@ export type Food = {
   unitquantity: number;
   serving_size?: number;
   piece_size?: number;
+  // A saved recipe: serving_size is its whole cooked batch.
+  is_recipe?: boolean;
   source: 'llm' | 'usda' | 'fatsecret' | 'user';
   owner_user_id?: number;
   based_on_food_id?: number;

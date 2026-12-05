@@ -29,6 +29,7 @@ var unitAliases = map[string]string{
 	"liter": "l", "liters": "l", "litre": "l", "litres": "l",
 	"teaspoon": "tsp", "teaspoons": "tsp", "tablespoon": "tbsp", "tablespoons": "tbsp", "cups": "cup",
 	"servings": "serving", "scoop": "serving", "scoops": "serving", "portion": "serving", "portions": "serving",
+	"batches": "batch",
 }
 
 // NormalizeUnit maps the unit the AI returned onto a unit ToBasis knows.
@@ -37,7 +38,7 @@ var unitAliases = map[string]string{
 // word (can, bottle, bar, slice) is a container or piece, so count.
 func NormalizeUnit(unit string) string {
 	u := strings.ToLower(strings.TrimSpace(unit))
-	if u == "count" || u == "serving" {
+	if u == "count" || u == "serving" || u == "batch" {
 		return u
 	}
 	if _, ok := gramsPer[u]; ok {
@@ -55,7 +56,7 @@ func NormalizeUnit(unit string) string {
 // ToBasis converts a parsed quantity into the food's basis unit (g for
 // solids, ml for liquids). Weights (g, kg, oz, lb) fit solids; volumes (ml,
 // l, oz as fluid ounces, tsp, tbsp, cup) fit liquids; count needs PieceSize
-// and serving needs ServingSize.
+// serving needs ServingSize, and batch (recipes only) is a share of ServingSize.
 func ToBasis(quantity float64, unit string, food Food) (float64, error) {
 	switch unit {
 	case "count":
@@ -63,7 +64,19 @@ func ToBasis(quantity float64, unit string, food Food) (float64, error) {
 			return 0, ErrNoPieceSize
 		}
 		return quantity * *food.PieceSize, nil
+	case "batch":
+		// A recipe's ServingSize is its whole cooked batch.
+		if !food.IsRecipe {
+			return 0, fmt.Errorf("%w: batch only fits a saved recipe", ErrUnitMismatch)
+		}
+		if food.ServingSize == nil {
+			return 0, ErrNoServingSize
+		}
+		return quantity * *food.ServingSize, nil
 	case "serving":
+		if food.IsRecipe {
+			return 0, fmt.Errorf("%w: a recipe is measured in batches, not servings", ErrUnitMismatch)
+		}
 		if food.ServingSize == nil {
 			return 0, ErrNoServingSize
 		}

@@ -52,7 +52,9 @@ export function isEverydayUnit(unit: string): boolean {
 // nutrition.ToBasis; null when it can't convert.
 export function toBasis(quantity: number, unit: string, food: Food): number | null {
   if (unit === 'count') return food.piece_size ? quantity * food.piece_size : null;
-  if (unit === 'serving') return food.serving_size ? quantity * food.serving_size : null;
+  // A recipe's serving_size is its whole cooked batch.
+  if (unit === 'batch') return food.is_recipe && food.serving_size ? quantity * food.serving_size : null;
+  if (unit === 'serving') return !food.is_recipe && food.serving_size ? quantity * food.serving_size : null;
   const per = (food.unit === 'ml' ? ML_PER : GRAMS_PER)[unit];
   return per ? quantity * per : null;
 }

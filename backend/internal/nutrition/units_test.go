@@ -189,3 +189,38 @@ func TestToBasis_CanOfADrinkUsesItsPieceSize(t *testing.T) {
 		t.Fatalf("got %v, %v; want 355", got, err)
 	}
 }
+
+func recipeFood() Food {
+	f := solid()
+	f.IsRecipe = true
+	f.ServingSize = f64(990)
+	return f
+}
+
+func TestToBasis_BatchOnRecipe(t *testing.T) {
+	if got := mustBasis(t, 0.5, "batch", recipeFood()); !approx(got, 495) {
+		t.Errorf("0.5 batch = %v, want 495", got)
+	}
+}
+
+func TestToBasis_BatchOnNonRecipeIsMismatch(t *testing.T) {
+	f := solid()
+	f.ServingSize = f64(30)
+	if _, err := ToBasis(1, "batch", f); !errors.Is(err, ErrUnitMismatch) {
+		t.Errorf("got %v, want ErrUnitMismatch", err)
+	}
+}
+
+func TestToBasis_ServingOnRecipeIsMismatch(t *testing.T) {
+	if _, err := ToBasis(1, "serving", recipeFood()); !errors.Is(err, ErrUnitMismatch) {
+		t.Errorf("got %v, want ErrUnitMismatch", err)
+	}
+}
+
+func TestNormalizeUnit_Batch(t *testing.T) {
+	for _, u := range []string{"batch", "batches", "Batch"} {
+		if got := NormalizeUnit(u); got != "batch" {
+			t.Errorf("NormalizeUnit(%q) = %q, want batch", u, got)
+		}
+	}
+}
