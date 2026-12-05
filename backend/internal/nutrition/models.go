@@ -32,6 +32,9 @@ type Food struct {
 	// cooked weight / raw weight ratio its values are derived with.
 	CookedFromFoodID *int     `json:"cooked_from_food_id,omitempty"`
 	CookedYield      *float64 `json:"cooked_yield,omitempty"`
+	// IsRecipe marks a personal food whose values are computed from a
+	// recipe's ingredients.
+	IsRecipe bool `json:"is_recipe,omitempty"`
 	// Where a draft's values came from (debugging aid, not stored): the
 	// page URL an AI lookup read them from, LookupSourceLabel for a label
 	// photo, or nil for a pure AI estimate.

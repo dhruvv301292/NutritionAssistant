@@ -236,3 +236,26 @@ func TestDB_SearchSkipsCookedVersions(t *testing.T) {
 		t.Error("raw food should still be found")
 	}
 }
+
+func TestDB_RecipeFoodMayShareNameWithUserOnlyFood(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	if _, err := r.InsertUserOnly(ctx, 1, "Protein latte", nil, Values{Form: nutrition.FormLiquid}); err != nil {
+		t.Fatal(err)
+	}
+	var id int
+	err := r.pool.QueryRow(ctx, `
+		INSERT INTO foods (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity, source, owner_user_id, is_recipe)
+		VALUES ('Protein latte', NULL, 0, 0, 0, 0, 0, 0, 'liquid', 'ml', 100, 'user', 1, true)
+		RETURNING id`).Scan(&id)
+	if err != nil {
+		t.Fatalf("recipe food with same name should be allowed: %v", err)
+	}
+	got, err := r.GetByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.IsRecipe {
+		t.Error("IsRecipe = false, want true")
+	}
+}
