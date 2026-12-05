@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: radius.card,
-    // A shade darker than the meal rows below, so it reads as its own card.
-    backgroundColor: '#161618',
+    // Clearly darker than the meal rows below (darker than the sheet too).
+    backgroundColor: '#08080a',
   },
   balanceSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   runCircle: {
