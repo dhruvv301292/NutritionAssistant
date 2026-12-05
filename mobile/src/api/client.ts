@@ -1,5 +1,5 @@
 import { getStoredToken } from '../auth/tokenStorage';
-import type { ChatMealResponse, CurrentItem, ItemResult, SuggestionsResponse, DailySummary, Food, FoodForm, Goals, MealLog, Nutrition, Slot, User } from '../types/api';
+import type { DraftRequest, Recipe, RecipeDraft, RecipeLabelResponse, RecipeSaveRequest, ChatMealResponse, CurrentItem, ItemResult, SuggestionsResponse, DailySummary, Food, FoodForm, Goals, MealLog, Nutrition, Slot, User } from '../types/api';
 
 // Defaults to the deployed backend so the app works without any local setup.
 // For local backend development, set EXPO_PUBLIC_API_BASE_URL to your
@@ -143,4 +143,43 @@ export function getGoals(): Promise<Goals> {
 
 export function putGoals(goals: Goals): Promise<Goals> {
   return request('/goals', { method: 'PUT', body: JSON.stringify(goals) });
+}
+
+// A label photo (resized JPEG, base64) read as an unsaved ingredient food.
+// 422 means no label found.
+export async function readRecipeLabel(imageBase64: string): Promise<RecipeLabelResponse> {
+  try {
+    return await request('/recipes/label', {
+      method: 'POST',
+      body: JSON.stringify({ image_base64: imageBase64, media_type: 'image/jpeg' }),
+    });
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('no_label')) throw new NoLabelError();
+    throw e;
+  }
+}
+
+// Parses a recipe description into a card (or a follow-up question); saves nothing.
+export function draftRecipe(req: DraftRequest): Promise<RecipeDraft> {
+  return request('/recipes/draft', { method: 'POST', body: JSON.stringify(req) });
+}
+
+export function saveRecipe(req: RecipeSaveRequest): Promise<Recipe> {
+  return request('/recipes', { method: 'POST', body: JSON.stringify(req) });
+}
+
+export function updateRecipe(id: number, req: RecipeSaveRequest): Promise<Recipe> {
+  return request(`/recipes/${id}`, { method: 'PUT', body: JSON.stringify(req) });
+}
+
+export function listRecipes(): Promise<Recipe[]> {
+  return request('/recipes');
+}
+
+export function getRecipe(id: number): Promise<Recipe> {
+  return request(`/recipes/${id}`);
+}
+
+export function deleteRecipe(id: number): Promise<void> {
+  return request(`/recipes/${id}`, { method: 'DELETE' });
 }

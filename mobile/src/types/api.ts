@@ -168,3 +168,83 @@ export type SuggestionsResponse = {
   eligible: boolean;
   slots: Record<Slot, Suggestion[]>;
 };
+
+// Recipes (backend/internal/recipes). Per-100 values are per 100 g (solid)
+// or 100 ml (liquid) of the finished batch.
+export type RecipeIngredient = {
+  food: Food;
+  quantity: number;
+  cooked_yield: number | null;
+  entered_quantity: number | null;
+  entered_unit: string | null;
+};
+
+export type Recipe = {
+  id: number;
+  title: string;
+  form: FoodForm;
+  food_id: number;
+  ingredients: RecipeIngredient[];
+  batch_size: number;
+  per_100: Nutrition;
+};
+
+// One card row from POST /recipes/draft. quantity/unit are in the food's
+// basis (g or ml); entered_* is what the user said. cooked_yield null means
+// the weight does not change.
+export type DraftIngredient = {
+  name: string;
+  brand?: string;
+  food?: Food;
+  draft?: Food;
+  candidates?: Candidate[];
+  quantity: number;
+  unit: BasisUnit | '';
+  cooked_yield: number | null;
+  entered_quantity: number;
+  entered_unit: string;
+  nutrition?: Nutrition;
+  error_kind?: 'unit_conversion' | 'not_found' | 'lookup_failed';
+  from_label: boolean;
+};
+
+// Either a follow-up question (the rest empty) or the card.
+export type RecipeDraft = {
+  question?: string;
+  title?: string;
+  form?: FoodForm;
+  ingredients?: DraftIngredient[];
+  batch_size: number;
+  per_100: Nutrition;
+};
+
+// A label photo's values, named by the user, sent with a draft request.
+export type DraftLabel = { label: string; values: Food };
+
+export type DraftRequest = {
+  text: string;
+  skip_questions?: boolean;
+  labels?: DraftLabel[];
+};
+
+// Exactly one of food_id or draft. edited / from_label say a draft's values
+// are the user's own.
+export type RecipeSaveIngredient = {
+  food_id: number | null;
+  draft: Food | null;
+  edited: boolean;
+  from_label: boolean;
+  quantity: number;
+  cooked_yield: number | null;
+  entered_quantity: number | null;
+  entered_unit: string | null;
+};
+
+export type RecipeSaveRequest = {
+  title: string;
+  form: FoodForm;
+  ingredients: RecipeSaveIngredient[];
+};
+
+// POST /recipes/label: a label photo read as an unsaved ingredient food.
+export type RecipeLabelResponse = { food: Food; label: unknown };
