@@ -177,9 +177,10 @@ USDA / AI lookups), then saved with these rules:
 
 ### Endpoints
 
-- `POST /recipes/draft {text}` (and a label-photo variant reusing the
-  existing label flow): parse → match ingredients → ratios → returns the
-  card: ingredients (food or draft, quantity, cooked_yield, macros),
+- `POST /recipes/draft {text, skip_questions}` (and a label-photo variant
+  reusing the existing label flow): parse → if questions are needed and not
+  skipped, returns `{question}` only → else match ingredients → ratios →
+  returns the card: ingredients (food or draft, quantity, cooked_yield, macros),
   suggested title, form, batch size, per-100 totals. Nothing saved.
 - `POST /recipes {title, form, ingredients:[{food_id | draft, quantity,
   cooked_yield, edited}]}` → saves ingredient foods (rules above), the
@@ -217,23 +218,30 @@ The user asked that recipe creation may ask follow-ups to confirm brands
 and quantities when the prompt leaves them out. Log a meal is unchanged
 for now (the user: "lets not do this for log a meal yet").
 
-- **Card first, questions on it** *(my call; the user didn't pick between
-  card-first and questions-first)*: the card is built at once with best
-  guesses, and each open point shows as a question line under its
-  ingredient, e.g. "Which brand of ground chicken?", "How much rice? 150 g
-  is a guess". Why: building the card is the slow step, so the user sees
-  numbers immediately and answers only what they care about.
-- The AI recipe parse flags per ingredient `quantity_guessed` (no amount in
+- **Questions first** (user chose, after weighing it against card-first):
+  the app reads the prompt; if anything is missing it asks before building
+  the card, e.g. "Which brand of ground chicken? And how much rice?". Why:
+  each ingredient is then looked up once with the right brand (branded
+  lookups can take several seconds each), a recipe is set up once and
+  logged for weeks so accuracy beats speed, and it is simpler to build
+  (no answers applied as edits to an existing card). A complete prompt
+  gets no questions and goes straight to the card.
+- The AI recipe parse flags per ingredient `quantity_missing` (no amount in
   the prompt) and `brand_question` (a packaged product where brand changes
   the numbers: protein powder, bars, yogurt, packaged ground meat, pasta,
-  bread, milk alternatives — never produce, plain rice, oil, spices, eggs).
+  bread, milk alternatives; never produce, plain rice, oil, spices, eggs).
+  Flagged items become one short combined question from the backend; no
+  lookups run yet.
 - The user answers through the sheet's normal input (text or voice), in
-  free form ("Kirkland, and 200 g of rice"). The answer is applied as edits
-  to the card the same way follow-up prompts already change Log a meal's
-  card (re-match the branded ingredient, set the amount); answered questions
-  disappear.
-- Unanswered questions never block Save: the guesses stand. The saved
-  recipe keeps no question state.
+  free form ("Kirkland, and 200 g of rice"). The answer is joined to the
+  original prompt and parsed again; questions are asked at most once per
+  recipe, so the second parse builds the card even if something is still
+  missing (best guesses fill the gaps).
+- The user can skip ("just use your best guess" or a Skip button); the card
+  is then built with best guesses.
+- After the card exists, further prompts change it like today's Log a meal
+  follow-ups (add an ingredient, change an amount).
+- The saved recipe keeps no question state.
 
 ## Constraints
 
