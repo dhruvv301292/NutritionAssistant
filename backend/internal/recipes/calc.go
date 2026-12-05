@@ -1,0 +1,67 @@
+// Package recipes holds the recipe math: batch weight and per-100 values.
+package recipes
+
+import (
+	"errors"
+
+	"github.com/dhruvv301292/nutrichat/internal/nutrition"
+)
+
+var ErrEmptyRecipe = errors.New("recipe has no ingredients or zero batch size")
+
+// Ingredient is one recipe line. Quantity is in the food's basis unit (g or
+// ml). CookedYield (cooked weight / raw weight) is nil when the ingredient
+// does not change weight. EnteredQuantity and EnteredUnit record what the
+// user typed, for display only.
+type Ingredient struct {
+	Food            nutrition.Food
+	Quantity        float64
+	CookedYield     *float64
+	EnteredQuantity *float64
+	EnteredUnit     *string
+}
+
+// IngredientNutrition returns the nutrition of the ingredient's Quantity.
+func IngredientNutrition(ing Ingredient) nutrition.Nutrition {
+	var n nutrition.Nutrition
+	n.Add(ing.Food, ing.Quantity)
+	return n
+}
+
+// BatchSize is the finished batch weight: each Quantity scaled by its cooked
+// yield. Grams and millilitres count 1:1.
+func BatchSize(ings []Ingredient) float64 {
+	var total float64
+	for _, ing := range ings {
+		y := 1.0
+		if ing.CookedYield != nil {
+			y = *ing.CookedYield
+		}
+		total += ing.Quantity * y
+	}
+	return total
+}
+
+// Per100 returns the recipe's nutrition per 100 g of finished batch, and the
+// batch size.
+func Per100(ings []Ingredient) (nutrition.Nutrition, float64, error) {
+	size := BatchSize(ings)
+	if len(ings) == 0 || size <= 0 {
+		return nutrition.Nutrition{}, 0, ErrEmptyRecipe
+	}
+	var total nutrition.Nutrition
+	for _, ing := range ings {
+		n := IngredientNutrition(ing)
+		total.Calories += n.Calories
+		total.Protein += n.Protein
+		total.Carbs += n.Carbs
+		total.Fat += n.Fat
+		total.Fiber += n.Fiber
+		total.Sodium += n.Sodium
+	}
+	k := 100 / size
+	return nutrition.Nutrition{
+		Calories: total.Calories * k, Protein: total.Protein * k, Carbs: total.Carbs * k,
+		Fat: total.Fat * k, Fiber: total.Fiber * k, Sodium: total.Sodium * k,
+	}, size, nil
+}
