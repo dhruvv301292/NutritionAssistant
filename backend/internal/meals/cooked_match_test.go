@@ -99,3 +99,21 @@ func TestResolveItem_CookedCountFallsBackWhenCookedVersionCantConvert(t *testing
 		t.Errorf("matched %+v error %q, want today's boiled egg (30) with no error", got.MatchedFood, got.ErrorKind)
 	}
 }
+
+func TestCookedPath_SkipsRecipeFood(t *testing.T) {
+	bowl := per100Solid(40, "chicken rice bowl", 150)
+	owner := 7
+	bowl.OwnerUserID, bowl.IsRecipe = &owner, true
+	f := &fakeSearcher{byQuery: map[string][]foods.ScoredFood{
+		"chicken rice bowl":        {{Food: bowl, Similarity: 1}},
+		"cooked chicken rice bowl": {{Food: bowl, Similarity: 0.8}},
+	}}
+	got := (&Matcher{foodService: f}).resolveItem(context.Background(), 7,
+		ItemRequest{FoodName: "chicken rice bowl", Quantity: 350, Unit: "g", Preparation: strp("cooked")})
+	if got.MatchedFood == nil || got.MatchedFood.ID != 40 || got.Quantity != 350 {
+		t.Fatalf("matched %+v quantity %v, want recipe food 40 at 350 g", got.MatchedFood, got.Quantity)
+	}
+	if f.cookedCalls != 0 {
+		t.Errorf("cooked version calls = %d, want 0 (recipe foods have no cooked version)", f.cookedCalls)
+	}
+}

@@ -3,6 +3,7 @@ package foods
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"testing"
 
@@ -16,6 +17,8 @@ type fakeStore struct {
 	calls     []string
 	last      Values
 	lastYield float64
+	// sharedExists makes InsertSharedFromUser find an existing global food.
+	sharedExists bool
 }
 
 func (f *fakeStore) GetCookedVersion(_ context.Context, _, rawID int) (nutrition.Food, error) {
@@ -54,6 +57,11 @@ func (f *fakeStore) InsertShared(_ context.Context, food nutrition.Food) (nutrit
 	food.ID = 100
 	return food, nil
 }
+func (f *fakeStore) InsertSharedFromUser(_ context.Context, food nutrition.Food) (nutrition.Food, bool, error) {
+	f.calls = append(f.calls, "InsertSharedFromUser")
+	food.ID = 100
+	return food, !f.sharedExists, nil
+}
 func (f *fakeStore) UpsertCopy(_ context.Context, userID, baseID int, v Values) (nutrition.Food, error) {
 	f.calls = append(f.calls, "UpsertCopy")
 	f.last = v
@@ -69,10 +77,10 @@ func (f *fakeStore) UpdateOwned(_ context.Context, userID, foodID int, v Values)
 	f.last = v
 	return nutrition.Food{ID: foodID, OwnerUserID: &userID}, nil
 }
-func (f *fakeStore) SearchWithScore(context.Context, int, string) ([]ScoredFood, error) {
+func (f *fakeStore) SearchWithScore(context.Context, int, string, bool) ([]ScoredFood, error) {
 	return nil, nil
 }
-func (f *fakeStore) SearchBranded(context.Context, int, string, string) ([]ScoredFood, error) {
+func (f *fakeStore) SearchBranded(context.Context, int, string, string, bool) ([]ScoredFood, error) {
 	return nil, nil
 }
 
@@ -275,5 +283,138 @@ func TestFetchExternal_CarriesLookupSource(t *testing.T) {
 	draft := s.FetchExternal(context.Background(), "croque monsieur", "Tous les Jours")
 	if draft == nil || draft.LookupSource == nil || *draft.LookupSource != url {
 		t.Fatalf("lookup source = %v, want %s", draft, url)
+	}
+}
+
+// fakeSyncer records the recipe syncs the service asks for.
+type fakeSyncer struct{ calls []string }
+
+func (f *fakeSyncer) SyncForFood(_ context.Context, userID, foodID int) error {
+	f.calls = append(f.calls, fmt.Sprintf("SyncForFood(%d,%d)", userID, foodID))
+	return nil
+}
+func (f *fakeSyncer) Repoint(_ context.Context, userID, from, to int) error {
+	f.calls = append(f.calls, fmt.Sprintf("Repoint(%d,%d,%d)", userID, from, to))
+	return nil
+}
+
+func withSyncer(s *Service) *fakeSyncer {
+	sy := &fakeSyncer{}
+	s.SetRecipeSyncer(sy)
+	return sy
+}
+
+func TestSaveValues_RejectsRecipeFood(t *testing.T) {
+	s, st := newTestService(map[int]nutrition.Food{9: {ID: 9, Name: "Chicken rice bowl", OwnerUserID: intp(1), IsRecipe: true}})
+	req := labelReq()
+	req.BaseFoodID = intp(9)
+	if _, err := s.SaveValues(context.Background(), 1, req); !errors.Is(err, ErrInvalidValues) {
+		t.Errorf("err = %v, want ErrInvalidValues", err)
+	}
+	if len(st.calls) != 0 {
+		t.Errorf("no writes expected, got %v", st.calls)
+	}
+}
+
+func TestSaveValues_CopyRepointsRecipes(t *testing.T) {
+	s, _ := newTestService(map[int]nutrition.Food{5: {ID: 5, Name: "Rice"}})
+	sy := withSyncer(s)
+	req := labelReq()
+	req.BaseFoodID = intp(5)
+	if _, err := s.SaveValues(context.Background(), 1, req); err != nil {
+		t.Fatal(err)
+	}
+	if len(sy.calls) != 1 || sy.calls[0] != "Repoint(1,5,101)" {
+		t.Errorf("syncer calls = %v, want Repoint(1,5,101)", sy.calls)
+	}
+}
+
+func TestSaveValues_OwnedFoodSyncsRecipesAndCookedVersionRecipes(t *testing.T) {
+	s, st := newTestService(map[int]nutrition.Food{9: {ID: 9, Name: "Ground Chicken", OwnerUserID: intp(1)}})
+	st.cooked = map[int]nutrition.Food{9: {ID: 60}}
+	sy := withSyncer(s)
+	req := labelReq()
+	req.BaseFoodID = intp(9)
+	if _, err := s.SaveValues(context.Background(), 1, req); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"SyncForFood(1,9)", "SyncForFood(1,60)"}
+	if fmt.Sprint(sy.calls) != fmt.Sprint(want) {
+		t.Errorf("syncer calls = %v, want %v", sy.calls, want)
+	}
+}
+
+func TestSetCookedYield_SyncsRecipesUsingCookedVersion(t *testing.T) {
+	s, _ := newTestService(nil)
+	sy := withSyncer(s)
+	if _, err := s.SetCookedYield(context.Background(), 1, 60, 0.8); err != nil {
+		t.Fatal(err)
+	}
+	if len(sy.calls) != 1 || sy.calls[0] != "SyncForFood(1,60)" {
+		t.Errorf("syncer calls = %v, want SyncForFood(1,60)", sy.calls)
+	}
+}
+
+func TestSaveLabelFood_SyncsRecipes(t *testing.T) {
+	s, st := newTestService(nil)
+	st.cooked = map[int]nutrition.Food{102: {ID: 61}}
+	sy := withSyncer(s)
+	if _, err := s.SaveLabelFood(context.Background(), 1, nutrition.Food{Name: "Ground Chicken", Form: nutrition.FormSolid}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"SyncForFood(1,102)", "SyncForFood(1,61)"}
+	if fmt.Sprint(sy.calls) != fmt.Sprint(want) {
+		t.Errorf("syncer calls = %v, want %v", sy.calls, want)
+	}
+}
+
+func brandedDraft() nutrition.Food {
+	b := "Kirkland"
+	return nutrition.Food{Name: "Ground Chicken", Brand: &b, Form: nutrition.FormSolid, Calories: 140, Source: "fatsecret"}
+}
+
+func TestCreateSharedFromUser_UserValuesGetSourceUser(t *testing.T) {
+	s, st := newTestService(nil)
+	got, err := s.CreateSharedFromUser(context.Background(), 1, brandedDraft(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.calls) != 1 || st.calls[0] != "InsertSharedFromUser" || got.Source != "user" || got.OwnerUserID != nil {
+		t.Errorf("calls %v food %+v, want one shared insert with source user", st.calls, got)
+	}
+}
+
+func TestCreateSharedFromUser_UneditedKeepsProviderSource(t *testing.T) {
+	s, _ := newTestService(nil)
+	got, err := s.CreateSharedFromUser(context.Background(), 1, brandedDraft(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Source != "fatsecret" {
+		t.Errorf("source = %q, want fatsecret", got.Source)
+	}
+}
+
+func TestCreateSharedFromUser_ExistingGlobalGetsPersonalCopyOfEdits(t *testing.T) {
+	s, st := newTestService(nil)
+	st.sharedExists = true
+	got, err := s.CreateSharedFromUser(context.Background(), 1, brandedDraft(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.calls) != 2 || st.calls[1] != "UpsertCopy" || got.ID != 101 {
+		t.Fatalf("calls %v food %+v, want the user's copy (global food unchanged)", st.calls, got)
+	}
+	if st.last.Per100.Calories != 140 {
+		t.Errorf("copy calories = %v, want 140", st.last.Per100.Calories)
+	}
+}
+
+func TestCreateSharedFromUser_RejectsMissingBrand(t *testing.T) {
+	s, _ := newTestService(nil)
+	d := brandedDraft()
+	d.Brand = nil
+	if _, err := s.CreateSharedFromUser(context.Background(), 1, d, true); !errors.Is(err, ErrInvalidValues) {
+		t.Errorf("err = %v, want ErrInvalidValues", err)
 	}
 }

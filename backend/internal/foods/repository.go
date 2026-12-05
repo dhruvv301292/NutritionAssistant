@@ -89,14 +89,15 @@ type ScoredFood struct {
 
 // SearchWithScore is the brand-agnostic candidate search over foods visible
 // to userID: trigram similarity on name. At equal similarity the user's own
-// food ranks first.
-func (r *Repository) SearchWithScore(ctx context.Context, userID int, query string) ([]ScoredFood, error) {
+// food ranks first. excludeRecipes leaves out recipe foods (recipe
+// ingredients cannot be recipes).
+func (r *Repository) SearchWithScore(ctx context.Context, userID int, query string, excludeRecipes bool) ([]ScoredFood, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT `+foodColumns+`, similarity(f.name, $2)
 		FROM foods f
-		WHERE similarity(f.name, $2) > $3 AND f.cooked_from_food_id IS NULL AND `+visibleTo+`
+		WHERE similarity(f.name, $2) > $3 AND f.cooked_from_food_id IS NULL AND NOT (f.is_recipe AND $4) AND `+visibleTo+`
 		ORDER BY similarity(f.name, $2) DESC, (f.owner_user_id IS NOT NULL) DESC
-	`, userID, query, similarityThreshold)
+	`, userID, query, similarityThreshold, excludeRecipes)
 	if err != nil {
 		return nil, err
 	}
@@ -119,8 +120,8 @@ func (r *Repository) SearchWithScore(ctx context.Context, userID int, query stri
 // similarity scored separately so the caller can apply it as a hard filter.
 // Candidates are NOT filtered by brandHardThreshold here — accept/reject/
 // verify decisions belong to the caller (Matcher). Only foods visible to
-// userID are considered.
-func (r *Repository) SearchBranded(ctx context.Context, userID int, brand, productName string) ([]ScoredFood, error) {
+// userID are considered; excludeRecipes also leaves out recipe foods.
+func (r *Repository) SearchBranded(ctx context.Context, userID int, brand, productName string, excludeRecipes bool) ([]ScoredFood, error) {
 	combined := brand + " " + productName
 	rows, err := r.pool.Query(ctx, `
 		SELECT `+foodColumns+`,
@@ -128,10 +129,11 @@ func (r *Repository) SearchBranded(ctx context.Context, userID int, brand, produ
 		       similarity(coalesce(f.brand, ''), $3) AS brand_sim,
 		       similarity(f.name, $5) AS name_sim
 		FROM foods f
-		WHERE similarity(coalesce(f.brand, '') || ' ' || f.name, $2) > $4 AND f.cooked_from_food_id IS NULL AND `+visibleTo+`
+		WHERE similarity(coalesce(f.brand, '') || ' ' || f.name, $2) > $4 AND f.cooked_from_food_id IS NULL
+			AND NOT (f.is_recipe AND $6) AND `+visibleTo+`
 		ORDER BY combined_sim DESC, (f.owner_user_id IS NOT NULL) DESC
 		LIMIT 10
-	`, userID, combined, brand, similarityThreshold, productName)
+	`, userID, combined, brand, similarityThreshold, productName, excludeRecipes)
 	if err != nil {
 		return nil, err
 	}
@@ -182,16 +184,27 @@ func (r *Repository) GetForUser(ctx context.Context, userID, id int) (nutrition.
 // If a shared food with the same brand and name already exists (e.g. two
 // concurrent first-time logs), the existing row is returned unchanged.
 func (r *Repository) InsertShared(ctx context.Context, f nutrition.Food) (nutrition.Food, error) {
+	out, _, err := r.InsertSharedFromUser(ctx, f)
+	return out, err
+}
+
+// InsertSharedFromUser is InsertShared that also reports whether the row
+// was inserted (false: a shared food with that brand and name already
+// existed and is returned unchanged). Recipe ingredients use it to save a
+// user's branded food globally, with source 'user' when the values are
+// theirs.
+func (r *Repository) InsertSharedFromUser(ctx context.Context, f nutrition.Food) (nutrition.Food, bool, error) {
 	var out nutrition.Food
+	var inserted bool
 	err := r.pool.QueryRow(ctx, `
 		INSERT INTO foods AS f (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity, serving_size, piece_size, source)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 100, $11, $12, $13)
 		ON CONFLICT (brand, name) WHERE owner_user_id IS NULL DO UPDATE SET name = f.name
-		RETURNING `+foodColumns,
+		RETURNING `+foodColumns+`, (xmax = 0)`,
 		f.Name, f.Brand, f.Calories, f.Protein, f.Carbs, f.Fat, f.Fiber, f.Sodium,
 		f.Form, nutrition.UnitForForm(f.Form), f.ServingSize, f.PieceSize, f.Source,
-	).Scan(foodDest(&out)...)
-	return out, err
+	).Scan(append(foodDest(&out), &inserted)...)
+	return out, inserted, err
 }
 
 // UpsertCopy creates userID's personal copy of shared food baseFoodID (name

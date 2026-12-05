@@ -88,7 +88,18 @@ func (s *Service) SetCookedYield(ctx context.Context, userID, cookedID int, yiel
 	if !validYield(yield) {
 		return nutrition.Food{}, fmt.Errorf("%w: ratio must be between %v and %v", ErrInvalidValues, MinCookedYield, MaxCookedYield)
 	}
-	return s.repo.SetCookedYield(ctx, userID, cookedID, yield)
+	cooked, err := s.repo.SetCookedYield(ctx, userID, cookedID, yield)
+	if err != nil {
+		return nutrition.Food{}, err
+	}
+	// Recipes that use the cooked version as an ingredient follow its new
+	// values (a recipe's own ratio on a raw ingredient does not change).
+	if s.recipes != nil {
+		if err := s.recipes.SyncForFood(ctx, userID, cooked.ID); err != nil {
+			return nutrition.Food{}, err
+		}
+	}
+	return cooked, nil
 }
 
 // GetVisible is food id as userID sees it (their corrected copy if any),
@@ -119,6 +130,9 @@ func (s *Service) SaveLabelFood(ctx context.Context, userID int, draft nutrition
 		return nutrition.Food{}, err
 	}
 	if err := s.repo.SyncCookedVersion(ctx, userID, saved.ID); err != nil {
+		return nutrition.Food{}, err
+	}
+	if err := s.syncRecipes(ctx, userID, saved.ID); err != nil {
 		return nutrition.Food{}, err
 	}
 	return saved, nil

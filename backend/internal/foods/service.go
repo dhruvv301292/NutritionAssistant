@@ -2,6 +2,7 @@ package foods
 
 import (
 	"context"
+	"errors"
 	"log"
 	"strings"
 
@@ -42,10 +43,11 @@ type ExternalResult struct {
 // store is the subset of *Repository the service uses, so tests can fake it.
 type store interface {
 	GetForUser(ctx context.Context, userID, id int) (nutrition.Food, error)
-	SearchWithScore(ctx context.Context, userID int, query string) ([]ScoredFood, error)
-	SearchBranded(ctx context.Context, userID int, brand, productName string) ([]ScoredFood, error)
+	SearchWithScore(ctx context.Context, userID int, query string, excludeRecipes bool) ([]ScoredFood, error)
+	SearchBranded(ctx context.Context, userID int, brand, productName string, excludeRecipes bool) ([]ScoredFood, error)
 	GetByID(ctx context.Context, id int) (nutrition.Food, error)
 	InsertShared(ctx context.Context, f nutrition.Food) (nutrition.Food, error)
+	InsertSharedFromUser(ctx context.Context, f nutrition.Food) (nutrition.Food, bool, error)
 	UpsertCopy(ctx context.Context, userID, baseFoodID int, v Values) (nutrition.Food, error)
 	InsertUserOnly(ctx context.Context, userID int, name string, brand *string, v Values) (nutrition.Food, error)
 	UpdateOwned(ctx context.Context, userID, foodID int, v Values) (nutrition.Food, error)
@@ -55,10 +57,48 @@ type store interface {
 	SyncCookedVersion(ctx context.Context, userID, rawID int) error
 }
 
+// RecipeSyncer keeps recipes' linked foods in step when an ingredient
+// food's values change (recipes.Repository). Defined here so foods does not
+// depend on recipes.
+type RecipeSyncer interface {
+	SyncForFood(ctx context.Context, userID, foodID int) error
+	Repoint(ctx context.Context, userID, fromFoodID, toFoodID int) error
+}
+
 type Service struct {
 	repo      store
 	providers []ExternalLookup
 	yields    YieldEstimator
+	recipes   RecipeSyncer
+}
+
+// SetRecipeSyncer sets who recomputes recipes after a food's values change.
+func (s *Service) SetRecipeSyncer(r RecipeSyncer) { s.recipes = r }
+
+// syncRecipes recomputes userID's recipes that use foodID or its cooked
+// version (whose values derive from foodID).
+func (s *Service) syncRecipes(ctx context.Context, userID, foodID int) error {
+	if s.recipes == nil {
+		return nil
+	}
+	if err := s.recipes.SyncForFood(ctx, userID, foodID); err != nil {
+		return err
+	}
+	return s.syncCookedVersionRecipes(ctx, userID, foodID)
+}
+
+func (s *Service) syncCookedVersionRecipes(ctx context.Context, userID, rawID int) error {
+	if s.recipes == nil {
+		return nil
+	}
+	cooked, err := s.repo.GetCookedVersion(ctx, userID, rawID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.recipes.SyncForFood(ctx, userID, cooked.ID)
 }
 
 func NewService(repo *Repository, providers ...ExternalLookup) *Service {
@@ -127,8 +167,9 @@ func (s *Service) FetchExternal(ctx context.Context, query, brand string) *nutri
 // external providers or writes anything — matcher.resolveItem calls
 // FetchExternal separately when this comes up empty, so it can surface the
 // result as an unconfirmed draft instead of silently trusting it.
-func (s *Service) Resolve(ctx context.Context, userID int, query string) ([]ScoredFood, error) {
-	return s.repo.SearchWithScore(ctx, userID, strings.TrimSpace(query))
+// excludeRecipes leaves out recipe foods (for recipe ingredients).
+func (s *Service) Resolve(ctx context.Context, userID int, query string, excludeRecipes bool) ([]ScoredFood, error) {
+	return s.repo.SearchWithScore(ctx, userID, strings.TrimSpace(query), excludeRecipes)
 }
 
 // ResolveBranded is the read-only two-stage lookup for a query that
@@ -137,6 +178,6 @@ func (s *Service) Resolve(ctx context.Context, userID int, query string) ([]Scor
 // so the caller (Matcher) can apply the hard brand filter / ambiguous-zone
 // LLM-verification logic — see repository.SearchBranded's doc comment for
 // why that decision doesn't belong here.
-func (s *Service) ResolveBranded(ctx context.Context, userID int, brand, productName string) ([]ScoredFood, error) {
-	return s.repo.SearchBranded(ctx, userID, strings.TrimSpace(brand), strings.TrimSpace(productName))
+func (s *Service) ResolveBranded(ctx context.Context, userID int, brand, productName string, excludeRecipes bool) ([]ScoredFood, error) {
+	return s.repo.SearchBranded(ctx, userID, strings.TrimSpace(brand), strings.TrimSpace(productName), excludeRecipes)
 }

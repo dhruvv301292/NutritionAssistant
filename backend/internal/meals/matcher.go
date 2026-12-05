@@ -32,8 +32,8 @@ const productNameMin = 0.3
 // searcher is the subset of foods.Service the matcher depends on. Defined
 // here (not in foods) so tests can supply a fake without touching the DB.
 type searcher interface {
-	Resolve(ctx context.Context, userID int, query string) ([]foods.ScoredFood, error)
-	ResolveBranded(ctx context.Context, userID int, brand, productName string) ([]foods.ScoredFood, error)
+	Resolve(ctx context.Context, userID int, query string, excludeRecipes bool) ([]foods.ScoredFood, error)
+	ResolveBranded(ctx context.Context, userID int, brand, productName string, excludeRecipes bool) ([]foods.ScoredFood, error)
 	FetchExternal(ctx context.Context, query, brand string) *nutrition.Food
 	CookedVersion(ctx context.Context, userID int, raw nutrition.Food) (nutrition.Food, error)
 }
@@ -57,13 +57,23 @@ func NewMatcher(foodService *foods.Service, verifier brandVerifier) *Matcher {
 // concurrently — one goroutine per item — and returns results in the same
 // order as the input, regardless of which goroutine finishes first.
 func (m *Matcher) ResolveItems(ctx context.Context, userID int, items []ItemRequest) []ItemResult {
+	return m.resolveAll(ctx, userID, items, false)
+}
+
+// ResolveIngredients is ResolveItems for recipe ingredients: recipe foods
+// are never candidates, since a recipe cannot contain a recipe.
+func (m *Matcher) ResolveIngredients(ctx context.Context, userID int, items []ItemRequest) []ItemResult {
+	return m.resolveAll(ctx, userID, items, true)
+}
+
+func (m *Matcher) resolveAll(ctx context.Context, userID int, items []ItemRequest, excludeRecipes bool) []ItemResult {
 	results := make([]ItemResult, len(items))
 
 	g, ctx := errgroup.WithContext(ctx)
 	for i, item := range items {
 		i, item := i, item // capture loop variables per-goroutine
 		g.Go(func() error {
-			results[i] = m.resolveItem(ctx, userID, item)
+			results[i] = m.resolve(ctx, userID, item, excludeRecipes)
 			return nil
 		})
 	}
@@ -123,6 +133,10 @@ func brandOf(item ItemRequest) string {
 }
 
 func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest) ItemResult {
+	return m.resolve(ctx, userID, item, false)
+}
+
+func (m *Matcher) resolve(ctx context.Context, userID int, item ItemRequest, excludeRecipes bool) ItemResult {
 	result := ItemResult{
 		FoodName:       item.FoodName,
 		Brand:          item.Brand,
@@ -132,10 +146,10 @@ func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest)
 
 	brand := brandOf(item)
 	if brand != "" {
-		return m.resolveBrandedItem(ctx, userID, item, brand, result)
+		return m.resolveBrandedItem(ctx, userID, item, brand, result, excludeRecipes)
 	}
 
-	if cooked, ok := m.cookedVersion(ctx, userID, item); ok {
+	if cooked, ok := m.cookedVersion(ctx, userID, item, excludeRecipes); ok {
 		// A cooked version has no piece or serving size, so "2 boiled eggs"
 		// can't be weighed on it: keep the usual cooked lookup for those.
 		if _, _, err := convert(cooked, item); err == nil {
@@ -145,7 +159,7 @@ func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest)
 
 	query := searchQuery(item)
 
-	candidates, err := m.foodService.Resolve(ctx, userID, query)
+	candidates, err := m.foodService.Resolve(ctx, userID, query, excludeRecipes)
 	if err != nil {
 		result.Error = "lookup failed: " + err.Error()
 		result.ErrorKind = ErrorKindLookupFailed
@@ -167,13 +181,13 @@ func (m *Matcher) resolveItem(ctx context.Context, userID int, item ItemRequest)
 // cookedVersion handles "cooked X" when X is the user's own raw food: the
 // item is weighed cooked, so it uses the user's cooked version of X (raw
 // values / cooked yield). ok is false in every other case (not a cooked
-// preparation, no single own raw food, no known yield), and the caller
-// carries on with the usual cooked lookup.
-func (m *Matcher) cookedVersion(ctx context.Context, userID int, item ItemRequest) (nutrition.Food, bool) {
+// preparation, no single own raw food, a recipe food, no known yield), and
+// the caller carries on with the usual cooked lookup.
+func (m *Matcher) cookedVersion(ctx context.Context, userID int, item ItemRequest, excludeRecipes bool) (nutrition.Food, bool) {
 	if item.Preparation == nil || !nutrition.IsCookedWord(*item.Preparation) {
 		return nutrition.Food{}, false
 	}
-	candidates, err := m.foodService.Resolve(ctx, userID, item.FoodName)
+	candidates, err := m.foodService.Resolve(ctx, userID, item.FoodName, excludeRecipes)
 	if err != nil || len(candidates) == 0 {
 		return nutrition.Food{}, false
 	}
@@ -182,7 +196,8 @@ func (m *Matcher) cookedVersion(ctx context.Context, userID int, item ItemReques
 		return nutrition.Food{}, false
 	}
 	raw := candidates[0].Food
-	if raw.OwnerUserID == nil || *raw.OwnerUserID != userID || raw.CookedFromFoodID != nil || nutrition.IsCookedWord(raw.Name) {
+	if raw.OwnerUserID == nil || *raw.OwnerUserID != userID || raw.CookedFromFoodID != nil || raw.IsRecipe ||
+		nutrition.IsCookedWord(raw.Name) {
 		return nutrition.Food{}, false
 	}
 	cooked, err := m.foodService.CookedVersion(ctx, userID, raw)
@@ -276,10 +291,10 @@ func applyQuantity(result ItemResult, food nutrition.Food, item ItemRequest) Ite
 // Falls through to FetchExternal (with brand preserved) when nothing in our
 // own database survives verification, same unconfirmed-draft-then-human-
 // review contract as the unbranded path.
-func (m *Matcher) resolveBrandedItem(ctx context.Context, userID int, item ItemRequest, brand string, result ItemResult) ItemResult {
+func (m *Matcher) resolveBrandedItem(ctx context.Context, userID int, item ItemRequest, brand string, result ItemResult, excludeRecipes bool) ItemResult {
 	productName := searchQuery(item)
 
-	candidates, err := m.foodService.ResolveBranded(ctx, userID, brand, productName)
+	candidates, err := m.foodService.ResolveBranded(ctx, userID, brand, productName, excludeRecipes)
 	if err != nil {
 		result.Error = "lookup failed: " + err.Error()
 		result.ErrorKind = ErrorKindLookupFailed

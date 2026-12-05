@@ -47,11 +47,11 @@ func TestDB_SearchHidesSharedWhenUserHasCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got1, _ := r.SearchWithScore(ctx, 1, "whey protien")
+	got1, _ := r.SearchWithScore(ctx, 1, "whey protien", false)
 	if len(got1) != 1 || got1[0].Food.ID != copyFood.ID {
 		t.Errorf("user 1 should see only their copy %d, got %+v", copyFood.ID, got1)
 	}
-	got2, _ := r.SearchWithScore(ctx, 2, "whey protien")
+	got2, _ := r.SearchWithScore(ctx, 2, "whey protien", false)
 	if len(got2) != 1 || got2[0].Food.ID != shared.ID {
 		t.Errorf("user 2 should see only the shared food %d, got %+v", shared.ID, got2)
 	}
@@ -226,7 +226,7 @@ func TestDB_SearchSkipsCookedVersions(t *testing.T) {
 	if _, err := r.UpsertCookedVersion(ctx, 1, raw, 0.75); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := r.SearchWithScore(ctx, 1, "ground chicken")
+	got, _ := r.SearchWithScore(ctx, 1, "ground chicken", false)
 	for _, g := range got {
 		if g.Food.CookedFromFoodID != nil {
 			t.Errorf("search returned cooked version %+v", g.Food)
@@ -257,5 +257,29 @@ func TestDB_RecipeFoodMayShareNameWithUserOnlyFood(t *testing.T) {
 	}
 	if !got.IsRecipe {
 		t.Error("IsRecipe = false, want true")
+	}
+}
+
+func TestDB_SearchExcludesRecipeFoodsWhenAsked(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	var id int
+	if err := r.pool.QueryRow(ctx, `
+		INSERT INTO foods (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity, source, owner_user_id, is_recipe)
+		VALUES ('Kirkland Chicken rice bowl', 'Kirkland', 150, 0, 0, 0, 0, 0, 'solid', 'g', 100, 'user', 1, true)
+		RETURNING id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.SearchWithScore(ctx, 1, "chicken rice bowl", false); len(got) != 1 || got[0].Food.ID != id {
+		t.Errorf("meal search should find the recipe food, got %+v", got)
+	}
+	if got, _ := r.SearchWithScore(ctx, 1, "chicken rice bowl", true); len(got) != 0 {
+		t.Errorf("ingredient search should skip recipe foods, got %+v", got)
+	}
+	if got, _ := r.SearchBranded(ctx, 1, "Kirkland", "chicken rice bowl", false); len(got) != 1 {
+		t.Errorf("branded meal search should find the recipe food, got %+v", got)
+	}
+	if got, _ := r.SearchBranded(ctx, 1, "Kirkland", "chicken rice bowl", true); len(got) != 0 {
+		t.Errorf("branded ingredient search should skip recipe foods, got %+v", got)
 	}
 }

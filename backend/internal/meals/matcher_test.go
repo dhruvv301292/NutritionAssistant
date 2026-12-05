@@ -42,7 +42,7 @@ func (f *fakeSearcher) record(userID int) {
 	f.seenUserIDs = append(f.seenUserIDs, userID)
 }
 
-func (f *fakeSearcher) Resolve(_ context.Context, userID int, query string) ([]foods.ScoredFood, error) {
+func (f *fakeSearcher) Resolve(_ context.Context, userID int, query string, excludeRecipes bool) ([]foods.ScoredFood, error) {
 	f.record(userID)
 	f.mu.Lock()
 	f.queries = append(f.queries, query)
@@ -50,15 +50,29 @@ func (f *fakeSearcher) Resolve(_ context.Context, userID int, query string) ([]f
 	if f.err != nil {
 		return nil, f.err
 	}
-	return f.byQuery[query], nil
+	return withoutRecipes(f.byQuery[query], excludeRecipes), nil
 }
 
-func (f *fakeSearcher) ResolveBranded(_ context.Context, userID int, brand, _ string) ([]foods.ScoredFood, error) {
+func (f *fakeSearcher) ResolveBranded(_ context.Context, userID int, brand, _ string, excludeRecipes bool) ([]foods.ScoredFood, error) {
 	f.record(userID)
 	if f.err != nil {
 		return nil, f.err
 	}
-	return f.brandedByBrand[brand], nil
+	return withoutRecipes(f.brandedByBrand[brand], excludeRecipes), nil
+}
+
+// withoutRecipes mirrors the repository's excludeRecipes filter.
+func withoutRecipes(in []foods.ScoredFood, exclude bool) []foods.ScoredFood {
+	if !exclude {
+		return in
+	}
+	var out []foods.ScoredFood
+	for _, c := range in {
+		if !c.Food.IsRecipe {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func (f *fakeSearcher) FetchExternal(_ context.Context, query, _ string) *nutrition.Food {
@@ -481,5 +495,42 @@ func TestMatcher_ResolveItems_SameBrandDifferentProductFallsBack(t *testing.T) {
 	}
 	if got.Draft == nil {
 		t.Fatal("expected a new estimated food for the matcha latte")
+	}
+}
+
+func TestResolveIngredients_ExcludesRecipeFoods(t *testing.T) {
+	owner := 1
+	recipe := per100Solid(40, "Chicken rice bowl", 150)
+	recipe.OwnerUserID, recipe.IsRecipe = &owner, true
+	shared := per100Solid(41, "Chicken rice bowl", 180)
+	brand := "Kirkland"
+	brandedRecipe := recipe
+	brandedRecipe.Brand = &brand
+	fake := &fakeSearcher{
+		byQuery: map[string][]foods.ScoredFood{
+			"chicken rice bowl": {{Food: recipe, Similarity: 1}, {Food: shared, Similarity: 1}},
+		},
+		brandedByBrand: map[string][]foods.ScoredFood{
+			brand: {{Food: brandedRecipe, Similarity: 1, BrandSimilarity: 1, NameSimilarity: 1}},
+		},
+		externalByQuery: map[string]*nutrition.Food{"Kirkland chicken rice bowl": {Name: "Chicken rice bowl", Brand: &brand, Form: nutrition.FormSolid, Unit: nutrition.UnitG, UnitQuantity: 100}},
+	}
+	m := &Matcher{foodService: fake}
+	items := []ItemRequest{
+		{FoodName: "chicken rice bowl", Quantity: 300, Unit: "g"},
+		{FoodName: "chicken rice bowl", Quantity: 300, Unit: "g", Brand: &brand},
+	}
+
+	got := m.ResolveIngredients(context.Background(), 1, items)
+	if got[0].MatchedFood == nil || got[0].MatchedFood.ID != 41 {
+		t.Errorf("unbranded: matched %+v, want shared food 41 (recipe excluded)", got[0].MatchedFood)
+	}
+	if got[1].MatchedFood != nil || got[1].Draft == nil {
+		t.Errorf("branded: matched %+v draft %+v, want a draft (recipe excluded)", got[1].MatchedFood, got[1].Draft)
+	}
+
+	meal := m.ResolveItems(context.Background(), 1, items[:1])
+	if meal[0].MatchedFood == nil || meal[0].MatchedFood.ID != 40 {
+		t.Errorf("meal logging: matched %+v, want the recipe food 40", meal[0].MatchedFood)
 	}
 }

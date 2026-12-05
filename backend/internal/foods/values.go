@@ -74,7 +74,18 @@ func (s *Service) SaveValues(ctx context.Context, userID int, req SaveValuesRequ
 			return nutrition.Food{}, fmt.Errorf("%w: draft needs a name", ErrInvalidValues)
 		}
 		v.PieceSize = positiveOrNil(req.Draft.PieceSize)
-		return s.repo.InsertUserOnly(ctx, userID, req.Draft.Name, req.Draft.Brand, v)
+		saved, err := s.repo.InsertUserOnly(ctx, userID, req.Draft.Name, req.Draft.Brand, v)
+		if err != nil {
+			return nutrition.Food{}, err
+		}
+		// Saving the same brand+name again updates an existing food, which
+		// recipes may use.
+		if s.recipes != nil {
+			if err := s.recipes.SyncForFood(ctx, userID, saved.ID); err != nil {
+				return nutrition.Food{}, err
+			}
+		}
+		return saved, nil
 	}
 
 	base, err := s.repo.GetByID(ctx, *req.BaseFoodID)
@@ -86,6 +97,9 @@ func (s *Service) SaveValues(ctx context.Context, userID int, req SaveValuesRequ
 	}
 	if base.CookedFromFoodID != nil {
 		return nutrition.Food{}, fmt.Errorf("%w: a cooked version's values come from its raw food; edit that", ErrInvalidValues)
+	}
+	if base.IsRecipe {
+		return nutrition.Food{}, fmt.Errorf("%w: a recipe's values come from its ingredients; edit the recipe", ErrInvalidValues)
 	}
 	v.PieceSize = base.PieceSize
 	var saved nutrition.Food
@@ -102,6 +116,19 @@ func (s *Service) SaveValues(ctx context.Context, userID int, req SaveValuesRequ
 	}
 	// The user's cooked version of this food (if any) derives from it.
 	if err := s.repo.SyncCookedVersion(ctx, userID, saved.ID); err != nil {
+		return nutrition.Food{}, err
+	}
+	if base.OwnerUserID == nil && s.recipes != nil {
+		// A new personal copy: the user's recipes move from the shared food
+		// to it (Repoint resyncs them), so recipes and meals agree.
+		if err := s.recipes.Repoint(ctx, userID, base.ID, saved.ID); err != nil {
+			return nutrition.Food{}, err
+		}
+		err = s.syncCookedVersionRecipes(ctx, userID, saved.ID)
+	} else {
+		err = s.syncRecipes(ctx, userID, saved.ID)
+	}
+	if err != nil {
 		return nutrition.Food{}, err
 	}
 	return saved, nil
@@ -138,4 +165,41 @@ func (s *Service) CreateShared(ctx context.Context, draft nutrition.Food) (nutri
 	draft.PieceSize = positiveOrNil(draft.PieceSize)
 	draft.ServingSize = positiveOrNil(draft.ServingSize)
 	return s.repo.InsertShared(ctx, draft)
+}
+
+// CreateSharedFromUser saves a new branded recipe ingredient as a shared
+// food. userValues (the user edited it, or it came from their label photo)
+// gives it source 'user'; otherwise it keeps its provider source. If a
+// shared food of that brand and name already exists it is left unchanged:
+// with userValues the user gets their personal copy of it holding their
+// values, else the existing food is returned.
+func (s *Service) CreateSharedFromUser(ctx context.Context, userID int, draft nutrition.Food, userValues bool) (nutrition.Food, error) {
+	if strings.TrimSpace(draft.Name) == "" {
+		return nutrition.Food{}, fmt.Errorf("%w: draft needs a name", ErrInvalidValues)
+	}
+	if draft.Brand == nil || strings.TrimSpace(*draft.Brand) == "" {
+		return nutrition.Food{}, fmt.Errorf("%w: a shared user food needs a brand", ErrInvalidValues)
+	}
+	if draft.Calories < 0 || draft.Protein < 0 || draft.Carbs < 0 || draft.Fat < 0 || draft.Fiber < 0 || draft.Sodium < 0 {
+		return nutrition.Food{}, fmt.Errorf("%w: nutrients cannot be negative", ErrInvalidValues)
+	}
+	switch {
+	case userValues:
+		draft.Source = "user"
+	case !providerSources[draft.Source]:
+		draft.Source = "llm"
+	}
+	if draft.Form != nutrition.FormLiquid {
+		draft.Form = nutrition.FormSolid
+	}
+	draft.PieceSize = positiveOrNil(draft.PieceSize)
+	draft.ServingSize = positiveOrNil(draft.ServingSize)
+	saved, inserted, err := s.repo.InsertSharedFromUser(ctx, draft)
+	if err != nil || inserted || !userValues {
+		return saved, err
+	}
+	return s.repo.UpsertCopy(ctx, userID, saved.ID, Values{
+		Form: draft.Form, ServingSize: draft.ServingSize, PieceSize: draft.PieceSize,
+		Per100: nutrition.Nutrition{Calories: draft.Calories, Protein: draft.Protein, Carbs: draft.Carbs,
+			Fat: draft.Fat, Fiber: draft.Fiber, Sodium: draft.Sodium}})
 }
