@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius } from '../theme';
@@ -8,6 +8,9 @@ import { SheetCloseButton } from './AccountButton';
 
 // Shared bottom sheet frame for the quantity and values editors: title,
 // close button, body, and padding that keeps the body above the keyboard.
+// The sheet never grows past the status bar; its body scrolls instead, and
+// tapping anywhere outside a field (or dragging) puts the keyboard away —
+// number pads have no return key.
 export default function EditorSheet({
   visible,
   title,
@@ -23,11 +26,17 @@ export default function EditorSheet({
 }) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
+  const { height } = useWindowDimensions();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: keyboard > 0 ? keyboard + 12 : Math.max(insets.bottom, 16) + 12 }]}>
-        <View style={styles.header}>
+      <View
+        style={[
+          styles.sheet,
+          { maxHeight: height - insets.top - 8, paddingBottom: keyboard > 0 ? keyboard + 12 : Math.max(insets.bottom, 16) + 12 },
+        ]}
+      >
+        <Pressable style={styles.header} onPress={Keyboard.dismiss} accessible={false} haptic={false}>
           <View style={{ flex: 1 }}>
             <Text style={styles.title} numberOfLines={2}>
               {title}
@@ -35,8 +44,16 @@ export default function EditorSheet({
             {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
           </View>
           <SheetCloseButton onPress={onClose} />
-        </View>
-        <View style={styles.body}>{children}</View>
+        </Pressable>
+        <ScrollView
+          style={{ flexShrink: 1 }}
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
       </View>
     </Modal>
   );

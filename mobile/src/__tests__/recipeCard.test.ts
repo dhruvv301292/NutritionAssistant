@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ratioText, recipeBatchSize, recipePer100, recipeSaveRequest, type RecipeRow } from '../recipeCard.ts';
+import { brandedName, ratioText, recipeBatchSize, recipePer100, recipeSaveRequest, type RecipeRow } from '../recipeCard.ts';
 import type { Food } from '../types/api.ts';
 
 // Same fixture as Go's specIngredients: 500 g chicken x0.75 + 200 g dry rice
@@ -63,4 +63,11 @@ test('save request carries food ids, drafts, flags and entered amounts', () => {
 
 test('ratio text shows a long-float ratio with at most 2 decimals', () => {
   assert.equal(ratioText(row(food(1, 142), 300, 2.3333333333)), '300 g → 700 g cooked ×2.33');
+});
+
+test('brandedName prefixes the brand only when the name lacks it', () => {
+  assert.equal(brandedName({ name: 'Whey Protein', brand: 'Ascent' }), 'Ascent Whey Protein');
+  assert.equal(brandedName({ name: 'Ascent Native Fuel Whey', brand: 'Ascent' }), 'Ascent Native Fuel Whey');
+  assert.equal(brandedName({ name: 'native fuel by ASCENT', brand: 'Ascent' }), 'native fuel by ASCENT');
+  assert.equal(brandedName({ name: 'Jasmine Rice' }), 'Jasmine Rice');
 });

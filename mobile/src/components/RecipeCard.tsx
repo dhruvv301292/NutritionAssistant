@@ -4,7 +4,7 @@ import { sourceLabel } from '../lookupSource';
 import { colors, fonts, radius } from '../theme';
 import { foodPer100, scale } from '../nutritionMath';
 import { amountChipText, valuesChipText } from '../resultRows';
-import { ratioText, recipeBatchSize, recipePer100, type RecipeRow } from '../recipeCard';
+import { brandedName, ratioText, recipeBatchSize, recipePer100, type RecipeRow } from '../recipeCard';
 import { batchText, canSaveRecipe, type RecipeCardState } from '../recipeDraft';
 import type { Candidate, FoodForm, TrackedMacro } from '../types/api';
 import MinusButton from './MinusButton';
@@ -27,8 +27,7 @@ type Props = {
   onSave: () => void;
 };
 
-const rowTitle = (row: RecipeRow) =>
-  row.food ? (row.food.brand ? `${row.food.brand} ${row.food.name}` : row.food.name) : row.name;
+const rowTitle = (row: RecipeRow) => (row.food ? brandedName(row.food) : row.name);
 
 // The recipe card: title, ingredient rows (amount, cooking ratio, values,
 // macros for the full amount), solid/liquid, batch size and per-100 values.
@@ -107,7 +106,7 @@ export default function RecipeCard({
                         disabled={!!c.error}
                         style={[styles.chip, styles.pickChip, c.error ? { opacity: 0.4 } : null]}
                       >
-                        <Text style={styles.chipText}>{c.food.brand ? `${c.food.brand} ${c.food.name}` : c.food.name}</Text>
+                        <Text style={styles.chipText}>{brandedName(c.food)}</Text>
                       </Pressable>
                     ))}
                   </View>

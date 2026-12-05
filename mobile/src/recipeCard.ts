@@ -38,6 +38,14 @@ export function recipePer100(rows: RecipeRow[]): Nutrition {
 }
 
 // "500 g → 375 g cooked ×0.75"; null when the row has no cooking ratio.
+// "Ascent Whey Protein": brand then name, unless the name already includes
+// the brand (labels and lookups often put it in both).
+export function brandedName(food: { name: string; brand?: string | null }): string {
+  const brand = food.brand?.trim();
+  if (!brand || food.name.toLowerCase().includes(brand.toLowerCase())) return food.name;
+  return `${brand} ${food.name}`;
+}
+
 export function ratioText(row: RecipeRow): string | null {
   const y = row.cookedYield;
   if (y === null) return null;
