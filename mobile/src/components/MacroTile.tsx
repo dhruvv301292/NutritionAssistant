@@ -3,6 +3,7 @@ import Pressable from './HapticPressable';
 import { colors, fonts, numberText, radius } from '../theme';
 import { fmtNum, overLimitWarning, tileDanger, type MacroDef } from '../macros';
 import ProgressRing, { PathIcon, WarningIcon } from './ProgressRing';
+import LatticeTexture from './LatticeTexture';
 
 type Props = {
   macro: MacroDef;
@@ -39,6 +40,7 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress, now 
         accessibilityLabel={`${macro.label} breakdown${danger ? ', needs attention' : ''}`}
         style={[styles.tile, { backgroundColor: s.tileBg }, danger && styles.dangerBorder]}
       >
+      {s.texture === 'lattice' && <LatticeTexture />}
       <View>
         <Text style={[styles.label, { color: s.fg }]}>{macro.label}</Text>
         <Text style={[styles.sub, { color: s.sub }]} numberOfLines={1}>
