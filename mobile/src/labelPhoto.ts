@@ -38,7 +38,14 @@ export async function pickLabelPhoto(source: 'camera' | 'library'): Promise<{ ba
     source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   if (result.canceled || !result.assets?.[0]) return null;
 
-  const { uri, width, height } = result.assets[0];
+  return shrink(Manipulator, result.assets[0]);
+}
+
+async function shrink(
+  Manipulator: typeof ManipulatorTypes,
+  asset: { uri: string; width: number; height: number }
+): Promise<{ base64: string; uri: string } | null> {
+  const { uri, width, height } = asset;
   const resize = width >= height ? { width: Math.min(width, MAX_SIDE) } : { height: Math.min(height, MAX_SIDE) };
   const out = await Manipulator.manipulateAsync(uri, [{ resize }], {
     compress: 0.7,
@@ -47,4 +54,35 @@ export async function pickLabelPhoto(source: 'camera' | 'library'): Promise<{ ba
   });
   if (!out.base64) return null;
   return { base64: out.base64, uri: out.uri };
+}
+
+const MAX_LABEL_PHOTOS = 8;
+
+// Library multi-select for a recipe's labels: up to 8 photos, each resized
+// like pickLabelPhoto. Returns [] if cancelled or the native modules are
+// missing. Photos that fail to resize are skipped.
+export async function pickLabelPhotos(): Promise<{ base64: string; uri: string }[]> {
+  if (!cameraAvailable()) return [];
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ImagePicker = require('expo-image-picker') as typeof ImagePickerTypes;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Manipulator = require('expo-image-manipulator') as typeof ManipulatorTypes;
+
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'] as ImagePickerTypes.MediaType[],
+    quality: 1,
+    allowsMultipleSelection: true,
+    selectionLimit: MAX_LABEL_PHOTOS,
+  });
+  if (result.canceled || !result.assets?.length) return [];
+  const out: { base64: string; uri: string }[] = [];
+  for (const asset of result.assets.slice(0, MAX_LABEL_PHOTOS)) {
+    try {
+      const p = await shrink(Manipulator, asset);
+      if (p) out.push(p);
+    } catch {
+      // skip this one
+    }
+  }
+  return out;
 }

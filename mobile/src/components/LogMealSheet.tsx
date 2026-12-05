@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, Animated, Dimensions, Image, Keyboard, Modal, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { haptics } from '../haptics';
-import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { useDictation } from '../useDictation';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { chatLabel, chatMeal, dailySummary, getSuggestions, NoLabelError, saveMeal } from '../api/client';
@@ -93,8 +93,6 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   }, [visible, forDate, dayVersion]);
   const [bottom, setBottomState] = useState<Bottom>('idle');
   const [draftText, setDraftText] = useState('');
-  const [transcript, setTranscript] = useState('');
-  const [volume, setVolume] = useState(0);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // The meal being discarded: it animates out, then is removed.
@@ -121,9 +119,6 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const sendingRef = useRef(false);
   // Bumped on close so a reply that arrives later is dropped.
   const sessionRef = useRef(0);
-  const transcriptRef = useRef('');
-  // The current dictation has already been sent (final result or end).
-  const micSentRef = useRef(false);
 
   function setPendingPhoto(p: Photo | null) {
     pendingPhotoRef.current = p;
@@ -206,71 +201,31 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
   // --- mic -------------------------------------------------------------
 
-  function finishMic(text: string) {
-    micSentRef.current = true;
-    setBottom('idle');
-    setTranscript('');
-    setVolume(0);
-    send(text);
-  }
-
-  function micStopped() {
-    setVolume(0);
-    if (bottomRef.current !== 'mic' || micSentRef.current) return;
-    const text = transcriptRef.current.trim();
-    if (text) {
-      finishMic(text);
-    } else {
-      micSentRef.current = true;
+  const dictation = useDictation({
+    active: () => bottomRef.current === 'mic',
+    onText: (text) => {
+      setBottom('idle');
+      send(text);
+    },
+    onNothing: () => {
       setBottom('idle');
       setNotice("Didn't catch that");
-    }
-  }
-
-  useSpeechRecognitionEvent('result', (event) => {
-    if (bottomRef.current !== 'mic' || micSentRef.current) return;
-    const text = event.results[0]?.transcript ?? '';
-    transcriptRef.current = text;
-    setTranscript(text);
-    if (event.isFinal && text.trim()) finishMic(text);
+    },
+    onDenied: () => {
+      setBottom('idle');
+      setNotice('Microphone access is off. Turn it on in Settings.');
+    },
   });
-  useSpeechRecognitionEvent('end', micStopped);
-  useSpeechRecognitionEvent('error', micStopped);
-  useSpeechRecognitionEvent('volumechange', (event) => {
-    // value runs -2..10; below 0 is inaudible.
-    setVolume(Math.max(0, Math.min(1, event.value / 8)));
-  });
+  const { transcript, volume } = dictation;
 
   async function startMic() {
     if (sendingRef.current) return;
-    micSentRef.current = false;
-    transcriptRef.current = '';
-    setTranscript('');
     setNotice(null);
     setBottom('mic');
     const session = sessionRef.current;
-    let granted = false;
-    try {
-      granted = (await ExpoSpeechRecognitionModule.requestPermissionsAsync()).granted;
-    } catch {
-      granted = false;
-    }
     // The sheet was closed (or the mode changed) while the permission
     // prompt was up: don't start the mic behind a hidden sheet.
-    if (session !== sessionRef.current || bottomRef.current !== 'mic') return;
-    if (!granted) {
-      micSentRef.current = true;
-      setBottom('idle');
-      setNotice('Microphone access is off. Turn it on in Settings.');
-      return;
-    }
-    haptics.thump();
-    ExpoSpeechRecognitionModule.start({
-      lang: 'en-US',
-      interimResults: true,
-      continuous: false,
-      volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
-    });
+    await dictation.start(() => session === sessionRef.current && bottomRef.current === 'mic');
   }
 
   // --- keyboard --------------------------------------------------------
@@ -395,16 +350,12 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   function handleClose() {
     sessionRef.current += 1;
     sendingRef.current = false;
-    if (bottomRef.current === 'mic') {
-      micSentRef.current = true;
-      ExpoSpeechRecognitionModule.abort();
-    }
+    if (bottomRef.current === 'mic') dictation.abort();
+    dictation.clear();
     setBottom('idle');
     setEditing(null);
     setMeals([]);
     setDraftText('');
-    setTranscript('');
-    setVolume(0);
     setSending(false);
     setNotice(null);
     setLeavingMeal(null);
@@ -658,7 +609,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
           ]}
         >
           {bottom === 'idle' && <InputModeButtons size={48} onPick={pick} disabled={sending} camera={!pendingPhoto} />}
-          {bottom === 'mic' && <ListeningMic volume={volume} onPress={() => ExpoSpeechRecognitionModule.stop()} />}
+          {bottom === 'mic' && <ListeningMic volume={volume} onPress={dictation.stop} />}
           {bottom === 'keyboard' && (
             <View style={styles.sendRow}>
               <Pressable
