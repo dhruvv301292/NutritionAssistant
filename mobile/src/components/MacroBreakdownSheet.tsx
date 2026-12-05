@@ -1,7 +1,7 @@
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../theme';
 import { formatTime } from '../dateUtils';
 import { fmtNum, type CaloriesDef, type MacroDef } from '../macros';
@@ -71,11 +71,18 @@ export default function MacroBreakdownSheet({ visible, onClose, macro, total, me
             accessibilityLabel={`${fmtNum(balance.burned)} kcal burned, ${balanceText(balance)}`}
           >
             <View style={styles.balanceSide}>
-              <MaterialCommunityIcons name="run" size={18} color={colors.textMuted} />
+              <View style={styles.runCircle}>
+                <MaterialCommunityIcons name="run" size={17} color={colors.text} />
+              </View>
               <Text style={styles.balanceValue}>{fmtNum(balance.burned)}</Text>
               <Text style={styles.balanceUnit}>kcal burned</Text>
             </View>
-            <Text style={styles.balanceResult}>{balanceText(balance)}</Text>
+            <View style={styles.resultSide}>
+              <Text style={styles.balanceResult}>{balanceText(balance)}</Text>
+              {balance.kind !== 'balanced' && (
+                <Feather name={balance.kind === 'surplus' ? 'arrow-up' : 'arrow-down'} size={16} color={colors.text} />
+              )}
+            </View>
           </View>
         )}
 
@@ -142,9 +149,18 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     backgroundColor: colors.surface,
   },
-  balanceSide: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  balanceValue: { fontFamily: fonts.bold, fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'], alignSelf: 'center' },
-  balanceUnit: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, alignSelf: 'center' },
+  balanceSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  runCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resultSide: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  balanceValue: { fontFamily: fonts.bold, fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
+  balanceUnit: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginLeft: -2 },
   balanceResult: { fontFamily: fonts.bold, fontSize: 14, color: colors.text, fontVariant: ['tabular-nums'] },
   list: { paddingHorizontal: 12, paddingTop: 10, gap: 8 },
   emptyText: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint, padding: 8 },
