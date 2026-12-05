@@ -21,6 +21,7 @@ export default function Dashboard({
   showMeals = true,
   onAddToSlot,
   onDragChange,
+  burned,
 }: {
   summary: DailySummary;
   goals: Goals;
@@ -37,12 +38,14 @@ export default function Dashboard({
   onAddToSlot?: (slot: Slot) => void;
   // A meal card is being dragged between slots: lock the page's scrolling.
   onDragChange?: (dragging: boolean) => void;
+  // History: kcal burned that day (Health), shown in the compact summary.
+  burned?: number;
 }) {
   const tracked = trackedMacroDefs(goals.tracked_macros);
   return (
     <>
       {compact ? (
-        <SummaryBars total={summary.total} goals={goals} tracked={tracked} onOpen={onOpenMacro} />
+        <SummaryBars total={summary.total} goals={goals} tracked={tracked} onOpen={onOpenMacro} burned={burned} />
       ) : (
         <>
           <CaloriesCard

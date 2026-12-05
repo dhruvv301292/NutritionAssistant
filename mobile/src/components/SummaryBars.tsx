@@ -2,10 +2,12 @@ import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../theme';
 import { CALORIES_MACRO, fmtNum, macroGoal, overLimitWarning, type CaloriesDef, type MacroDef } from '../macros';
 import { ringLaps } from '../ringMath';
 import { barText } from '../barLayout';
+import { dayBurnedText } from '../weekSummary';
 import { FLAME_ICON, PathIcon } from './ProgressRing';
 import type { Goals, Nutrition } from '../types/api';
 
@@ -19,20 +21,31 @@ const EXCLAMATION = 'M12 5.5v8M12 18.5v.2';
 // tracked macro) with its value against the goal and a progress bar. Past
 // the goal the bar stays full and a second bar grows on top from the
 // left (like the rings' second lap). Tapping a row opens the breakdown.
+// Calories burned that day (from Health), when known, sits centred above
+// the calories bar.
 export default function SummaryBars({
   total,
   goals,
   tracked,
   onOpen,
+  burned,
 }: {
   total: Nutrition;
   goals: Goals;
   tracked: MacroDef[];
   onOpen: (m: MacroDef | CaloriesDef) => void;
+  burned?: number;
 }) {
   const items: (MacroDef | CaloriesDef)[] = [CALORIES_MACRO, ...tracked];
+  const burnedText = dayBurnedText(burned);
   return (
     <View style={styles.card}>
+      {burnedText && (
+        <View style={styles.burnedRow} accessible accessibilityLabel={burnedText}>
+          <MaterialCommunityIcons name="run" size={16} color={colors.textMuted} />
+          <Text style={styles.burnedText}>{burnedText}</Text>
+        </View>
+      )}
       {items.map((m) => {
         const isCalories = m.key === 'calories';
         const value = total[m.key];
@@ -173,6 +186,8 @@ function Bar({
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 8, paddingHorizontal: 16, marginBottom: 10 },
+  burnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingTop: 6, paddingBottom: 2 },
+  burnedText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   row: { paddingVertical: 5 },
   barLabel: {
     position: 'absolute',
