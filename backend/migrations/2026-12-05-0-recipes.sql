@@ -8,9 +8,11 @@ ALTER TABLE foods
   ADD CONSTRAINT foods_recipe_is_personal CHECK (
     NOT is_recipe OR (owner_user_id IS NOT NULL AND based_on_food_id IS NULL AND cooked_from_food_id IS NULL));
 
--- A recipe food may share a (brand, name) with a user-only food.
-DROP INDEX foods_user_only_raw_key;
-CREATE UNIQUE INDEX foods_user_only_raw_key ON foods (owner_user_id, brand, name) NULLS NOT DISTINCT
+-- A recipe food may share a (brand, name) with a user-only food. The old
+-- foods_user_only_raw_key stays until the new backend is live (the old
+-- code's ON CONFLICT infers only that index); 2026-12-05-1 drops it after
+-- deploy. Until then a recipe cannot share a name with a user-only food.
+CREATE UNIQUE INDEX foods_user_only_recipe_key ON foods (owner_user_id, brand, name) NULLS NOT DISTINCT
   WHERE owner_user_id IS NOT NULL AND based_on_food_id IS NULL AND cooked_from_food_id IS NULL AND NOT is_recipe;
 
 CREATE TABLE recipes (
