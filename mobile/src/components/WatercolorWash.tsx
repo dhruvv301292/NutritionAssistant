@@ -20,11 +20,8 @@ export default function WatercolorWash() {
           <Defs>
             {spots.map((s, i) => (
               <RadialGradient key={i} id={`${id}${i}`} cx="50%" cy="50%" r="50%">
-                {/* Strong centre and a firm rim before a short fade, so
-                    each pool keeps a visible edge like dried pigment. */}
-                <Stop offset="0" stopColor={s.color} stopOpacity={1} />
-                <Stop offset="0.6" stopColor={s.color} stopOpacity={0.8} />
-                <Stop offset="0.85" stopColor={s.color} stopOpacity={0.4} />
+                <Stop offset="0" stopColor={s.color} stopOpacity={0.95} />
+                <Stop offset="0.65" stopColor={s.color} stopOpacity={0.55} />
                 <Stop offset="1" stopColor={s.color} stopOpacity={0} />
               </RadialGradient>
             ))}
