@@ -13,7 +13,7 @@ import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import WeekSummaryCard from '../components/WeekSummaryCard';
-import { energyBalance, weekDaysToCount, weekSummary, type DayIntake, type EnergyBalance, type WeekResult } from '../weekSummary';
+import { dayBalance, energyBalance, weekDaysToCount, weekSummary, type DayIntake, type EnergyBalance, type WeekResult } from '../weekSummary';
 import { healthAvailable, readDailyBurned } from '../fitnessData';
 import type { CaloriesDef, MacroDef } from '../macros';
 import { colors, fonts, numberText, radius } from '../theme';
@@ -299,7 +299,6 @@ export default function HistoryScreen({
                   onOpenMacro={setActiveMacro}
                   onChanged={() => load(selectedDate)}
                   compact
-                  burned={burnedByDate[selectedDate]}
                   showMeals={mealsOpen}
                   onAddToSlot={(slot) => setAddFor({ date: selectedDate, slot })}
                   onDragChange={setDragging}
@@ -451,6 +450,7 @@ export default function HistoryScreen({
             macro={activeMacro}
             total={summary.total[activeMacro.key]}
             meals={summary.meals}
+            balance={dayBalance(summary.total.calories, burnedByDate[selectedDate])}
           />
         )}
       </View>

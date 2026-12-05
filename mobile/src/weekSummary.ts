@@ -86,8 +86,14 @@ export function dayBurnedText(kcal: number | undefined): string | null {
   return kcal && kcal > 0 ? `${Math.round(kcal).toLocaleString('en-US')} kcal burned` : null;
 }
 
-// What History's calories bar fills toward: the day's calories burned
-// (active + resting, from Health) when known, else the calorie goal.
-export function caloriesTarget(goal: number, burned: number | undefined): { target: number; fromBurned: boolean } {
-  return burned && burned > 0 ? { target: Math.round(burned), fromBurned: true } : { target: goal, fromBurned: false };
+export type DayBalance = { burned: number; kind: 'deficit' | 'surplus' | 'balanced'; difference: number };
+
+// One day's calories eaten vs burned (active + resting, from Health), for
+// the calories breakdown in History. Null when Health has nothing that day.
+export function dayBalance(eaten: number, burned: number | undefined): DayBalance | null {
+  if (!burned || burned <= 0) return null;
+  const b = Math.round(burned);
+  const diff = b - Math.round(eaten);
+  const kind = Math.abs(diff) <= BALANCED_KCAL ? 'balanced' : diff > 0 ? 'deficit' : 'surplus';
+  return { burned: b, kind, difference: Math.abs(diff) };
 }

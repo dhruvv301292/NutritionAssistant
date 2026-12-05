@@ -1,10 +1,12 @@
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../theme';
 import { formatTime } from '../dateUtils';
 import { fmtNum, type CaloriesDef, type MacroDef } from '../macros';
 import { SheetCloseButton } from './AccountButton';
+import type { DayBalance } from '../weekSummary';
 import type { MealLog, Nutrition } from '../types/api';
 
 type MacroKey = keyof Nutrition;
@@ -15,6 +17,9 @@ type Props = {
   macro: MacroDef | CaloriesDef;
   total: number;
   meals: MealLog[];
+  // Calories only (History): the day's burned calories and the resulting
+  // surplus or deficit, when Health has them.
+  balance?: DayBalance | null;
 };
 
 function itemName(item: MealLog['items'][number]): string {
@@ -36,7 +41,7 @@ function itemRows(meals: MealLog[], macroKey: MacroKey): ItemRow[] {
   return rows.sort((a, b) => b.value - a.value);
 }
 
-export default function MacroBreakdownSheet({ visible, onClose, macro, total, meals }: Props) {
+export default function MacroBreakdownSheet({ visible, onClose, macro, total, meals, balance }: Props) {
   const insets = useSafeAreaInsets();
   const rows = itemRows(meals, macro.key);
   const unit = macro.unit.trim();
@@ -59,6 +64,21 @@ export default function MacroBreakdownSheet({ visible, onClose, macro, total, me
           <SheetCloseButton onPress={onClose} />
         </View>
 
+        {macro.key === 'calories' && balance && (
+          <View
+            style={styles.balance}
+            accessible
+            accessibilityLabel={`${fmtNum(balance.burned)} kcal burned, ${balanceText(balance)}`}
+          >
+            <View style={styles.balanceSide}>
+              <MaterialCommunityIcons name="run" size={18} color={colors.textMuted} />
+              <Text style={styles.balanceValue}>{fmtNum(balance.burned)}</Text>
+              <Text style={styles.balanceUnit}>kcal burned</Text>
+            </View>
+            <Text style={styles.balanceResult}>{balanceText(balance)}</Text>
+          </View>
+        )}
+
         <ScrollView contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 16) + 14 }]}>
           {rows.length === 0 && <Text style={styles.emptyText}>Nothing logged yet.</Text>}
           {rows.map((row) => (
@@ -78,6 +98,11 @@ export default function MacroBreakdownSheet({ visible, onClose, macro, total, me
       </View>
     </Modal>
   );
+}
+
+// "500 kcal deficit", "260 kcal surplus" or "Balanced".
+function balanceText(b: DayBalance): string {
+  return b.kind === 'balanced' ? 'Balanced' : `${fmtNum(b.difference)} kcal ${b.kind}`;
 }
 
 const styles = StyleSheet.create({
@@ -105,6 +130,22 @@ const styles = StyleSheet.create({
   dot: { width: 14, height: 14, borderRadius: radius.pill },
   title: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
   subtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 1 },
+  balance: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginHorizontal: 12,
+    marginTop: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+  },
+  balanceSide: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  balanceValue: { fontFamily: fonts.bold, fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'], alignSelf: 'center' },
+  balanceUnit: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, alignSelf: 'center' },
+  balanceResult: { fontFamily: fonts.bold, fontSize: 14, color: colors.text, fontVariant: ['tabular-nums'] },
   list: { paddingHorizontal: 12, paddingTop: 10, gap: 8 },
   emptyText: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint, padding: 8 },
   row: {

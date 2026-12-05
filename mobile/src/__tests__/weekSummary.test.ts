@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caloriesTarget, dayBurnedText, energyBalance, weekDaysToCount, weekSummary, type DayIntake } from '../weekSummary.ts';
+import { dayBalance, dayBurnedText, energyBalance, weekDaysToCount, weekSummary, type DayIntake } from '../weekSummary.ts';
 
 const day = (d: number, calories: number, mealCount = calories > 0 ? 2 : 0): DayIntake =>
   ({ date: `2026-11-${String(d).padStart(2, '0')}`, calories, mealCount });
@@ -85,11 +85,19 @@ test('dayBurnedText shows the day total burned, or nothing without Health data',
   assert.equal(dayBurnedText(undefined), null);
 });
 
-test('caloriesTarget uses calories burned when Health has them', () => {
-  assert.deepEqual(caloriesTarget(2100, 2340.6), { target: 2341, fromBurned: true });
+test('dayBalance: deficit when burned exceeds eaten', () => {
+  assert.deepEqual(dayBalance(1840.4, 2340.6), { burned: 2341, kind: 'deficit', difference: 501 });
 });
 
-test('caloriesTarget falls back to the calorie goal without burned data', () => {
-  assert.deepEqual(caloriesTarget(2100, undefined), { target: 2100, fromBurned: false });
-  assert.deepEqual(caloriesTarget(2100, 0), { target: 2100, fromBurned: false });
+test('dayBalance: surplus when eaten exceeds burned', () => {
+  assert.deepEqual(dayBalance(2600, 2340), { burned: 2340, kind: 'surplus', difference: 260 });
+});
+
+test('dayBalance: balanced within 50 kcal', () => {
+  assert.deepEqual(dayBalance(2300, 2340), { burned: 2340, kind: 'balanced', difference: 40 });
+});
+
+test('dayBalance: null without burned data', () => {
+  assert.equal(dayBalance(1800, undefined), null);
+  assert.equal(dayBalance(1800, 0), null);
 });
