@@ -14,9 +14,9 @@ test('blobPath is the same every time for the same seed', () => {
   assert.notEqual(blobPath(100, 80, 40, 30, 5), blobPath(100, 80, 40, 30, 6));
 });
 
-test('washSpots gives five pools of colour sized to the tile', () => {
+test('washSpots gives seven pools of colour sized to the tile', () => {
   const spots = washSpots(174, 168);
-  assert.equal(spots.length, 5);
+  assert.equal(spots.length, 7);
   assert.ok(spots.every((s) => s.d.startsWith('M') && /^#[0-9a-f]{6}$/i.test(s.color)));
 });
 

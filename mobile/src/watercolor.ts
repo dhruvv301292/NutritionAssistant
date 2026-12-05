@@ -31,14 +31,17 @@ export function blobPath(cx: number, cy: number, rx: number, ry: number, seed: n
   return d + 'Z';
 }
 
-// Colour, centre and radii as fractions of the tile: light spring greens
-// top-left and top-right, deep leaf greens along the bottom.
+// Colour, centre and radii as fractions of the tile: pale lime pools at the
+// top, deep leaf and teal pools along the bottom, two small accents so the
+// colour reads as separate washes rather than one smooth gradient.
 const SPOTS: [string, number, number, number, number][] = [
-  ['#b6ef7a', 0.15, 0.05, 0.75, 0.7],
-  ['#9be36b', 0.95, 0.0, 0.55, 0.55],
-  ['#1e9e4a', 0.9, 0.95, 0.8, 0.75],
-  ['#27b07a', 0.25, 1.05, 0.6, 0.55],
-  ['#5fd36a', 0.55, 0.5, 0.5, 0.45],
+  ['#d8f794', 0.12, 0.08, 0.6, 0.55],
+  ['#a5e86a', 0.92, 0.02, 0.5, 0.5],
+  ['#0f8a3c', 0.92, 0.95, 0.62, 0.6],
+  ['#139e86', 0.22, 1.05, 0.55, 0.5],
+  ['#55c95c', 0.55, 0.5, 0.42, 0.38],
+  ['#eafaa8', 0.62, 0.18, 0.28, 0.22],
+  ['#0a7a3a', 0.6, 1.08, 0.35, 0.3],
 ];
 const SEED = 7;
 
