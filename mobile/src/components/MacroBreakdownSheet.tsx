@@ -72,7 +72,7 @@ export default function MacroBreakdownSheet({ visible, onClose, macro, total, me
           >
             <View style={styles.balanceSide}>
               <View style={styles.runCircle}>
-                <MaterialCommunityIcons name="run" size={17} color={colors.text} />
+                <MaterialCommunityIcons name="run" size={17} color={colors.ink} />
               </View>
               <Text style={styles.balanceValue}>{fmtNum(balance.burned)}</Text>
               <Text style={styles.balanceUnit}>kcal burned</Text>
@@ -155,7 +155,8 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: colors.surfaceRaised,
+    // Move-ring red, dark glyph on top like the ring's arrow.
+    backgroundColor: '#FA114F',
     alignItems: 'center',
     justifyContent: 'center',
   },
