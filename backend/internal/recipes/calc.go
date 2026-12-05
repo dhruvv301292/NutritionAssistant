@@ -14,11 +14,11 @@ var ErrEmptyRecipe = errors.New("recipe has no ingredients or zero batch size")
 // does not change weight. EnteredQuantity and EnteredUnit record what the
 // user typed, for display only.
 type Ingredient struct {
-	Food            nutrition.Food
-	Quantity        float64
-	CookedYield     *float64
-	EnteredQuantity *float64
-	EnteredUnit     *string
+	Food            nutrition.Food `json:"food"`
+	Quantity        float64        `json:"quantity"`
+	CookedYield     *float64       `json:"cooked_yield"`
+	EnteredQuantity *float64       `json:"entered_quantity"`
+	EnteredUnit     *string        `json:"entered_unit"`
 }
 
 // IngredientNutrition returns the nutrition of the ingredient's Quantity.

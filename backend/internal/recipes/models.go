@@ -1,0 +1,38 @@
+package recipes
+
+import (
+	"errors"
+
+	"github.com/dhruvv301292/nutrichat/internal/nutrition"
+)
+
+var (
+	// ErrNotFound is returned for a recipe that does not exist or belongs to
+	// another user.
+	ErrNotFound = errors.New("recipe not found")
+	// ErrTitleTaken is returned when the user already has a recipe with this
+	// title (case-insensitive).
+	ErrTitleTaken = errors.New("recipe title already used")
+)
+
+// Recipe is a saved recipe with its ingredients and computed values. Per100
+// is per 100 g (solid) or 100 ml (liquid) of finished batch; BatchSize is
+// the batch weight or volume.
+type Recipe struct {
+	ID          int                 `json:"id"`
+	Title       string              `json:"title"`
+	Form        string              `json:"form"`
+	FoodID      int                 `json:"food_id"`
+	Ingredients []Ingredient        `json:"ingredients"`
+	BatchSize   float64             `json:"batch_size"`
+	Per100      nutrition.Nutrition `json:"per_100"`
+}
+
+// IngredientRow is one stored ingredient line.
+type IngredientRow struct {
+	FoodID          int      `json:"food_id"`
+	Quantity        float64  `json:"quantity"`
+	CookedYield     *float64 `json:"cooked_yield"`
+	EnteredQuantity *float64 `json:"entered_quantity"`
+	EnteredUnit     *string  `json:"entered_unit"`
+}
