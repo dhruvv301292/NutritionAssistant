@@ -13,7 +13,7 @@ export type MacroStyle = {
   chipFg: string;
   icon?: string; // 24x24 SVG path
   iconSize?: number; // rendered size in the tile ring; default 22
-  texture?: 'lattice'; // faint pattern drawn behind the tile's content
+  texture?: 'lattice' | 'wash'; // drawn behind the tile's content
 };
 
 export type MacroDef = {
@@ -58,6 +58,8 @@ const PROTEIN: MacroStyle = {
 const FIBER: MacroStyle = {
   tileBg: '#34C759', fg: '#0a0a0a', sub: 'rgba(0,0,0,0.65)', ring: '#1f9e43', chip: '#34C759', chipFg: '#0a0a0a',
   icon: 'M5 19C5 11 10 5.5 19 5c0 9-5 14-13 14M5 19l8-8',
+  // Watercolour wash of leaf greens.
+  texture: 'wash',
 };
 const SODIUM: MacroStyle = {
   tileBg: '#7B2FBE', fg: '#ffffff', sub: 'rgba(255,255,255,0.8)', ring: '#7B2FBE', chip: '#7B2FBE', chipFg: '#ffffff',

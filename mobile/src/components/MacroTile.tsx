@@ -4,6 +4,7 @@ import { colors, fonts, numberText, radius } from '../theme';
 import { fmtNum, overLimitWarning, tileDanger, type MacroDef } from '../macros';
 import ProgressRing, { PathIcon, WarningIcon } from './ProgressRing';
 import LatticeTexture from './LatticeTexture';
+import WatercolorWash from './WatercolorWash';
 
 type Props = {
   macro: MacroDef;
@@ -41,6 +42,7 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress, now 
         style={[styles.tile, { backgroundColor: s.tileBg }, danger && styles.dangerBorder]}
       >
       {s.texture === 'lattice' && <LatticeTexture />}
+      {s.texture === 'wash' && <WatercolorWash />}
       <View>
         <Text style={[styles.label, { color: s.fg }]}>{macro.label}</Text>
         <Text style={[styles.sub, { color: s.sub }]} numberOfLines={1}>
