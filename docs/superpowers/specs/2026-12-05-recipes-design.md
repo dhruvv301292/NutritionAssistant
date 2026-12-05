@@ -177,8 +177,10 @@ USDA / AI lookups), then saved with these rules:
 
 ### Endpoints
 
-- `POST /recipes/draft {text, skip_questions}` (and a label-photo variant
-  reusing the existing label flow): parse → if questions are needed and not
+- `POST /recipes/label {image_base64, media_type}`: reads one label photo,
+  returns its values and any product name (no amount needed, nothing
+  saved).
+- `POST /recipes/draft {text, skip_questions, labels:[{label, values}]}`: parse → if questions are needed and not
   skipped, returns `{question}` only → else match ingredients → ratios →
   returns the card: ingredients (food or draft, quantity, cooked_yield, macros),
   suggested title, form, batch size, per-100 totals. Nothing saved.
@@ -202,7 +204,7 @@ USDA / AI lookups), then saved with these rules:
 - **Floating "Add recipe" button** on the Plan screen (bottom, above the tab
   bar, styled like the Today input buttons).
 - **Add recipe sheet:** modelled on Log a meal — text / voice / label photo
-  input (a label photo adds one ingredient to the card), a skeleton while it works, then the recipe card.
+  input (several label photos at once, each labelled; see "Label photos"), a skeleton while it works, then the recipe card.
 - **Recipe card:** title field (prefilled with the AI's suggestion);
   ingredient rows: name (+ brand), amount (editable, like the meal card),
   "500 g → 375 g cooked ×0.75 ✎" when it has a ratio (nothing extra when it
@@ -211,6 +213,37 @@ USDA / AI lookups), then saved with these rules:
   "Per 100 g cooked: …". Save recipe button. Further prompts in the sheet
   add ingredients to the card.
 - Delete: from the open recipe, with an in-sheet confirmation.
+
+### Label photos (recipes)
+
+The user asked to attach several nutrition-label photos at once and label
+each, so the app knows which photo belongs to which ingredient.
+
+- The photo button in the Add recipe sheet picks **several photos at once**
+  from the library (`allowsMultipleSelection`, up to 8), or takes them one by
+  one with the camera; more can be added before sending. Before building,
+  check the Expo v57 image-picker docs and that the installed native module
+  supports multi-select without a new native build; if it needs one, stop
+  and ask the user (new EAS builds need their OK).
+- Each photo shows as a thumbnail with a **label field** under it, e.g.
+  "Kirkland ground chicken". Each photo is read as soon as it is attached
+  (existing label reader, one request per photo, in parallel; a spinner on
+  the thumbnail while it reads). If the label shows a product name, the
+  field is prefilled with it; the user can change it. A photo cannot be
+  sent with an empty label field.
+- On send, the prompt text plus each photo's label and read values go to
+  `POST /recipes/draft`. The recipe parse is told the labels and assigns
+  each label to the matching ingredient in the prompt ("500g ground chicken"
+  ↔ "Kirkland ground chicken"); that ingredient uses the label's values
+  instead of a lookup and gets no brand question.
+- A labelled photo the prompt doesn't mention becomes its own ingredient,
+  named by its label, with its amount asked in the follow-up question.
+- A photo whose label can't be read shows an error on its thumbnail and can
+  be removed or retaken; it doesn't block the rest.
+- Label-photo ingredients follow the ingredient rules as user-entered values
+  *(my call)*: with a brand (from the label field or the photo) → global
+  food; without one → personal food (as label photos are saved today).
+- Log a meal's single-photo flow is unchanged.
 
 ### Follow-up questions (recipes only)
 
