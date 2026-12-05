@@ -142,7 +142,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 40 + tabBarSpace }]}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 90 + tabBarSpace }]}>
           {error && <Text style={styles.errorText}>{error}</Text>}
           {!goals && !error && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
 

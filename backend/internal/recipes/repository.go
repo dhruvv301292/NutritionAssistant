@@ -40,7 +40,8 @@ func (r *Repository) inTx(ctx context.Context, fn func(pgx.Tx) error) error {
 
 func mapTitleErr(err error) error {
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "recipes_user_title_key" {
+	if errors.As(err, &pg) && pg.Code == "23505" &&
+		(pg.ConstraintName == "recipes_user_title_key" || pg.ConstraintName == "foods_user_only_raw_key") {
 		return ErrTitleTaken
 	}
 	return err
@@ -59,7 +60,7 @@ func (r *Repository) Create(ctx context.Context, userID int, title, form string,
 			INSERT INTO foods (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity, source, owner_user_id, is_recipe)
 			VALUES ($1, NULL, 0, 0, 0, 0, 0, 0, $2, $3, 100, 'user', $4, true)
 			RETURNING id`, title, form, nutrition.UnitForForm(form), userID).Scan(&foodID); err != nil {
-			return err
+			return mapTitleErr(err)
 		}
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO recipes (user_id, title, form, food_id) VALUES ($1, $2, $3, $4) RETURNING id`,
@@ -96,7 +97,7 @@ func (r *Repository) Update(ctx context.Context, userID, id int, title, form str
 		}
 		if _, err := tx.Exec(ctx, `UPDATE foods SET name = $2, form = $3, unit = $4 WHERE id = $1`,
 			foodID, title, form, nutrition.UnitForForm(form)); err != nil {
-			return err
+			return mapTitleErr(err)
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM recipe_ingredients WHERE recipe_id = $1`, id); err != nil {
 			return err

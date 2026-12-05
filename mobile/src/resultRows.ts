@@ -22,7 +22,17 @@ export type ResultRow = {
 
 const r = (v: number) => Math.round(v);
 
-const hasServing = (food: Food) => (food.serving_size ?? 0) > 0;
+// A recipe's serving_size is its whole batch, not a label serving: its rows
+// show per 100 g/ml.
+const hasServing = (food: Food) => (food.serving_size ?? 0) > 0 && !food.is_recipe;
+
+// The portion the amount editor can count in: servings for a food with a
+// serving size, batches (fractions of the cooked batch) for a recipe.
+export function portionOf(food: Food): { name: 'serving' | 'batch'; size: number } | null {
+  const size = food.serving_size ?? 0;
+  if (!(size > 0)) return null;
+  return { name: food.is_recipe ? 'batch' : 'serving', size };
+}
 
 // Values shown on a food row: per serving when the food has a serving size
 // (what the label says), otherwise per 100 g/ml.

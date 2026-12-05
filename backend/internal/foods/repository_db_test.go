@@ -270,6 +270,7 @@ func TestDB_SearchExcludesRecipeFoodsWhenAsked(t *testing.T) {
 		RETURNING id`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
+	linkRecipe(t, r, 1, "Kirkland Chicken rice bowl", id)
 	if got, _ := r.SearchWithScore(ctx, 1, "chicken rice bowl", false); len(got) != 1 || got[0].Food.ID != id {
 		t.Errorf("meal search should find the recipe food, got %+v", got)
 	}
@@ -281,5 +282,47 @@ func TestDB_SearchExcludesRecipeFoodsWhenAsked(t *testing.T) {
 	}
 	if got, _ := r.SearchBranded(ctx, 1, "Kirkland", "chicken rice bowl", true); len(got) != 0 {
 		t.Errorf("branded ingredient search should skip recipe foods, got %+v", got)
+	}
+}
+
+func linkRecipe(t *testing.T, r *Repository, userID int, title string, foodID int) {
+	t.Helper()
+	if _, err := r.pool.Exec(context.Background(),
+		`INSERT INTO recipes (user_id, title, form, food_id) VALUES ($1, $2, 'solid', $3)`, userID, title, foodID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDB_SearchHidesOrphanedRecipeFoods(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	if _, err := r.pool.Exec(ctx, `TRUNCATE recipe_ingredients, recipes CASCADE`); err != nil {
+		t.Fatal(err)
+	}
+	var id int
+	if err := r.pool.QueryRow(ctx, `
+		INSERT INTO foods (name, brand, calories, protein, carbs, fat, fiber, sodium, form, unit, unit_quantity, source, owner_user_id, is_recipe)
+		VALUES ('Chicken rice bowl', NULL, 150, 0, 0, 0, 0, 0, 'solid', 'g', 100, 'user', 1, true)
+		RETURNING id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	linkRecipe(t, r, 1, "Chicken rice bowl", id)
+	if got, _ := r.SearchWithScore(ctx, 1, "chicken rice bowl", false); len(got) != 1 {
+		t.Fatalf("live recipe food should be found, got %+v", got)
+	}
+	if got, _ := r.SearchBranded(ctx, 1, "", "chicken rice bowl", false); len(got) != 1 {
+		t.Fatalf("live recipe food should be found by branded search, got %+v", got)
+	}
+	if _, err := r.pool.Exec(ctx, `DELETE FROM recipes WHERE food_id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.SearchWithScore(ctx, 1, "chicken rice bowl", false); len(got) != 0 {
+		t.Errorf("orphaned recipe food should be hidden, got %+v", got)
+	}
+	if got, _ := r.SearchBranded(ctx, 1, "", "chicken rice bowl", false); len(got) != 0 {
+		t.Errorf("orphaned recipe food should be hidden from branded search, got %+v", got)
+	}
+	if _, err := r.GetByID(ctx, id); err != nil {
+		t.Errorf("orphaned food must stay readable by id for past meals: %v", err)
 	}
 }

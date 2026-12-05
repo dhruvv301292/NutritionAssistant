@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
-import type { ResultRow } from '../resultRows';
+import { portionOf, type ResultRow } from '../resultRows';
 import EditorSheet, { editorStyles as s } from './EditorSheet';
 
-type Mode = 'basis' | 'servings';
+type Mode = 'basis' | 'portion';
 
-// Amount eaten for one row, in g/ml or in servings (when the food has a
-// serving size). Changes only this meal.
+// Amount eaten for one row, in g/ml or in servings (batches for a recipe) when the
+// food has a serving size. Changes only this meal.
 export default function QuantityEditorSheet({
   row,
   onClose,
@@ -20,7 +20,8 @@ export default function QuantityEditorSheet({
   // Extra controls under Done (the recipe sheet's cooking ratio link).
   footer?: ReactNode;
 }) {
-  const serving = row?.food?.serving_size;
+  const portion = row?.food ? portionOf(row.food) : null;
+  const serving = portion?.size;
   const [mode, setMode] = useState<Mode>('basis');
   const [text, setText] = useState('');
 
@@ -32,13 +33,13 @@ export default function QuantityEditorSheet({
 
   const value = parseFloat(text);
   const valid = value > 0;
-  const quantity = mode === 'servings' && serving ? value * serving : value;
+  const quantity = mode === 'portion' && serving ? value * serving : value;
   const unit = row?.unit ?? 'g';
 
   function switchMode(next: Mode) {
     if (next === mode || !serving) return;
     if (valid) {
-      const converted = next === 'servings' ? value / serving : value * serving;
+      const converted = next === 'portion' ? value / serving : value * serving;
       setText(String(Math.round(converted * 100) / 100));
     }
     setMode(next);
@@ -59,20 +60,20 @@ export default function QuantityEditorSheet({
             autoFocus
             accessibilityLabel="Amount"
           />
-          <Text style={s.unit}>{mode === 'servings' ? 'serv' : unit}</Text>
+          <Text style={s.unit}>{mode === 'portion' ? (portion?.name === 'batch' ? 'batch' : 'serv') : unit}</Text>
         </View>
       </View>
       {serving ? (
         <>
           <View style={s.segment}>
-            {(['basis', 'servings'] as Mode[]).map((m) => (
+            {(['basis', 'portion'] as Mode[]).map((m) => (
               <Pressable key={m} onPress={() => switchMode(m)} haptic="select" style={[s.segmentItem, mode === m && s.segmentItemActive]}>
-                <Text style={[s.segmentText, mode === m && s.segmentTextActive]}>{m === 'basis' ? unit : 'servings'}</Text>
+                <Text style={[s.segmentText, mode === m && s.segmentTextActive]}>{m === 'basis' ? unit : portion?.name === 'batch' ? 'batch' : 'servings'}</Text>
               </Pressable>
             ))}
           </View>
           <Text style={s.caption}>
-            1 serving = {Math.round(serving * 10) / 10} {unit}
+            1 {portion?.name} = {Math.round(serving * 10) / 10} {unit}
           </Text>
         </>
       ) : null}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { amountChipText, applyChanges, basisLabel, currentItems, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows.ts';
+import { amountChipText, applyChanges, basisLabel, currentItems, canLog, macroLine, mealTotal, portionOf, valuesChipText, type ResultRow } from '../resultRows.ts';
 import type { Food } from '../types/api.ts';
 
 const whey: Food = { id: 1, name: 'Whey Protein', calories: 400, protein: 80, carbs: 10, fat: 5, fiber: 1.4, sodium: 210,
@@ -193,4 +193,18 @@ test('a batch amount said for a recipe food is kept as said', () => {
   const recipe = { ...whey, is_recipe: true, serving_size: 990 } as Food;
   const rows = rowsFromItems([{ food_name: 'Chili', quantity: 495, unit: 'g', parsed_quantity: 0.5, parsed_unit: 'batch', matched_food: recipe } as any]);
   assert.equal(amountChipText(rows[0]), '½ batch · 495 g');
+});
+
+const batchRecipe = { ...whey, is_recipe: true, serving_size: 990 } as Food;
+
+test('recipe foods show values per 100 g, never per batch', () => {
+  assert.equal(basisLabel(batchRecipe), 'per 100g');
+  assert.equal(valuesChipText(batchRecipe), '400 kcal / 100g');
+  assert.deepEqual(macroLine(batchRecipe, []).map((m) => `${m.label} ${m.value}`), ['P 80', 'C 10', 'F 5']);
+});
+
+test('portionOf offers serving for foods, batch for recipes, nothing without a size', () => {
+  assert.deepEqual(portionOf(wheyScoop), { name: 'serving', size: 31 });
+  assert.deepEqual(portionOf(batchRecipe), { name: 'batch', size: 990 });
+  assert.equal(portionOf(whey), null);
 });

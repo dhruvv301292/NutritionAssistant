@@ -263,3 +263,28 @@ func TestDB_DeleteKeepsLinkedFood(t *testing.T) {
 		t.Errorf("ingredients left: %d", n)
 	}
 }
+
+// Before migration 2026-12-05-1 the old foods_user_only_raw_key is still live
+// and a recipe food clashing with a user-only food violates it.
+func TestDB_TitleClashingWithUserFoodIsTitleTaken(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `CREATE UNIQUE INDEX foods_user_only_raw_key ON foods (owner_user_id, brand, name) NULLS NOT DISTINCT
+		WHERE owner_user_id IS NOT NULL AND based_on_food_id IS NULL AND cooked_from_food_id IS NULL`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.pool.Exec(context.Background(), `DROP INDEX IF EXISTS foods_user_only_raw_key`) })
+	if _, err := f.foods.InsertUserOnly(ctx, 1, "Protein latte", nil, foods.Values{Form: nutrition.FormLiquid}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.r.Create(ctx, 1, "Protein latte", nutrition.FormLiquid, f.specRows(t)); !errors.Is(err, ErrTitleTaken) {
+		t.Errorf("create: err = %v, want ErrTitleTaken", err)
+	}
+	id, err := f.r.Create(ctx, 1, "Other", nutrition.FormLiquid, f.specRows(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.r.Update(ctx, 1, id, "Protein latte", nutrition.FormLiquid, f.specRows(t)); !errors.Is(err, ErrTitleTaken) {
+		t.Errorf("update: err = %v, want ErrTitleTaken", err)
+	}
+}

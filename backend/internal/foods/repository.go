@@ -90,12 +90,13 @@ type ScoredFood struct {
 // SearchWithScore is the brand-agnostic candidate search over foods visible
 // to userID: trigram similarity on name. At equal similarity the user's own
 // food ranks first. excludeRecipes leaves out recipe foods (recipe
-// ingredients cannot be recipes).
+// ingredients cannot be recipes). A recipe food whose recipe was deleted is
+// hidden (past meals still reference it by id).
 func (r *Repository) SearchWithScore(ctx context.Context, userID int, query string, excludeRecipes bool) ([]ScoredFood, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT `+foodColumns+`, similarity(f.name, $2)
 		FROM foods f
-		WHERE similarity(f.name, $2) > $3 AND f.cooked_from_food_id IS NULL AND NOT (f.is_recipe AND $4) AND `+visibleTo+`
+		WHERE similarity(f.name, $2) > $3 AND f.cooked_from_food_id IS NULL AND NOT (f.is_recipe AND $4) AND (NOT f.is_recipe OR EXISTS (SELECT 1 FROM recipes rc WHERE rc.food_id = f.id)) AND `+visibleTo+`
 		ORDER BY similarity(f.name, $2) DESC, (f.owner_user_id IS NOT NULL) DESC
 	`, userID, query, similarityThreshold, excludeRecipes)
 	if err != nil {
@@ -130,7 +131,7 @@ func (r *Repository) SearchBranded(ctx context.Context, userID int, brand, produ
 		       similarity(f.name, $5) AS name_sim
 		FROM foods f
 		WHERE similarity(coalesce(f.brand, '') || ' ' || f.name, $2) > $4 AND f.cooked_from_food_id IS NULL
-			AND NOT (f.is_recipe AND $6) AND `+visibleTo+`
+			AND NOT (f.is_recipe AND $6) AND (NOT f.is_recipe OR EXISTS (SELECT 1 FROM recipes rc WHERE rc.food_id = f.id)) AND `+visibleTo+`
 		ORDER BY combined_sim DESC, (f.owner_user_id IS NOT NULL) DESC
 		LIMIT 10
 	`, userID, combined, brand, similarityThreshold, productName, excludeRecipes)
