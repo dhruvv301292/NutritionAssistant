@@ -85,3 +85,9 @@ export function energyBalance(days: DayIntake[], burnedByDate: Record<string, nu
 export function dayBurnedText(kcal: number | undefined): string | null {
   return kcal && kcal > 0 ? `${Math.round(kcal).toLocaleString('en-US')} kcal burned` : null;
 }
+
+// What History's calories bar fills toward: the day's calories burned
+// (active + resting, from Health) when known, else the calorie goal.
+export function caloriesTarget(goal: number, burned: number | undefined): { target: number; fromBurned: boolean } {
+  return burned && burned > 0 ? { target: Math.round(burned), fromBurned: true } : { target: goal, fromBurned: false };
+}
