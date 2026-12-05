@@ -24,6 +24,7 @@ type Handler struct {
 	authSigner  *auth.Signer
 	googleAuds  []string
 	appleAuds   []string
+	recipes     recipeService
 }
 
 func NewHandler(food *foods.Service, meal *meals.Service, aiClient *ai.Client, goalsRepo *goals.Repository, usersRepo *users.Repository, authSigner *auth.Signer, googleAuds []string, appleAuds []string) *Handler {

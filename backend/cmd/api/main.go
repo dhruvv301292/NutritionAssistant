@@ -9,6 +9,7 @@ import (
 	"github.com/dhruvv301292/nutrichat/internal/foods"
 	"github.com/dhruvv301292/nutrichat/internal/goals"
 	"github.com/dhruvv301292/nutrichat/internal/meals"
+	"github.com/dhruvv301292/nutrichat/internal/recipes"
 	"github.com/dhruvv301292/nutrichat/internal/users"
 	"github.com/go-chi/chi/v5"
 	"github.com/joho/godotenv"
@@ -77,6 +78,10 @@ func main() {
 	matcher := meals.NewMatcher(foodService, aiClient)
 	mealService := meals.NewService(mealRepo, matcher, foodService, aiClient)
 
+	recipeRepo := recipes.NewRepository(pool)
+	foodService.SetRecipeSyncer(recipeRepo)
+	recipeService := recipes.NewService(recipeRepo, foodService, foodRepo, matcher, aiClient, aiClient)
+
 	goalsRepo := goals.NewRepository(pool)
 
 	usersRepo := users.NewRepository(pool)
@@ -98,6 +103,7 @@ func main() {
 	}
 
 	handler := api.NewHandler(foodService, mealService, aiClient, goalsRepo, usersRepo, authSigner, googleAuds, appleAuds)
+	handler.SetRecipes(recipeService)
 
 	r := chi.NewRouter()
 	r.Use(corsMiddleware)
@@ -120,6 +126,13 @@ func main() {
 		r.Get("/meals/first-day", handler.MealsFirstDay)
 		r.Put("/meals/{id}", handler.UpdateMeal)
 		r.Delete("/meals/{id}", handler.DeleteMeal)
+		r.Post("/recipes/label", handler.RecipeLabel)
+		r.Post("/recipes/draft", handler.RecipeDraft)
+		r.Post("/recipes", handler.CreateRecipe)
+		r.Get("/recipes", handler.ListRecipes)
+		r.Get("/recipes/{id}", handler.GetRecipe)
+		r.Put("/recipes/{id}", handler.UpdateRecipe)
+		r.Delete("/recipes/{id}", handler.DeleteRecipe)
 		r.Get("/summary/daily", handler.DailySummary)
 		r.Get("/goals", handler.GetGoals)
 		r.Put("/goals", handler.PutGoals)
