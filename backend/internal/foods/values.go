@@ -194,12 +194,30 @@ func (s *Service) CreateSharedFromUser(ctx context.Context, userID int, draft nu
 	}
 	draft.PieceSize = positiveOrNil(draft.PieceSize)
 	draft.ServingSize = positiveOrNil(draft.ServingSize)
-	saved, inserted, err := s.repo.InsertSharedFromUser(ctx, draft)
+	global, inserted, err := s.repo.InsertSharedFromUser(ctx, draft)
 	if err != nil || inserted || !userValues {
-		return saved, err
+		return global, err
 	}
-	return s.repo.UpsertCopy(ctx, userID, saved.ID, Values{
+	copied, err := s.repo.UpsertCopy(ctx, userID, global.ID, Values{
 		Form: draft.Form, ServingSize: draft.ServingSize, PieceSize: draft.PieceSize,
 		Per100: nutrition.Nutrition{Calories: draft.Calories, Protein: draft.Protein, Carbs: draft.Carbs,
 			Fat: draft.Fat, Fiber: draft.Fiber, Sodium: draft.Sodium}})
+	if err != nil {
+		return nutrition.Food{}, err
+	}
+	// As in SaveValues: the copy's cooked version follows it, and the user's
+	// recipes move from the global food to the copy (Repoint also resyncs
+	// recipes already on an existing copy).
+	if err := s.repo.SyncCookedVersion(ctx, userID, copied.ID); err != nil {
+		return nutrition.Food{}, err
+	}
+	if s.recipes != nil {
+		if err := s.recipes.Repoint(ctx, userID, global.ID, copied.ID); err != nil {
+			return nutrition.Food{}, err
+		}
+		if err := s.syncCookedVersionRecipes(ctx, userID, copied.ID); err != nil {
+			return nutrition.Food{}, err
+		}
+	}
+	return copied, nil
 }

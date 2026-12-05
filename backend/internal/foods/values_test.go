@@ -402,7 +402,7 @@ func TestCreateSharedFromUser_ExistingGlobalGetsPersonalCopyOfEdits(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(st.calls) != 2 || st.calls[1] != "UpsertCopy" || got.ID != 101 {
+	if len(st.calls) < 2 || st.calls[1] != "UpsertCopy" || got.ID != 101 {
 		t.Fatalf("calls %v food %+v, want the user's copy (global food unchanged)", st.calls, got)
 	}
 	if st.last.Per100.Calories != 140 {
@@ -416,5 +416,22 @@ func TestCreateSharedFromUser_RejectsMissingBrand(t *testing.T) {
 	d.Brand = nil
 	if _, err := s.CreateSharedFromUser(context.Background(), 1, d, true); !errors.Is(err, ErrInvalidValues) {
 		t.Errorf("err = %v, want ErrInvalidValues", err)
+	}
+}
+
+func TestCreateSharedFromUser_CopyRepointsAndSyncs(t *testing.T) {
+	s, st := newTestService(nil)
+	st.sharedExists = true
+	st.cooked = map[int]nutrition.Food{101: {ID: 61}}
+	sy := withSyncer(s)
+	if _, err := s.CreateSharedFromUser(context.Background(), 1, brandedDraft(), true); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(st.calls) != "[InsertSharedFromUser UpsertCopy SyncCookedVersion]" {
+		t.Errorf("store calls = %v, want the copy's cooked version synced", st.calls)
+	}
+	want := []string{"Repoint(1,100,101)", "SyncForFood(1,61)"}
+	if fmt.Sprint(sy.calls) != fmt.Sprint(want) {
+		t.Errorf("syncer calls = %v, want %v", sy.calls, want)
 	}
 }

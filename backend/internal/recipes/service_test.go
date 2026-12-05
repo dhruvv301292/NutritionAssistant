@@ -479,3 +479,24 @@ func TestDraft_BadLabelIndexIgnored(t *testing.T) {
 		t.Errorf("ingredients = %+v, want the looked-up chicken", got.Ingredients)
 	}
 }
+
+func TestDraft_LabelBrandFromPhotoElsePromptItem(t *testing.T) {
+	chicken := ingItem("ground chicken", 500, true)
+	chicken.Brand = brand("Kirkland")
+	whey := ingItem("whey", 30, false)
+	whey.Brand = brand("Kirkland")
+	i0, i1 := 0, 1
+	chicken.LabelIndex, whey.LabelIndex = &i0, &i1
+	photoBranded := DraftLabel{Label: "Optimum whey", Food: nutrition.Food{Name: "Whey", Brand: brand("Optimum Nutrition"), Form: nutrition.FormSolid, Calories: 380}}
+	h := newHarness(chicken, whey)
+	got, err := h.s.Draft(context.Background(), 1, DraftRequest{Text: "x", Labels: []DraftLabel{kirklandLabel(), photoBranded}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := got.Ingredients[0].Draft.Brand; b == nil || *b != "Kirkland" {
+		t.Errorf("unbranded photo: brand = %v, want the prompt's Kirkland", b)
+	}
+	if b := got.Ingredients[1].Draft.Brand; b == nil || *b != "Optimum Nutrition" {
+		t.Errorf("branded photo: brand = %v, want the photo's", b)
+	}
+}
