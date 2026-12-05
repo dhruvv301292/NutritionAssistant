@@ -25,10 +25,11 @@ type Handler struct {
 	googleAuds  []string
 	appleAuds   []string
 	recipes     recipeService
+	labels      labelReader // /recipes/label; defaults to aiClient
 }
 
 func NewHandler(food *foods.Service, meal *meals.Service, aiClient *ai.Client, goalsRepo *goals.Repository, usersRepo *users.Repository, authSigner *auth.Signer, googleAuds []string, appleAuds []string) *Handler {
-	return &Handler{
+	h := &Handler{
 		foodService: food,
 		mealService: meal,
 		aiClient:    aiClient,
@@ -38,6 +39,10 @@ func NewHandler(food *foods.Service, meal *meals.Service, aiClient *ai.Client, g
 		googleAuds:  googleAuds,
 		appleAuds:   appleAuds,
 	}
+	if aiClient != nil { // avoid a typed-nil interface
+		h.labels = aiClient
+	}
+	return h
 }
 
 type GoogleLoginRequest struct {

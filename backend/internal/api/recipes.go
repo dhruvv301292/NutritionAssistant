@@ -26,6 +26,11 @@ type recipeService interface {
 	Delete(ctx context.Context, userID, id int) error
 }
 
+// labelReader reads a nutrition label photo (ai.Client).
+type labelReader interface {
+	ReadLabel(ctx context.Context, image []byte, mediaType, amountText string) (nutrition.Label, error)
+}
+
 // SetRecipes wires the recipe service; the recipe routes need it.
 func (h *Handler) SetRecipes(s recipeService) { h.recipes = s }
 
@@ -77,6 +82,9 @@ func recipeRequest(w http.ResponseWriter, r *http.Request, dst any) (userID int,
 	return userID, true
 }
 
+// recipeIDParam reads the {id} path segment of /recipes/{id}.
+func recipeIDParam(r *http.Request) (int, bool) { return mealIDParam(r) }
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -108,7 +116,7 @@ func (h *Handler) RecipeLabel(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	label, err := h.aiClient.ReadLabel(r.Context(), img, req.MediaType, req.AmountText)
+	label, err := h.labels.ReadLabel(r.Context(), img, req.MediaType, req.AmountText)
 	if errors.Is(err, ai.ErrNoLabel) {
 		w.Header().Set("Content-Type", "application/json")
 		writeNoLabel(w)
@@ -119,8 +127,10 @@ func (h *Handler) RecipeLabel(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadGateway, "failed to read label")
 		return
 	}
+	// The synthetic "1 serving" amount may not convert; that error comes
+	// with a built food and is ignored. No food means the label is unusable.
 	food, _, err := nutrition.FromLabel(label)
-	if errors.Is(err, nutrition.ErrLabelNoBasisSize) {
+	if err != nil && food.Unit == "" {
 		w.Header().Set("Content-Type", "application/json")
 		writeNoLabel(w)
 		return
@@ -183,7 +193,7 @@ func (h *Handler) GetRecipe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id, ok := mealIDParam(r)
+	id, ok := recipeIDParam(r)
 	if !ok {
 		writeJSONError(w, http.StatusBadRequest, "invalid recipe id")
 		return
@@ -202,7 +212,7 @@ func (h *Handler) UpdateRecipe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id, ok := mealIDParam(r)
+	id, ok := recipeIDParam(r)
 	if !ok {
 		writeJSONError(w, http.StatusBadRequest, "invalid recipe id")
 		return
@@ -220,7 +230,7 @@ func (h *Handler) DeleteRecipe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id, ok := mealIDParam(r)
+	id, ok := recipeIDParam(r)
 	if !ok {
 		writeJSONError(w, http.StatusBadRequest, "invalid recipe id")
 		return

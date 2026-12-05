@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"github.com/dhruvv301292/nutrichat/internal/ai"
+	"github.com/dhruvv301292/nutrichat/internal/nutrition"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -133,5 +136,49 @@ func TestRecipes_DeleteAndList(t *testing.T) {
 	rec := doRecipe(h, tok, "GET", "/recipes", "")
 	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != "[]" {
 		t.Fatalf("list %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+type fakeLabels struct {
+	label nutrition.Label
+	err   error
+}
+
+func (f fakeLabels) ReadLabel(context.Context, []byte, string, string) (nutrition.Label, error) {
+	return f.label, f.err
+}
+
+func labelRequest(t *testing.T, lr labelReader) *httptest.ResponseRecorder {
+	t.Helper()
+	signer := auth.NewSigner("test-secret")
+	tok, _ := signer.IssueSession(1)
+	h := &Handler{labels: lr}
+	body := `{"image_base64":"` + base64.StdEncoding.EncodeToString([]byte{0xff, 0xd8, 0xff}) + `","media_type":"image/jpeg"}`
+	req := httptest.NewRequest("POST", "/recipes/label", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec := httptest.NewRecorder()
+	signer.RequireAuth(http.HandlerFunc(h.RecipeLabel)).ServeHTTP(rec, req)
+	return rec
+}
+
+func TestRecipeLabel_Happy(t *testing.T) {
+	// "serving" amount can't convert for a piece-basis label; still returns the food.
+	rec := labelRequest(t, fakeLabels{label: matchaLabel(1, "serving")})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Matcha") {
+		t.Fatalf("got %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRecipeLabel_Unusable(t *testing.T) {
+	l := matchaLabel(1, "serving")
+	l.BasisSize = fp(-1) // FromLabel fails with no food
+	for name, f := range map[string]fakeLabels{
+		"no basis size": {label: l},
+		"no label":      {err: ai.ErrNoLabel},
+	} {
+		rec := labelRequest(t, f)
+		if rec.Code != 422 || !strings.Contains(rec.Body.String(), "no_label") {
+			t.Errorf("%s: got %d %q", name, rec.Code, rec.Body.String())
+		}
 	}
 }
