@@ -7,7 +7,8 @@ import { colors, fonts } from '../theme';
 import type { RecipeRow } from '../recipeCard';
 
 // A recipe ingredient's cooking ratio (cooked ÷ raw weight), same bounds as
-// cooked versions. Changes only the card; "No change" clears it.
+// cooked versions. Changes only the card; "Clear" removes it (the weight
+// doesn't change).
 export default function RecipeRatioSheet({
   row,
   onClose,

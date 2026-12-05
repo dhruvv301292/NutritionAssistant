@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, Animated, Dimensions, Image, Keyboard, Modal, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Animated, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { haptics } from '../haptics';
 import { useDictation } from '../useDictation';
@@ -31,6 +31,7 @@ import MealCardSkeleton from './MealCardSkeleton';
 import CardTransition from './CardTransition';
 import LoggedCheck from './LoggedCheck';
 import { useKeyboardHeight } from '../useKeyboardHeight';
+import { useSheetDrag } from '../useSheetDrag';
 
 type Bottom = 'idle' | 'keyboard' | 'mic';
 
@@ -367,34 +368,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
   // Pull the sheet down by its top (grab handle, title, slot chips) to
   // close it. The scrolling messages/cards area isn't part of the drag.
-  const dragY = useRef(new Animated.Value(0)).current;
-  const closeRef = useRef(() => {});
-  closeRef.current = handleClose;
-  const sheetPan = useRef(
-    PanResponder.create({
-      // Claim touches that start on the handle or title right away (nothing
-      // else would, and iOS then never offers the later moves); buttons in
-      // the area still take their own taps first.
-      onStartShouldSetPanResponder: () => true,
-      // A downward pull that starts on a chip or the close button is taken
-      // over once it's clearly a drag.
-      onMoveShouldSetPanResponderCapture: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, g) => dragY.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 120 || g.vy > 0.8) {
-          Keyboard.dismiss();
-          Animated.timing(dragY, { toValue: Dimensions.get('window').height, duration: 200, useNativeDriver: true }).start(() => {
-            closeRef.current();
-            dragY.setValue(0);
-          });
-        } else {
-          Animated.spring(dragY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
-        }
-      },
-      onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start(),
-    })
-  ).current;
+  const { dragY, panHandlers: sheetPanHandlers } = useSheetDrag(handleClose);
 
   // The last meal is logged: the empty field asks for more instead.
   const afterLogged = meals.length > 0 && meals[meals.length - 1].saved && !pendingPhoto;
@@ -407,7 +381,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
       }}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
       <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]}>
-        <View {...sheetPan.panHandlers}>
+        <View {...sheetPanHandlers}>
         <View style={styles.grabberArea}>
           <View style={styles.grabber} />
         </View>

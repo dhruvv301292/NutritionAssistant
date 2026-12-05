@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Image, Keyboard, Modal, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pressable from './HapticPressable';
 import { haptics } from '../haptics';
 import { useDictation } from '../useDictation';
 import { useKeyboardHeight } from '../useKeyboardHeight';
+import { useSheetDrag } from '../useSheetDrag';
 import { deleteRecipe, draftRecipe, saveRecipe, updateRecipe } from '../api/client';
 import { colors, fonts, radius } from '../theme';
 import { recipeSaveRequest, type RecipeRow } from '../recipeCard';
@@ -267,29 +268,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   }
 
   // Pull the sheet down by its header to close it (as in Log a meal).
-  const dragY = useRef(new Animated.Value(0)).current;
-  const closeRef = useRef(() => {});
-  closeRef.current = handleClose;
-  const sheetPan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponderCapture: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, g) => dragY.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 120 || g.vy > 0.8) {
-          Keyboard.dismiss();
-          Animated.timing(dragY, { toValue: Dimensions.get('window').height, duration: 200, useNativeDriver: true }).start(() => {
-            closeRef.current();
-            dragY.setValue(0);
-          });
-        } else {
-          Animated.spring(dragY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
-        }
-      },
-      onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start(),
-    })
-  ).current;
+  const { dragY, panHandlers: sheetPanHandlers } = useSheetDrag(handleClose);
 
   // An ingredient that is the user's cooked version: its values come from
   // its raw label, edited there (as on the meal card).
@@ -305,7 +284,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
       <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]}>
-        <View {...sheetPan.panHandlers}>
+        <View {...sheetPanHandlers}>
           <View style={styles.grabberArea}>
             <View style={styles.grabber} />
           </View>
@@ -445,8 +424,10 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
             <Pressable
               onPress={() => {
                 const key = editingRow.key;
+                const session = sessionRef.current;
                 setEditing(null);
-                setTimeout(() => setEditing({ key, kind: 'ratio' }), SHEET_SWAP_MS);
+                // Dropped if the sheet was closed in the meantime.
+                setTimeout(() => session === sessionRef.current && setEditing({ key, kind: 'ratio' }), SHEET_SWAP_MS);
               }}
               accessibilityRole="button"
               style={styles.ratioLink}
