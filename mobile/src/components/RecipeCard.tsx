@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import Pressable from './HapticPressable';
 import { sourceLabel } from '../lookupSource';
 import { colors, fonts, radius } from '../theme';
@@ -52,20 +54,29 @@ export default function RecipeCard({
   const per100 = recipePer100(rows);
   const cooks = rows.some((r) => r.food && r.quantity > 0 && r.cookedYield !== null);
   const saveEnabled = canSaveRecipe(card.title, rows) && !busy && !saving;
+  const titleRef = useRef<TextInput>(null);
   const perLabel = form === 'liquid' ? 'Per 100 ml' : `Per 100 g${cooks ? ' cooked' : ''}`;
 
   return (
     <View style={styles.card}>
-      <TextInput
-        style={styles.title}
-        value={card.title}
-        onChangeText={onTitle}
-        placeholder="Recipe name"
-        placeholderTextColor={colors.textFaint}
-        accessibilityLabel="Recipe name"
-        keyboardAppearance="dark"
-        returnKeyType="done"
-      />
+      {/* The name reads as an editable field: a label, a field background
+          and a pencil that focuses it. */}
+      <Text style={styles.titleLabel}>Recipe name</Text>
+      <Pressable onPress={() => titleRef.current?.focus()} haptic={false} accessible={false} style={styles.titleField}>
+        <TextInput
+          ref={titleRef}
+          style={styles.title}
+          value={card.title}
+          onChangeText={onTitle}
+          placeholder="Name your recipe"
+          placeholderTextColor={colors.textFaint}
+          accessibilityLabel="Recipe name"
+          accessibilityHint="Edit the recipe's name"
+          keyboardAppearance="dark"
+          returnKeyType="done"
+        />
+        <Feather name="edit-2" size={16} color={colors.textMuted} />
+      </Pressable>
       <View style={styles.segment}>
         {(['solid', 'liquid'] as FoodForm[]).map((f) => (
           <Pressable
@@ -174,7 +185,18 @@ export default function RecipeCard({
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignSelf: 'stretch' },
-  title: { fontFamily: fonts.extraBold, fontSize: 24, letterSpacing: -0.4, color: colors.text, padding: 0, marginBottom: 10 },
+  titleLabel: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.textMuted, marginBottom: 6, marginLeft: 2 },
+  titleField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  title: { flex: 1, fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text, padding: 0 },
   segment: { flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, padding: 3, marginBottom: 6 },
   segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: radius.pill },
   segmentItemActive: { backgroundColor: colors.white },
