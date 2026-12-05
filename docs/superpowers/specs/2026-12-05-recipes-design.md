@@ -72,8 +72,15 @@ soup") with nutrition that accounts for those weight changes.
   `food_id` (FK foods), `quantity` (numeric > 0, in the food's own unit:
   g for solids, ml for liquids), `cooked_yield` (numeric, null = weight
   doesn't change; else within the existing 0.2–5.0 bounds), `position`
-  (display order).
+  (display order), plus `entered_quantity` / `entered_unit` (what the user
+  said: "2" / "count", "1" / "tbsp") so the card reads "2 eggs" on reopen.
+  *(builder-check call)*
 - Index on `recipe_ingredients(food_id)` for "recipes using this food".
+- `foods` gains `is_recipe boolean not null default false`, true only on
+  linked recipe foods. Recipe foods are excluded from
+  `foods_user_only_raw_key`, so a recipe titled "Protein latte" can coexist
+  with an older personal food of that name (search then offers both, via the
+  normal ambiguity flow). *(builder-check call)*
 - The `users` and `user_goals` tables are not touched.
 
 ### The linked food
@@ -86,11 +93,21 @@ soup") with nutrition that accounts for those weight changes.
 - Recomputed (write-time sync, like cooked versions) whenever the recipe is
   saved or edited, and whenever one of its ingredient foods' values change
   for this user (personal food edited, cooked raw label edited).
+- When the user later corrects a global ingredient and gets a personal copy
+  (`UpsertCopy`), their recipes using the global food are repointed to the
+  copy and resynced, so recipes and meals use the same numbers.
+  *(builder-check call)*
 - Past meals that used the recipe follow the new numbers, as meals already
   do for corrected foods (user chose this as the simpler option). Saving a
   changed dish as a new recipe keeps old numbers.
 - Excluded from the cooked-version path: "350g cooked chicken rice bowl"
   must not try to create a cooked version of a recipe food.
+- Its values can only change through the recipe: `SaveValues` rejects a
+  recipe food like it rejects a cooked version, and the app's macros chip
+  on a recipe row opens the recipe instead. *(builder-check call)*
+- Renaming the recipe renames the linked food.
+- Recipes cannot contain recipes in this version: recipe foods are filtered
+  out of ingredient matching. *(builder-check call)*
 
 ### Batch size and totals (Go)
 
@@ -98,6 +115,7 @@ soup") with nutrition that accounts for those weight changes.
   (the raw / as-sold amount).
 - Solid recipe: batch weight = Σ quantity × (cooked_yield or 1). Example:
   500 g chicken × 0.75 + 200 g dry rice × 3.0 + 15 g oil = 990 g.
+- ml ingredients in a solid recipe count 1 ml = 1 g. *(builder-check call)*
 - Liquid recipe: batch volume = Σ quantity × (cooked_yield or 1), treating
   solid ingredients' grams as ml (density ~1). Good enough for soups; a
   scoop of protein powder adds a little volume, which is accepted.
@@ -109,10 +127,16 @@ soup") with nutrition that accounts for those weight changes.
 - The AI recipe parse marks each ingredient `cooks: true|false` (raw meat,
   dry rice, dry pasta, dried beans/lentils, raw vegetables cooked down →
   true; oil, sauces, spices, milk, protein powder → false).
-- For `cooks: true`: ratio from the existing defaults table
+- An ingredient given as already cooked ("300g cooked rice") or matched to
+  the user's cooked version gets no ratio: its amount is already the cooked
+  weight. *(builder-check call)*
+- For `cooks: true`: the ratio of the user's own cooked version of that food
+  if they have one, else the existing defaults table
   (`DefaultCookedYield`: rice 3.0, ground chicken 0.75), else the existing
   AI yield estimator; outside 0.2–5.0 or on error → null (no change), and
-  the user can set it.
+  the user can set it. The recipe keeps its own copy of the ratio; later
+  changes to the cooked version don't flow into recipes.
+  *(builder-check call)*
 - Every ratio is editable on the card (✎, cooked ÷ raw, same editor and
   bounds as cooked versions); the user can also clear it to "no change".
 
@@ -146,6 +170,10 @@ USDA / AI lookups), then saved with these rules:
   `nutrition.ToBasis` (and the app's mirror `nutritionMath.toBasis`) treat
   `batch` like `serving` (× serving_size). The meal card shows
   "½ batch · 495 g".
+- `batch` is valid only on recipe foods; on any other food it is a unit
+  mismatch (the card's existing "set amount" path). `serving` on a recipe
+  food is also a mismatch, so "1 serving of chili" never silently logs the
+  whole batch. *(builder-check call)*
 
 ### Endpoints
 
@@ -173,7 +201,7 @@ USDA / AI lookups), then saved with these rules:
 - **Floating "Add recipe" button** on the Plan screen (bottom, above the tab
   bar, styled like the Today input buttons).
 - **Add recipe sheet:** modelled on Log a meal — text / voice / label photo
-  input, a skeleton while it works, then the recipe card.
+  input (a label photo adds one ingredient to the card), a skeleton while it works, then the recipe card.
 - **Recipe card:** title field (prefilled with the AI's suggestion);
   ingredient rows: name (+ brand), amount (editable, like the meal card),
   "500 g → 375 g cooked ×0.75 ✎" when it has a ratio (nothing extra when it
