@@ -4,7 +4,7 @@ import Pressable from '../components/HapticPressable';
 import { haptics } from '../haptics';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getGoals, putGoals } from '../api/client';
+import { getGoals, listRecipes, putGoals } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import BottomFade from '../components/BottomFade';
 import FadingHeader from '../components/FadingHeader';
@@ -13,7 +13,9 @@ import { CALORIES_MACRO, fmtNum, MACROS, type MacroStyle } from '../macros';
 import { readFitnessGoalInputs, healthAvailable } from '../fitnessData';
 import { fitnessCalorieGoal, fitnessGoalOptions } from '../fitnessGoal';
 import { colors, fonts, numberText, radius } from '../theme';
-import type { Goals, TrackedMacro } from '../types/api';
+import type { Goals, Recipe, TrackedMacro } from '../types/api';
+import RecipeSheet from '../components/RecipeSheet';
+import { recipeBatchLine, recipePer100Line } from '../recipeListText';
 import { useTabBarSpace } from '../tabBarSpace';
 import { GlassFill, glassAvailable } from '../components/Glass';
 
@@ -47,12 +49,26 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   // Custom amount being typed in the Fitness sheet (null = showing the options).
   const [customGoal, setCustomGoal] = useState<string | null>(null);
 
+  const [recipes, setRecipes] = useState<Recipe[] | null>(null);
+  const [recipesError, setRecipesError] = useState(false);
+  // The recipe sheet. The opened recipe is held here (not read from the list)
+  // so refetching the list can't reset the card mid-edit.
+  const [recipeSheet, setRecipeSheet] = useState<{ open: boolean; recipe?: Recipe }>({ open: false });
+
+  const loadRecipes = useCallback(() => {
+    setRecipesError(false);
+    listRecipes()
+      .then(setRecipes)
+      .catch(() => setRecipesError(true));
+  }, []);
+
   const load = useCallback(() => {
     setError(null);
     getGoals()
       .then(setGoals)
       .catch(() => setError('Could not load goals.'));
-  }, []);
+    loadRecipes();
+  }, [loadRecipes]);
 
   const flush = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -177,6 +193,21 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                 ))}
               </View>
 
+              <Text style={styles.sectionTitle}>Recipes</Text>
+              {recipesError && <Text style={styles.errorText}>Could not load recipes.</Text>}
+              {recipes && recipes.length === 0 && <Text style={styles.recipeEmpty}>No recipes yet. Add one you cook often.</Text>}
+              {recipes?.map((r) => (
+                <Pressable
+                  key={r.id}
+                  onPress={() => setRecipeSheet({ open: true, recipe: r })}
+                  accessibilityRole="button"
+                  style={styles.recipeRow}
+                >
+                  <Text style={styles.recipeTitle} numberOfLines={1}>{recipeBatchLine(r)}</Text>
+                  <Text style={styles.recipeSub} numberOfLines={1}>{recipePer100Line(r)}</Text>
+                </Pressable>
+              ))}
+
               {state.status === 'signedIn' && <Text style={styles.accountEmail}>{state.user.email}</Text>}
             </>
           )}
@@ -246,8 +277,32 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
         </Modal>
 
         <BottomFade height={30} even />
+        <View style={[styles.floating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
+          <Pressable
+            onPress={() => setRecipeSheet({ open: true })}
+            accessibilityRole="button"
+            accessibilityLabel="Add recipe"
+            style={[styles.addRecipe, !glassAvailable() && styles.addRecipeSolid]}
+          >
+            <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={radius.pill} />
+            <Feather name="plus" size={18} color={colors.text} />
+            <Text style={styles.addRecipeText}>Add recipe</Text>
+          </Pressable>
+        </View>
+
+        <RecipeSheet
+          visible={recipeSheet.open}
+          onClose={() => setRecipeSheet((s) => ({ ...s, open: false }))}
+          onSaved={() => {
+            setRecipeSheet((s) => ({ ...s, open: false }));
+            loadRecipes();
+          }}
+          recipe={recipeSheet.recipe}
+          trackedMacros={goals?.tracked_macros ?? []}
+        />
+
         <FadingHeader onHeight={setHeaderHeight}>
-          <ScreenHeader title="Goals" subtitle="Daily targets and limits" />
+          <ScreenHeader title="Plan" subtitle="Goals and recipes" />
         </FadingHeader>
       </View>
     </SafeAreaView>
@@ -378,6 +433,26 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 const styles = StyleSheet.create({
+  sectionTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.text, paddingTop: 26, paddingBottom: 10, paddingHorizontal: 4 },
+  recipeEmpty: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted, paddingHorizontal: 4 },
+  recipeRow: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 16, gap: 3, marginBottom: 8 },
+  recipeTitle: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
+  recipeSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  floating: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  addRecipe: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 22,
+    borderRadius: radius.pill,
+    shadowColor: '#000',
+    shadowOpacity: 0.7,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  addRecipeSolid: { backgroundColor: colors.surfaceRaised },
+  addRecipeText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
   importButton: {
     flexDirection: 'row',
     alignItems: 'center',

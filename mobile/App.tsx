@@ -28,7 +28,7 @@ import { colors, fonts } from './src/theme';
 const PAGES = [
   { key: 'History', icon: 'clock' as const, Screen: HistoryScreen },
   { key: 'Today', icon: 'home' as const, Screen: TodayScreen },
-  { key: 'Goals', icon: 'target' as const, Screen: GoalsScreen },
+  { key: 'Plan', icon: 'target' as const, Screen: GoalsScreen },
 ];
 const INITIAL_PAGE = 1; // Today
 
