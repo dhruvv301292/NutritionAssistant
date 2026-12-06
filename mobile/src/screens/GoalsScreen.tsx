@@ -406,35 +406,106 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
       {/* A switched-off goal shows only its name and switch. */}
       {on && (
         <View style={styles.stepperRow}>
-          <Pressable
+          <StepButton
+            symbol="−"
             onPress={onDec}
-            disabled={!on}
-            accessibilityRole="button"
             accessibilityLabel={`Decrease ${label.toLowerCase()}`}
-            hitSlop={4}
-            style={[styles.stepButton, { backgroundColor: minusBg }]}
-          >
-            <Text style={[styles.stepText, { color: minusFg }]}>−</Text>
-          </Pressable>
-          <View style={styles.valueWrap}>
-            <Text style={[styles.value, { color: fg }]} numberOfLines={1}>
-              {value}
-            </Text>
-          </View>
-          <Pressable
+            bg={minusBg}
+            fg={minusFg}
+          />
+          <RollingValue value={value} color={fg} />
+          <StepButton
+            symbol="+"
             onPress={onInc}
-            disabled={!on}
-            accessibilityRole="button"
             accessibilityLabel={`Increase ${label.toLowerCase()}`}
-            hitSlop={4}
-            style={[styles.stepButton, { backgroundColor: plusBg }]}
-          >
-            <Text style={[styles.stepText, { color: plusFg }]}>+</Text>
-          </Pressable>
+            bg={plusBg}
+            fg={plusFg}
+          />
         </View>
       )}
       {on && footer}
     </Animated.View>
+  );
+}
+
+// A − or + stepper button that squeezes in while pressed and springs back.
+function StepButton({
+  symbol,
+  onPress,
+  accessibilityLabel,
+  bg,
+  fg,
+}: {
+  symbol: string;
+  onPress: () => void;
+  accessibilityLabel: string;
+  bg: string;
+  fg: string;
+}) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const reduceMotion = useReduceMotion();
+  const to = (v: number, bounce: boolean) => {
+    if (reduceMotion) return;
+    Animated.spring(scale, { toValue: v, friction: bounce ? 3.5 : 8, tension: bounce ? 220 : 300, useNativeDriver: true }).start();
+  };
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => to(0.82, false)}
+      onPressOut={() => to(1, true)}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={4}
+    >
+      <Animated.View style={[styles.stepButton, { backgroundColor: bg, transform: [{ scale }] }]}>
+        <Text style={[styles.stepText, { color: fg }]}>{symbol}</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// The goal's number. A change rolls it: the old number slides out (up when
+// going up, down when going down) as the new one slides in from the other side.
+const ROLL = 18;
+function RollingValue({ value, color }: { value: number; color: string }) {
+  const reduceMotion = useReduceMotion();
+  const roll = useRef(new Animated.Value(1)).current; // 0 old shown, 1 new shown
+  const [previous, setPrevious] = useState<{ value: number; dir: 1 | -1 } | null>(null);
+  const last = useRef(value);
+  useEffect(() => {
+    if (last.current === value) return;
+    const dir = value > last.current ? 1 : -1;
+    const old = last.current;
+    last.current = value;
+    if (reduceMotion) return;
+    setPrevious({ value: old, dir });
+    roll.stopAnimation();
+    roll.setValue(0);
+    Animated.spring(roll, { toValue: 1, friction: 7, tension: 140, useNativeDriver: true }).start(({ finished }) => {
+      if (finished) setPrevious(null);
+    });
+  }, [value, roll, reduceMotion]);
+
+  const dir = previous?.dir ?? 1;
+  // styles.value nudges the digits down 2pt; keep that in the animation.
+  const move = (from: number, to: number) => roll.interpolate({ inputRange: [0, 1], outputRange: [from + 2, to + 2] });
+  return (
+    <View style={styles.valueWrap}>
+      {previous && (
+        <Animated.Text
+          style={[styles.value, styles.valueOld, { color, opacity: roll.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateY: move(0, -dir * ROLL) }] }]}
+          numberOfLines={1}
+        >
+          {previous.value}
+        </Animated.Text>
+      )}
+      <Animated.Text
+        style={[styles.value, { color, opacity: previous ? roll : 1, transform: [{ translateY: previous ? move(dir * ROLL, 0) : 2 }] }]}
+        numberOfLines={1}
+      >
+        {value}
+      </Animated.Text>
+    </View>
   );
 }
 
@@ -530,7 +601,8 @@ const styles = StyleSheet.create({
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
   stepButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontFamily: fonts.semiBold, fontSize: 22, lineHeight: 26 },
-  valueWrap: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', minWidth: 0 },
+  valueWrap: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', minWidth: 0, overflow: 'hidden' },
+  valueOld: { position: 'absolute' },
   // One fixed size for every tile. Sodium (4-digit goals) gets a
   // full-width tile so its number fits at this size. lineHeight ==
   // fontSize plus a small nudge (digits have no descenders) centres the
