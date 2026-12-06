@@ -322,7 +322,10 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={(w, h) => {
+            listProps.onContentSizeChange(w, h);
+            scrollRef.current?.scrollToEnd({ animated: true });
+          }}
         >
           {messages.map((m, i) =>
             m.kind === 'question' ? (

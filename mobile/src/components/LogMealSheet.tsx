@@ -486,7 +486,10 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={(w, h) => {
+            listProps.onContentSizeChange(w, h);
+            scrollRef.current?.scrollToEnd({ animated: true });
+          }}
         >
           {meals.map((meal, mi) => (
             <CardTransition

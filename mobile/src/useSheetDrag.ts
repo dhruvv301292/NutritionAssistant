@@ -5,6 +5,7 @@ import {
   Easing,
   Keyboard,
   PanResponder,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type PanResponderCallbacks,
@@ -99,6 +100,27 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
     })
   ).current;
 
+  // Whether the list's content fits in it. Then it doesn't scroll at all, so
+  // iOS never starts a native scroll and a pull anywhere on it drags the
+  // sheet (via bodyPanHandlers). Tracked from sizes, not scroll events: the
+  // list can jump back to the top without one (e.g. the keyboard closing).
+  const [fits, setFits] = useState(true);
+  const listHeight = useRef(0);
+  const contentHeight = useRef(0);
+  const refit = () => {
+    const f = contentHeight.current <= listHeight.current + 1;
+    if (f) atTop.current = true;
+    setFits(f);
+  };
+  const onLayout = (e: LayoutChangeEvent) => {
+    listHeight.current = e.nativeEvent.layout.height;
+    refit();
+  };
+  const onContentSizeChange = (_: number, h: number) => {
+    contentHeight.current = h;
+    refit();
+  };
+
   // The furthest the list was pulled past its top during this drag.
   const pulled = useRef(0);
   const onScrollBeginDrag = () => {
@@ -106,7 +128,7 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
   };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
-    atTop.current = y <= 0;
+    atTop.current = y <= 1;
     if (y < 0) pulled.current = Math.max(pulled.current, -y);
   };
   const onScrollEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -125,6 +147,15 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
     dismiss,
     panHandlers: header.panHandlers,
     bodyPanHandlers: body.panHandlers,
-    listProps: { onScroll, onScrollBeginDrag, onScrollEndDrag, scrollEventThrottle: 16, alwaysBounceVertical: false },
+    listProps: {
+      onScroll,
+      onScrollBeginDrag,
+      onScrollEndDrag,
+      onLayout,
+      onContentSizeChange,
+      scrollEnabled: !fits,
+      scrollEventThrottle: 16,
+      alwaysBounceVertical: false,
+    },
   };
 }
