@@ -29,11 +29,14 @@ export function GlassFill({
   tint,
   interactive,
   borderRadius,
+  clear,
 }: {
   fallback: ColorValue;
   tint?: ColorValue;
   interactive?: boolean;
   borderRadius: number;
+  // Apple's more see-through glass (the content behind shows more).
+  clear?: boolean;
 }) {
   const mod = glassModule();
   const shape: StyleProp<ViewStyle> = [StyleSheet.absoluteFill, { borderRadius }];
@@ -43,7 +46,7 @@ export function GlassFill({
     <GlassView
       pointerEvents="none"
       style={[shape, { overflow: 'hidden' }]}
-      glassEffectStyle="regular"
+      glassEffectStyle={clear ? 'clear' : 'regular'}
       colorScheme="dark"
       tintColor={tint}
       isInteractive={interactive}

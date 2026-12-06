@@ -5,7 +5,7 @@ import { ActivityIndicator, Animated, PanResponder, StyleSheet, Text, View } fro
 import Pressable from './src/components/HapticPressable';
 import { haptics } from './src/haptics';
 import PagerView from 'react-native-pager-view';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   useFonts,
   InterTight_400Regular,
@@ -29,9 +29,10 @@ import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { colors, fonts } from './src/theme';
 
 const PAGES = [
+  // Solid icons, like Apple Music's tab bar.
   { key: 'History', icon: 'clock' as const, Screen: HistoryScreen },
   { key: 'Today', icon: 'home' as const, Screen: TodayScreen },
-  { key: 'Plan', icon: 'target' as const, Screen: GoalsScreen },
+  { key: 'Plan', icon: 'bullseye-arrow' as const, Screen: GoalsScreen },
 ];
 const INITIAL_PAGE = 1; // Today
 
@@ -41,8 +42,11 @@ const TAB_GAP = 4;
 // kick that starts its wobble as the swipe lands.
 const SWIPE_STRETCH = 0.7;
 const LAND_KICK = 5;
-// A light wash so the selected tab's glass stands out from the bar's.
-const PILL_TINT = 'rgba(255,255,255,0.18)';
+// The bar is see-through glass; the selected tab's pill is a darker glass
+// on it (as in Apple Music).
+const BAR_FALLBACK = 'rgba(28,28,30,0.72)';
+const PILL_TINT = 'rgba(0,0,0,0.45)';
+const PILL_FALLBACK = 'rgba(0,0,0,0.5)';
 
 // The glass pill slides under the tabs, following the pager while swiping.
 // It can also be dragged along the bar: it lifts, follows the finger, and
@@ -173,7 +177,7 @@ function TabBar({
       onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
     >
       <View style={styles.tabBar} onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)} {...drag.panHandlers}>
-        <GlassFill fallback={colors.surface} borderRadius={999} />
+        <GlassFill fallback={BAR_FALLBACK} clear borderRadius={999} />
         {barWidth > 0 && (
           <Animated.View
             pointerEvents="none"
@@ -189,7 +193,7 @@ function TabBar({
               },
             ]}
           >
-            <GlassFill fallback={colors.surfaceRaised} tint={PILL_TINT} borderRadius={999} />
+            <GlassFill fallback={PILL_FALLBACK} tint={PILL_TINT} borderRadius={999} />
           </Animated.View>
         )}
         {PAGES.map((page, i) => {
@@ -204,7 +208,7 @@ function TabBar({
               accessibilityLabel={page.key}
               style={styles.tabItem}
             >
-              <Feather name={page.icon} size={21} color={color} />
+              <MaterialCommunityIcons name={page.icon} size={23} color={color} />
               <Text style={[styles.tabLabel, { color }]}>{page.key}</Text>
             </Pressable>
           );
