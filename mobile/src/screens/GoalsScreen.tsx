@@ -17,7 +17,7 @@ import type { Goals, Recipe, TrackedMacro } from '../types/api';
 import RecipeSheet from '../components/RecipeSheet';
 import { recipeBatchLine, recipePer100Line } from '../recipeListText';
 import { useTabBarSpace } from '../tabBarSpace';
-import { useFloatingAdd } from '../addMeal';
+import { useCollapseOnScroll, useFloatingAdd } from '../addMeal';
 import { GlassFill, glassAvailable } from '../components/Glass';
 
 type NumericGoalKey = 'calorie_goal' | 'protein_goal' | 'carb_goal' | 'fat_goal' | 'fiber_goal' | 'sodium_goal';
@@ -57,6 +57,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   const [recipeSheet, setRecipeSheet] = useState<{ open: boolean; recipe?: Recipe }>({ open: false });
   // The floating button (in App) reads "+ Add recipe" here.
   useFloatingAdd(focused, () => setRecipeSheet({ open: true }));
+  const onScroll = useCollapseOnScroll();
 
   const loadRecipes = useCallback(() => {
     setRecipesError(false);
@@ -145,7 +146,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 100 + tabBarSpace }]}>
+        <ScrollView style={{ flex: 1 }} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 100 + tabBarSpace }]}>
           {error && <Text style={styles.errorText}>{error}</Text>}
           {!goals && !error && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
 

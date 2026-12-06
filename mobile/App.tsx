@@ -164,8 +164,6 @@ const MEAL_LABEL = 'Add a meal';
 const RECIPE_LABEL = 'Add a recipe';
 const LABEL_MS = 2000;
 
-// The floating + shrinks to this scale while Today scrolls down.
-const ADD_COMPACT_SCALE = 52 / 68;
 
 function MainTabs() {
   const [activeIndex, setActiveIndex] = useState(INITIAL_PAGE);
@@ -181,7 +179,7 @@ function MainTabs() {
   // and Today and grows into "+ Add recipe" as Plan slides in.
   const reduceMotion = useReduceMotion();
   const addHandler = useRef<(() => void) | null>(null);
-  const addGrow = useRef(new Animated.Value(1)).current; // 1 big, 0 compact
+  const addCollapse = useRef(new Animated.Value(0)).current; // 0 button, 1 small + pill
   const addBigRef = useRef(true);
   const addControls = useMemo<AddMealControls>(
     () => ({
@@ -191,15 +189,15 @@ function MainTabs() {
       setBig: (big) => {
         if (addBigRef.current === big) return;
         addBigRef.current = big;
-        if (reduceMotion) addGrow.setValue(big ? 1 : 0);
-        else Animated.spring(addGrow, { toValue: big ? 1 : 0, friction: 9, tension: 120, useNativeDriver: true }).start();
+        if (reduceMotion) addCollapse.setValue(big ? 0 : 1);
+        else Animated.spring(addCollapse, { toValue: big ? 0 : 1, friction: 9, tension: 120, useNativeDriver: false }).start();
       },
     }),
-    [addGrow, reduceMotion]
+    [addCollapse, reduceMotion]
   );
-  // Back to full size when leaving Today.
+  // Back to the full button on every tab change.
   useEffect(() => {
-    if (activeIndex !== TODAY_PAGE) addControls.setBig(true);
+    addControls.setBig(true);
   }, [activeIndex, addControls]);
   // Crossing into or out of Plan, the + widens to say what it does now
   // ("Add a recipe" / "Add a meal") for LABEL_MS, then shrinks back.
@@ -279,20 +277,14 @@ function MainTabs() {
           ))}
         </PagerView>
         <View style={[styles.addFloating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
-          <Animated.View
-            style={{
-              transformOrigin: 'bottom',
-              transform: [{ scale: addGrow.interpolate({ inputRange: [0, 1], outputRange: [ADD_COMPACT_SCALE, 1] }) }],
-            }}
-          >
-            <FloatingAddButton
-              morph={addMorph}
-              label={addLabel}
-              labels={[MEAL_LABEL, RECIPE_LABEL]}
-              accessibilityLabel={activeIndex === PLAN_PAGE ? RECIPE_LABEL : MEAL_LABEL}
-              onPress={() => addHandler.current?.()}
-            />
-          </Animated.View>
+          <FloatingAddButton
+            morph={addMorph}
+            collapse={addCollapse}
+            label={addLabel}
+            labels={[MEAL_LABEL, RECIPE_LABEL]}
+            accessibilityLabel={activeIndex === PLAN_PAGE ? RECIPE_LABEL : MEAL_LABEL}
+            onPress={() => addHandler.current?.()}
+          />
         </View>
         <TabBar progress={progress} onSelect={selectPage} onHeight={setTabBarSpace} pagerDriven={pagerDriven} />
       </View>

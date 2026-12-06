@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Pressable from '../components/HapticPressable';
-import { useFloatingAdd, useFloatingAddControls } from '../addMeal';
+import { useCollapseOnScroll, useFloatingAdd } from '../addMeal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
 import ArcFade from '../components/ArcFade';
@@ -17,11 +17,6 @@ import { dateKey, formatDateLabel } from '../dateUtils';
 import type { DailySummary, Goals, Slot } from '../types/api';
 import { useTabBarSpace } from '../tabBarSpace';
 
-// The floating + (in App) shrinks while scrolling down the page; scrolling
-// back up (or reaching the top) grows it.
-// Ignore jitter smaller than this (points) when deciding the direction.
-const SCROLL_SLOP = 4;
-const TOP_ZONE = 24;
 
 export default function TodayScreen({ focused }: { focused: boolean }) {
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -36,25 +31,8 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   const [sheetSlot, setSheetSlot] = useState<Slot | undefined>(undefined);
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
 
-  const lastY = useRef(0);
-  const { setBig } = useFloatingAddControls();
-
-  function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    const y = contentOffset.y;
-    // At the bottom the bounce scrolls back up on its own: not the user
-    // scrolling up, so leave the buttons as they are.
-    const bottomY = contentSize.height - layoutMeasurement.height;
-    if (y > TOP_ZONE && y >= bottomY - TOP_ZONE) {
-      lastY.current = y;
-      return;
-    }
-    const dy = y - lastY.current;
-    if (y <= TOP_ZONE) setBig(true);
-    else if (dy > SCROLL_SLOP) setBig(false);
-    else if (dy < -SCROLL_SLOP) setBig(true);
-    if (Math.abs(dy) > SCROLL_SLOP || y <= TOP_ZONE) lastY.current = y;
-  }
+  // The floating + (in App) collapses while scrolling down.
+  const onScroll = useCollapseOnScroll();
 
   // Danger glows seen on the last load, to buzz when a log adds a new one.
   const dangerRef = useRef<string[] | null>(null);

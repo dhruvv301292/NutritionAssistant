@@ -5,25 +5,34 @@ import Pressable from './HapticPressable';
 import { GlassFill, glassAvailable } from './Glass';
 import { colors, fonts, radius } from '../theme';
 
-// Same height and + on every tab: a circle on History and Today, a pill
-// with the label on Plan.
-const SIZE = 68;
-const ICON = 30;
-const PILL_PAD = 22;
+// The round button at rest.
+const SIZE = 52;
+const ICON = 24;
+// Collapsed while scrolling down: a small pill with the +.
+const SMALL_HEIGHT = 32;
+const SMALL_WIDTH = 52;
+const SMALL_ICON = 18;
+// The label (when shown) sits beside the +.
+const PILL_PAD = 18;
 const LABEL_GAP = 8;
 
-// The one floating button shared by the tabs. `morph` runs 0 (round +) to
-// 1 (pill with `label`); App widens it briefly when the button's job changes.
-// `labels` are every label it may show, measured up front so the pill knows
-// its width the moment the label changes.
+type Value = Animated.AnimatedInterpolation<number> | Animated.Value;
+
+// The one floating button shared by the tabs.
+// `morph` runs 0 (just the +) to 1 (+ and `label`); App widens it briefly
+// when the button's job changes. `collapse` runs 0 (round button) to 1
+// (small + pill) and follows scrolling. `labels` are every label it may
+// show, measured up front so the pill knows its width as the label changes.
 export default function FloatingAddButton({
   morph,
+  collapse,
   label,
   labels,
   accessibilityLabel,
   onPress,
 }: {
-  morph: Animated.AnimatedInterpolation<number> | Animated.Value;
+  morph: Value;
+  collapse: Value;
   label: string;
   labels: string[];
   accessibilityLabel: string;
@@ -32,24 +41,26 @@ export default function FloatingAddButton({
   // Each label's natural width, measured off-screen once fonts are in.
   const [widths, setWidths] = useState<Record<string, number>>({});
   const labelWidth = widths[label] ?? 0;
-  const at = (from: number, to: number) => morph.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
-  const pillWidth = PILL_PAD + ICON + LABEL_GAP + labelWidth + PILL_PAD;
+  const by = (v: Value, from: number, to: number) => v.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
+  // The label adds its width plus the padding a circle doesn't need.
+  const labelExtra = PILL_PAD * 2 + ICON + LABEL_GAP + labelWidth - SIZE;
+  const width = Animated.add(by(collapse, SIZE, SMALL_WIDTH), by(morph, 0, labelExtra));
 
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
-      <Animated.View
-        style={[
-          styles.button,
-          !glassAvailable() && styles.dark,
-          { width: at(SIZE, pillWidth) },
-        ]}
-      >
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={8}>
+      <Animated.View style={[styles.button, !glassAvailable() && styles.dark, { width, height: by(collapse, SIZE, SMALL_HEIGHT) }]}>
         <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={radius.pill} />
-        <Feather name="plus" size={ICON} color={colors.text} />
+        <Animated.View style={{ transform: [{ scale: by(collapse, 1, SMALL_ICON / ICON) }] }}>
+          <Feather name="plus" size={ICON} color={colors.text} />
+        </Animated.View>
         <Animated.View
           style={[
             styles.labelClip,
-            { width: at(0, labelWidth), marginLeft: at(0, LABEL_GAP), opacity: morph.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: 'clamp' }) },
+            {
+              width: by(morph, 0, labelWidth),
+              marginLeft: by(morph, 0, LABEL_GAP),
+              opacity: morph.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+            },
           ]}
         >
           <Text style={[styles.label, { width: labelWidth }]} numberOfLines={1}>
@@ -82,7 +93,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: SIZE,
     borderRadius: radius.pill,
     shadowColor: '#000',
     shadowOpacity: 0.7,
@@ -92,6 +102,6 @@ const styles = StyleSheet.create({
   },
   dark: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   labelClip: { overflow: 'hidden' },
-  label: { fontFamily: fonts.semiBold, fontSize: 18, color: colors.text },
+  label: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, alignItems: 'flex-start' },
 });

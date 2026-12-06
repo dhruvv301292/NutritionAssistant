@@ -10,7 +10,7 @@ import Dashboard from '../components/Dashboard';
 import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import ArcFade from '../components/ArcFade';
-import { useFloatingAdd } from '../addMeal';
+import { useCollapseOnScroll, useFloatingAdd } from '../addMeal';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import WeekSummaryCard from '../components/WeekSummaryCard';
@@ -79,6 +79,7 @@ export default function HistoryScreen({
   const [addFor, setAddFor] = useState<{ date: string; slot?: Slot } | null>(null);
   // The floating + (in App) logs a meal to the selected day.
   useFloatingAdd(focused, () => setAddFor({ date: selectedDate }));
+  const onScroll = useCollapseOnScroll();
   const chevronTurn = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(chevronTurn, { toValue: mealsOpen ? 1 : 0, duration: 260, useNativeDriver: true }).start();
@@ -279,7 +280,7 @@ export default function HistoryScreen({
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
         <Animated.View style={{ flex: 1, opacity: contentDim, transform: [{ translateX: dragX }] }} {...pan.panHandlers}>
-          <ScrollView style={{ flex: 1 }} scrollEnabled={!dragging} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 100 + tabBarSpace }]}>
+          <ScrollView style={{ flex: 1 }} scrollEnabled={!dragging} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 100 + tabBarSpace }]}>
             {error && <Text style={styles.errorText}>{error}</Text>}
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
             {summary && goals && summary.meals.length === 0 && (
