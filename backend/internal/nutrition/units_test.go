@@ -193,7 +193,8 @@ func TestToBasis_CanOfADrinkUsesItsPieceSize(t *testing.T) {
 func recipeFood() Food {
 	f := solid()
 	f.IsRecipe = true
-	f.ServingSize = f64(990)
+	f.BatchSize = f64(990)
+	f.ServingSize = f64(100)
 	return f
 }
 
@@ -203,17 +204,26 @@ func TestToBasis_BatchOnRecipe(t *testing.T) {
 	}
 }
 
+func TestToBasis_BatchOnRecipeWithoutBatchSize(t *testing.T) {
+	f := recipeFood()
+	f.BatchSize = nil
+	if _, err := ToBasis(1, "batch", f); !errors.Is(err, ErrNoServingSize) {
+		t.Errorf("got %v, want ErrNoServingSize", err)
+	}
+}
+
 func TestToBasis_BatchOnNonRecipeIsMismatch(t *testing.T) {
 	f := solid()
 	f.ServingSize = f64(30)
+	f.BatchSize = f64(500)
 	if _, err := ToBasis(1, "batch", f); !errors.Is(err, ErrUnitMismatch) {
 		t.Errorf("got %v, want ErrUnitMismatch", err)
 	}
 }
 
-func TestToBasis_ServingOnRecipeIsMismatch(t *testing.T) {
-	if _, err := ToBasis(1, "serving", recipeFood()); !errors.Is(err, ErrUnitMismatch) {
-		t.Errorf("got %v, want ErrUnitMismatch", err)
+func TestToBasis_ServingOnRecipeUsesServingSize(t *testing.T) {
+	if got := mustBasis(t, 2, "serving", recipeFood()); !approx(got, 200) {
+		t.Errorf("2 servings = %v, want 200", got)
 	}
 }
 

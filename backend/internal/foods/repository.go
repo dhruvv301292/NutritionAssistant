@@ -50,7 +50,7 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 // foodColumns is the SELECT list every query scans with scanFood.
 const foodColumns = `f.id, f.name, f.brand, f.calories, f.protein, f.carbs, f.fat, f.fiber, f.sodium,
 	f.form, f.unit, f.unit_quantity, f.serving_size, f.piece_size, f.source, f.owner_user_id, f.based_on_food_id,
-	f.cooked_from_food_id, f.cooked_yield, f.is_recipe`
+	f.cooked_from_food_id, f.cooked_yield, f.is_recipe, f.batch_size`
 
 // visibleTo restricts foods f to what user $1 may log: shared foods plus
 // their own, hiding any shared food they have a personal copy of (the copy
@@ -62,7 +62,7 @@ const visibleTo = `(f.owner_user_id IS NULL OR f.owner_user_id = $1)
 func foodDest(f *nutrition.Food) []any {
 	return []any{&f.ID, &f.Name, &f.Brand, &f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber, &f.Sodium,
 		&f.Form, &f.Unit, &f.UnitQuantity, &f.ServingSize, &f.PieceSize, &f.Source, &f.OwnerUserID, &f.BasedOnFoodID,
-		&f.CookedFromFoodID, &f.CookedYield, &f.IsRecipe}
+		&f.CookedFromFoodID, &f.CookedYield, &f.IsRecipe, &f.BatchSize}
 }
 
 func collectFoods(rows pgx.Rows) ([]nutrition.Food, error) {

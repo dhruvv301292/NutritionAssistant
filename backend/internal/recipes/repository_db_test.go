@@ -77,7 +77,7 @@ func (f fixture) linked(t *testing.T, foodID int) nutrition.Food {
 func TestDB_CreateRecipeSyncsLinkedFood(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	id, err := f.r.Create(ctx, 1, "Chicken rice bowl", nutrition.FormSolid, f.specRows(t))
+	id, err := f.r.Create(ctx, 1, "Chicken rice bowl", nutrition.FormSolid, nil, f.specRows(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,8 +89,8 @@ func TestDB_CreateRecipeSyncsLinkedFood(t *testing.T) {
 	if !near(food.Calories, 156.6, 0.05) {
 		t.Errorf("linked calories = %v, want ~156.6", food.Calories)
 	}
-	if food.ServingSize == nil || *food.ServingSize != 990 {
-		t.Errorf("serving_size = %v, want 990", food.ServingSize)
+	if food.ServingSize == nil || *food.ServingSize != 100 || food.BatchSize == nil || *food.BatchSize != 990 {
+		t.Errorf("serving_size = %v, batch_size = %v; want 100 (solid default), 990", food.ServingSize, food.BatchSize)
 	}
 	if !food.IsRecipe || food.Source != "user" || food.Name != "Chicken rice bowl" || food.Unit != "g" ||
 		food.Brand != nil || food.OwnerUserID == nil || *food.OwnerUserID != 1 || food.UnitQuantity != 100 {
@@ -99,7 +99,7 @@ func TestDB_CreateRecipeSyncsLinkedFood(t *testing.T) {
 	if rec.BatchSize != 990 || !near(rec.Per100.Calories, food.Calories, 0.001) || len(rec.Ingredients) != 3 {
 		t.Errorf("recipe wrong: %+v", rec)
 	}
-	if _, err := f.r.Create(ctx, 1, "Empty", nutrition.FormSolid, nil); !errors.Is(err, ErrEmptyRecipe) {
+	if _, err := f.r.Create(ctx, 1, "Empty", nutrition.FormSolid, nil, nil); !errors.Is(err, ErrEmptyRecipe) {
 		t.Errorf("empty create: err = %v, want ErrEmptyRecipe", err)
 	}
 }
@@ -108,11 +108,11 @@ func TestDB_UpdateRecipeRenamesAndResyncs(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	rows := f.specRows(t)
-	id, _ := f.r.Create(ctx, 1, "Bowl", nutrition.FormSolid, rows)
+	id, _ := f.r.Create(ctx, 1, "Bowl", nutrition.FormSolid, nil, rows)
 	before, _ := f.r.Get(ctx, 1, id)
 
 	// Drop the oil, switch to liquid, rename.
-	if err := f.r.Update(ctx, 1, id, "Rice soup", nutrition.FormLiquid, rows[:2]); err != nil {
+	if err := f.r.Update(ctx, 1, id, "Rice soup", nutrition.FormLiquid, nil, rows[:2]); err != nil {
 		t.Fatal(err)
 	}
 	rec, err := f.r.Get(ctx, 1, id)
@@ -123,10 +123,12 @@ func TestDB_UpdateRecipeRenamesAndResyncs(t *testing.T) {
 	if rec.FoodID != before.FoodID || food.Name != "Rice soup" || food.Form != "liquid" || food.Unit != "ml" {
 		t.Errorf("linked food not renamed/switched: %+v", food)
 	}
-	if food.ServingSize == nil || *food.ServingSize != 975 || len(rec.Ingredients) != 2 {
-		t.Errorf("serving_size = %v, ingredients = %d; want 975, 2", food.ServingSize, len(rec.Ingredients))
+	if food.ServingSize == nil || *food.ServingSize != 975 || food.BatchSize == nil || *food.BatchSize != 975 ||
+		len(rec.Ingredients) != 2 || rec.ServingSize != 975 {
+		t.Errorf("serving_size = %v, batch_size = %v, recipe serving = %v, ingredients = %d; want 975 (liquid default = batch), 975, 975, 2",
+			food.ServingSize, food.BatchSize, rec.ServingSize, len(rec.Ingredients))
 	}
-	if err := f.r.Update(ctx, 1, id, "Rice soup", nutrition.FormLiquid, nil); !errors.Is(err, ErrEmptyRecipe) {
+	if err := f.r.Update(ctx, 1, id, "Rice soup", nutrition.FormLiquid, nil, nil); !errors.Is(err, ErrEmptyRecipe) {
 		t.Errorf("empty update: err = %v, want ErrEmptyRecipe", err)
 	}
 	if again, _ := f.r.Get(ctx, 1, id); len(again.Ingredients) != 2 {
@@ -138,11 +140,11 @@ func TestDB_RecipeOfOtherUserNotFound(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	rows := f.specRows(t)
-	id, _ := f.r.Create(ctx, 1, "Bowl", nutrition.FormSolid, rows)
+	id, _ := f.r.Create(ctx, 1, "Bowl", nutrition.FormSolid, nil, rows)
 	if _, err := f.r.Get(ctx, 2, id); !errors.Is(err, ErrNotFound) {
 		t.Errorf("Get: %v", err)
 	}
-	if err := f.r.Update(ctx, 2, id, "Mine now", nutrition.FormSolid, rows); !errors.Is(err, ErrNotFound) {
+	if err := f.r.Update(ctx, 2, id, "Mine now", nutrition.FormSolid, nil, rows); !errors.Is(err, ErrNotFound) {
 		t.Errorf("Update: %v", err)
 	}
 	if err := f.r.Delete(ctx, 2, id); !errors.Is(err, ErrNotFound) {
@@ -164,8 +166,8 @@ func TestDB_SyncForFoodOnlyTouchesThatUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	rice2 := f.shared(t, "Other rice", 100, nutrition.FormSolid)
-	id1, _ := f.r.Create(ctx, 1, "R1", nutrition.FormSolid, []IngredientRow{{FoodID: rice1.ID, Quantity: 100}})
-	id2, _ := f.r.Create(ctx, 2, "R2", nutrition.FormSolid, []IngredientRow{{FoodID: rice2.ID, Quantity: 100}})
+	id1, _ := f.r.Create(ctx, 1, "R1", nutrition.FormSolid, nil, []IngredientRow{{FoodID: rice1.ID, Quantity: 100}})
+	id2, _ := f.r.Create(ctx, 2, "R2", nutrition.FormSolid, nil, []IngredientRow{{FoodID: rice2.ID, Quantity: 100}})
 	r1, _ := f.r.Get(ctx, 1, id1)
 	r2, _ := f.r.Get(ctx, 2, id2)
 
@@ -196,8 +198,8 @@ func TestDB_RepointToCopy(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	rice := f.shared(t, "Rice", 100, nutrition.FormSolid)
-	id1, _ := f.r.Create(ctx, 1, "R1", nutrition.FormSolid, []IngredientRow{{FoodID: rice.ID, Quantity: 100}})
-	id2, _ := f.r.Create(ctx, 2, "R2", nutrition.FormSolid, []IngredientRow{{FoodID: rice.ID, Quantity: 100}})
+	id1, _ := f.r.Create(ctx, 1, "R1", nutrition.FormSolid, nil, []IngredientRow{{FoodID: rice.ID, Quantity: 100}})
+	id2, _ := f.r.Create(ctx, 2, "R2", nutrition.FormSolid, nil, []IngredientRow{{FoodID: rice.ID, Quantity: 100}})
 	cp, err := f.foods.UpsertCopy(ctx, 1, rice.ID, foods.Values{Form: nutrition.FormSolid, Per100: nutrition.Nutrition{Calories: 150}})
 	if err != nil {
 		t.Fatal(err)
@@ -219,21 +221,21 @@ func TestDB_DuplicateTitleCaseInsensitive(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	rows := f.specRows(t)
-	id, err := f.r.Create(ctx, 1, "Chili", nutrition.FormSolid, rows)
+	id, err := f.r.Create(ctx, 1, "Chili", nutrition.FormSolid, nil, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.r.Create(ctx, 1, "CHILI", nutrition.FormSolid, rows); !errors.Is(err, ErrTitleTaken) {
+	if _, err := f.r.Create(ctx, 1, "CHILI", nutrition.FormSolid, nil, rows); !errors.Is(err, ErrTitleTaken) {
 		t.Errorf("create dup: %v", err)
 	}
-	if _, err := f.r.Create(ctx, 2, "chili", nutrition.FormSolid, rows); err != nil {
+	if _, err := f.r.Create(ctx, 2, "chili", nutrition.FormSolid, nil, rows); err != nil {
 		t.Errorf("other user same title: %v", err)
 	}
-	id2, _ := f.r.Create(ctx, 1, "Stew", nutrition.FormSolid, rows)
-	if err := f.r.Update(ctx, 1, id2, "chili", nutrition.FormSolid, rows); !errors.Is(err, ErrTitleTaken) {
+	id2, _ := f.r.Create(ctx, 1, "Stew", nutrition.FormSolid, nil, rows)
+	if err := f.r.Update(ctx, 1, id2, "chili", nutrition.FormSolid, nil, rows); !errors.Is(err, ErrTitleTaken) {
 		t.Errorf("update dup: %v", err)
 	}
-	if err := f.r.Update(ctx, 1, id, "Chili", nutrition.FormSolid, rows); err != nil {
+	if err := f.r.Update(ctx, 1, id, "Chili", nutrition.FormSolid, nil, rows); err != nil {
 		t.Errorf("update to own title: %v", err)
 	}
 	var n int
@@ -246,7 +248,7 @@ func TestDB_DuplicateTitleCaseInsensitive(t *testing.T) {
 func TestDB_DeleteKeepsLinkedFood(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	id, _ := f.r.Create(ctx, 1, "Bowl", nutrition.FormSolid, f.specRows(t))
+	id, _ := f.r.Create(ctx, 1, "Bowl", nutrition.FormSolid, nil, f.specRows(t))
 	rec, _ := f.r.Get(ctx, 1, id)
 	if err := f.r.Delete(ctx, 1, id); err != nil {
 		t.Fatal(err)
@@ -277,14 +279,78 @@ func TestDB_TitleClashingWithUserFoodIsTitleTaken(t *testing.T) {
 	if _, err := f.foods.InsertUserOnly(ctx, 1, "Protein latte", nil, foods.Values{Form: nutrition.FormLiquid}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.r.Create(ctx, 1, "Protein latte", nutrition.FormLiquid, f.specRows(t)); !errors.Is(err, ErrTitleTaken) {
+	if _, err := f.r.Create(ctx, 1, "Protein latte", nutrition.FormLiquid, nil, f.specRows(t)); !errors.Is(err, ErrTitleTaken) {
 		t.Errorf("create: err = %v, want ErrTitleTaken", err)
 	}
-	id, err := f.r.Create(ctx, 1, "Other", nutrition.FormLiquid, f.specRows(t))
+	id, err := f.r.Create(ctx, 1, "Other", nutrition.FormLiquid, nil, f.specRows(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.r.Update(ctx, 1, id, "Protein latte", nutrition.FormLiquid, f.specRows(t)); !errors.Is(err, ErrTitleTaken) {
+	if err := f.r.Update(ctx, 1, id, "Protein latte", nutrition.FormLiquid, nil, f.specRows(t)); !errors.Is(err, ErrTitleTaken) {
 		t.Errorf("update: err = %v, want ErrTitleTaken", err)
+	}
+}
+
+func TestDB_RecipeServingSize(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	rows := f.specRows(t) // 990 g batch
+
+	check := func(name string, id int, wantServing, wantBatch float64) {
+		t.Helper()
+		rec, err := f.r.Get(ctx, 1, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		food := f.linked(t, rec.FoodID)
+		if rec.ServingSize != wantServing || rec.BatchSize != wantBatch {
+			t.Errorf("%s: recipe serving %v batch %v, want %v %v", name, rec.ServingSize, rec.BatchSize, wantServing, wantBatch)
+		}
+		if food.ServingSize == nil || *food.ServingSize != wantServing || food.BatchSize == nil || *food.BatchSize != wantBatch {
+			t.Errorf("%s: food serving %v batch %v, want %v %v", name, food.ServingSize, food.BatchSize, wantServing, wantBatch)
+		}
+	}
+
+	solid, err := f.r.Create(ctx, 1, "Solid default", nutrition.FormSolid, nil, rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("solid default", solid, 100, 990)
+
+	liquid, err := f.r.Create(ctx, 1, "Liquid default", nutrition.FormLiquid, nil, rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("liquid default", liquid, 990, 990)
+
+	explicit, err := f.r.Create(ctx, 1, "Explicit", nutrition.FormSolid, ptr(330), rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("explicit", explicit, 330, 990)
+
+	// The explicit serving survives a resync from an ingredient edit and is
+	// replaced (or cleared to the default) on update.
+	if err := f.r.SyncForFood(ctx, 1, rows[2].FoodID); err != nil {
+		t.Fatal(err)
+	}
+	check("explicit after resync", explicit, 330, 990)
+	if err := f.r.Update(ctx, 1, explicit, "Explicit", nutrition.FormLiquid, ptr(250), rows[:2]); err != nil {
+		t.Fatal(err)
+	}
+	check("explicit updated", explicit, 250, 975)
+	if err := f.r.Update(ctx, 1, explicit, "Explicit", nutrition.FormLiquid, nil, rows[:2]); err != nil {
+		t.Fatal(err)
+	}
+	check("cleared to default", explicit, 975, 975)
+
+	list, err := f.r.List(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rec := range list {
+		if rec.ID == solid && rec.ServingSize != 100 {
+			t.Errorf("List serving = %v, want 100", rec.ServingSize)
+		}
 	}
 }

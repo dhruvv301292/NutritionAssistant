@@ -56,7 +56,8 @@ func NormalizeUnit(unit string) string {
 // ToBasis converts a parsed quantity into the food's basis unit (g for
 // solids, ml for liquids). Weights (g, kg, oz, lb) fit solids; volumes (ml,
 // l, oz as fluid ounces, tsp, tbsp, cup) fit liquids; count needs PieceSize
-// serving needs ServingSize, and batch (recipes only) is a share of ServingSize.
+// serving needs ServingSize (a recipe's chosen serving), and batch (recipes
+// only) is a share of BatchSize.
 func ToBasis(quantity float64, unit string, food Food) (float64, error) {
 	switch unit {
 	case "count":
@@ -65,18 +66,14 @@ func ToBasis(quantity float64, unit string, food Food) (float64, error) {
 		}
 		return quantity * *food.PieceSize, nil
 	case "batch":
-		// A recipe's ServingSize is its whole cooked batch.
 		if !food.IsRecipe {
 			return 0, fmt.Errorf("%w: batch only fits a saved recipe", ErrUnitMismatch)
 		}
-		if food.ServingSize == nil {
+		if food.BatchSize == nil {
 			return 0, ErrNoServingSize
 		}
-		return quantity * *food.ServingSize, nil
+		return quantity * *food.BatchSize, nil
 	case "serving":
-		if food.IsRecipe {
-			return 0, fmt.Errorf("%w: a recipe is measured in batches, not servings", ErrUnitMismatch)
-		}
 		if food.ServingSize == nil {
 			return 0, ErrNoServingSize
 		}

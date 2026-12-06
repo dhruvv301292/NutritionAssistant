@@ -45,8 +45,8 @@ type (
 		SaveLabelFood(ctx context.Context, userID int, draft nutrition.Food) (nutrition.Food, error)
 	}
 	recipeStore interface {
-		Create(ctx context.Context, userID int, title, form string, rows []IngredientRow) (int, error)
-		Update(ctx context.Context, userID, id int, title, form string, rows []IngredientRow) error
+		Create(ctx context.Context, userID int, title, form string, servingSize *float64, rows []IngredientRow) (int, error)
+		Update(ctx context.Context, userID, id int, title, form string, servingSize *float64, rows []IngredientRow) error
 		Delete(ctx context.Context, userID, id int) error
 		Get(ctx context.Context, userID, id int) (Recipe, error)
 		List(ctx context.Context, userID int) ([]Recipe, error)
@@ -100,12 +100,14 @@ type DraftIngredient struct {
 }
 
 // DraftResponse is the follow-up question, or (Question empty) the card.
+// ServingSize is the default serving for the card's form and batch.
 type DraftResponse struct {
 	Question    string              `json:"question,omitempty"`
 	Title       string              `json:"title,omitempty"`
 	Form        string              `json:"form,omitempty"`
 	Ingredients []DraftIngredient   `json:"ingredients,omitempty"`
 	BatchSize   float64             `json:"batch_size"`
+	ServingSize float64             `json:"serving_size"`
 	Per100      nutrition.Nutrition `json:"per_100"`
 }
 
@@ -154,6 +156,7 @@ func (s *Service) Draft(ctx context.Context, userID int, req DraftRequest) (Draf
 
 	resp := DraftResponse{Title: parsed.Title, Form: parsed.Form, Ingredients: ings}
 	resp.Per100, resp.BatchSize = totals(ings)
+	resp.ServingSize = DefaultServingSize(resp.Form, resp.BatchSize)
 	return resp, nil
 }
 
@@ -315,9 +318,12 @@ type SaveIngredient struct {
 	EnteredUnit     *string         `json:"entered_unit"`
 }
 
+// SaveRequest is a recipe being saved. ServingSize (g or ml) is the user's
+// serving; nil means DefaultServingSize.
 type SaveRequest struct {
 	Title       string           `json:"title"`
 	Form        string           `json:"form"`
+	ServingSize *float64         `json:"serving_size"`
 	Ingredients []SaveIngredient `json:"ingredients"`
 }
 
@@ -328,15 +334,15 @@ func (s *Service) Save(ctx context.Context, userID int, req SaveRequest) (Recipe
 	if err != nil {
 		return Recipe{}, err
 	}
-	id, err := s.store.Create(ctx, userID, title, req.Form, rows)
+	id, err := s.store.Create(ctx, userID, title, req.Form, req.ServingSize, rows)
 	if err != nil {
 		return Recipe{}, err
 	}
 	return s.store.Get(ctx, userID, id)
 }
 
-// Replace is Save for an existing recipe: title, form and ingredients are
-// replaced. ErrNotFound if it is not userID's.
+// Replace is Save for an existing recipe: title, form, serving size and
+// ingredients are replaced. ErrNotFound if it is not userID's.
 func (s *Service) Replace(ctx context.Context, userID, id int, req SaveRequest) (Recipe, error) {
 	if _, err := s.store.Get(ctx, userID, id); err != nil {
 		return Recipe{}, err
@@ -345,7 +351,7 @@ func (s *Service) Replace(ctx context.Context, userID, id int, req SaveRequest) 
 	if err != nil {
 		return Recipe{}, err
 	}
-	if err := s.store.Update(ctx, userID, id, title, req.Form, rows); err != nil {
+	if err := s.store.Update(ctx, userID, id, title, req.Form, req.ServingSize, rows); err != nil {
 		return Recipe{}, err
 	}
 	return s.store.Get(ctx, userID, id)
@@ -373,6 +379,9 @@ func (s *Service) prepare(ctx context.Context, userID int, req SaveRequest) (str
 	}
 	if req.Form != nutrition.FormSolid && req.Form != nutrition.FormLiquid {
 		return "", nil, fmt.Errorf("%w: form must be solid or liquid", ErrInvalidRecipe)
+	}
+	if sz := req.ServingSize; sz != nil && (!(*sz > 0) || math.IsInf(*sz, 0) || *sz >= 1e7) {
+		return "", nil, fmt.Errorf("%w: serving size must be greater than 0", ErrInvalidRecipe)
 	}
 	if len(req.Ingredients) == 0 {
 		return "", nil, fmt.Errorf("%w: needs at least one ingredient", ErrInvalidRecipe)

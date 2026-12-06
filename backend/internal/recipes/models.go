@@ -17,7 +17,8 @@ var (
 
 // Recipe is a saved recipe with its ingredients and computed values. Per100
 // is per 100 g (solid) or 100 ml (liquid) of finished batch; BatchSize is
-// the batch weight or volume.
+// the batch weight or volume; ServingSize is the serving in effect (the
+// user's, else DefaultServingSize).
 type Recipe struct {
 	ID          int                 `json:"id"`
 	Title       string              `json:"title"`
@@ -25,7 +26,11 @@ type Recipe struct {
 	FoodID      int                 `json:"food_id"`
 	Ingredients []Ingredient        `json:"ingredients"`
 	BatchSize   float64             `json:"batch_size"`
+	ServingSize float64             `json:"serving_size"`
 	Per100      nutrition.Nutrition `json:"per_100"`
+
+	// chosenServing is recipes.serving_size (nil = default).
+	chosenServing *float64
 }
 
 // IngredientRow is one stored ingredient line.

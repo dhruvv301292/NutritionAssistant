@@ -21,11 +21,11 @@ func TestDB_SaveValuesCopyRepointsRecipes(t *testing.T) {
 	ctx := context.Background()
 	rice := f.shared(t, "Rice dry", 360, nutrition.FormSolid)
 	rows := []IngredientRow{{FoodID: rice.ID, Quantity: 200, CookedYield: ptr(3.0)}}
-	id1, err := f.r.Create(ctx, 1, "Rice", nutrition.FormSolid, rows)
+	id1, err := f.r.Create(ctx, 1, "Rice", nutrition.FormSolid, nil, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
-	id2, err := f.r.Create(ctx, 2, "Rice", nutrition.FormSolid, rows)
+	id2, err := f.r.Create(ctx, 2, "Rice", nutrition.FormSolid, nil, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestDB_SaveValuesOnOwnedIngredientResyncsRecipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := f.r.Create(ctx, 1, "Chicken", nutrition.FormSolid, []IngredientRow{{FoodID: own.ID, Quantity: 100}})
+	id, err := f.r.Create(ctx, 1, "Chicken", nutrition.FormSolid, nil, []IngredientRow{{FoodID: own.ID, Quantity: 100}})
 	if err != nil {
 		t.Fatal(err)
 	}

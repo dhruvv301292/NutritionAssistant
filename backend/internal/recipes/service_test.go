@@ -107,14 +107,15 @@ func (f *fakeFoods) SaveLabelFood(_ context.Context, userID int, d nutrition.Foo
 type fakeStore struct {
 	created []IngredientRow
 	title   string
+	serving *float64
 }
 
-func (s *fakeStore) Create(_ context.Context, _ int, title, _ string, rows []IngredientRow) (int, error) {
-	s.title, s.created = title, rows
+func (s *fakeStore) Create(_ context.Context, _ int, title, _ string, serving *float64, rows []IngredientRow) (int, error) {
+	s.title, s.serving, s.created = title, serving, rows
 	return 1, nil
 }
-func (s *fakeStore) Update(_ context.Context, _, _ int, title, _ string, rows []IngredientRow) error {
-	s.title, s.created = title, rows
+func (s *fakeStore) Update(_ context.Context, _, _ int, title, _ string, serving *float64, rows []IngredientRow) error {
+	s.title, s.serving, s.created = title, serving, rows
 	return nil
 }
 func (s *fakeStore) Delete(context.Context, int, int) error { return nil }
@@ -203,6 +204,18 @@ func TestDraft_SkipQuestionsBuildsCard(t *testing.T) {
 	// 500 x 0.75 + 15 = 390 g; (700 + 132.6) kcal / 390 g x 100.
 	if !close6(got.BatchSize, 390) || !close6(got.Per100.Calories, 832.6/390*100) {
 		t.Errorf("batch %v per100 kcal %v", got.BatchSize, got.Per100.Calories)
+	}
+	if got.ServingSize != 100 {
+		t.Errorf("default serving = %v, want 100 (solid)", got.ServingSize)
+	}
+}
+
+func TestDefaultServingSize(t *testing.T) {
+	if got := DefaultServingSize(nutrition.FormSolid, 990); got != 100 {
+		t.Errorf("solid = %v, want 100", got)
+	}
+	if got := DefaultServingSize(nutrition.FormLiquid, 450); got != 450 {
+		t.Errorf("liquid = %v, want batch 450", got)
 	}
 }
 
@@ -418,6 +431,26 @@ func TestSave_ExistingFoodUsedAsIs(t *testing.T) {
 	}
 }
 
+func TestSave_PassesServingSize(t *testing.T) {
+	h := newHarness()
+	h.foods.visible = map[int]nutrition.Food{11: solid(11, "Rice", 360)}
+	req := saveReq(SaveIngredient{FoodID: intp(11), Quantity: 185})
+	req.ServingSize = ptr(250)
+	if _, err := h.s.Save(context.Background(), 1, req); err != nil {
+		t.Fatal(err)
+	}
+	if h.store.serving == nil || *h.store.serving != 250 {
+		t.Errorf("serving = %v, want 250", h.store.serving)
+	}
+	req.ServingSize = nil
+	if _, err := h.s.Replace(context.Background(), 1, 1, req); err != nil {
+		t.Fatal(err)
+	}
+	if h.store.serving != nil {
+		t.Errorf("serving = %v, want nil (default)", *h.store.serving)
+	}
+}
+
 func TestSave_RejectsRecipeIngredient(t *testing.T) {
 	h := newHarness()
 	bowl := solid(40, "Chicken rice bowl", 150)
@@ -452,6 +485,9 @@ func TestSave_ValidatesInput(t *testing.T) {
 		"high ratio":    saveReq(SaveIngredient{Draft: &d, Quantity: 15, CookedYield: ptr(5.5)}),
 		"both":          saveReq(SaveIngredient{FoodID: intp(11), Draft: &d, Quantity: 15}),
 		"neither":       saveReq(SaveIngredient{Quantity: 15}),
+		"zero serving":  {Title: "x", Form: "solid", ServingSize: ptr(0), Ingredients: []SaveIngredient{ok}},
+		"neg serving":   {Title: "x", Form: "solid", ServingSize: ptr(-5), Ingredients: []SaveIngredient{ok}},
+		"inf serving":   {Title: "x", Form: "solid", ServingSize: ptr(math.Inf(1)), Ingredients: []SaveIngredient{ok}},
 	}
 	for name, req := range cases {
 		h := newHarness()

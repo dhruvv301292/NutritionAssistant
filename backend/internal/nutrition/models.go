@@ -35,6 +35,9 @@ type Food struct {
 	// IsRecipe marks a personal food whose values are computed from a
 	// recipe's ingredients.
 	IsRecipe bool `json:"is_recipe,omitempty"`
+	// BatchSize is a recipe food's whole batch (g or ml); nil otherwise.
+	// Its ServingSize is the recipe's serving.
+	BatchSize *float64 `json:"batch_size,omitempty"`
 	// Where a draft's values came from (debugging aid, not stored): the
 	// page URL an AI lookup read them from, LookupSourceLabel for a label
 	// photo, or nil for a pure AI estimate.

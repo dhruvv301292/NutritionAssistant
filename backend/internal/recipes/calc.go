@@ -65,3 +65,20 @@ func Per100(ings []Ingredient) (nutrition.Nutrition, float64, error) {
 		Fat: total.Fat * k, Fiber: total.Fiber * k, Sodium: total.Sodium * k,
 	}, size, nil
 }
+
+// DefaultServingSize is a recipe's serving when the user has not chosen
+// one: the whole batch for a drink, 100 g for a solid.
+func DefaultServingSize(form string, batchSize float64) float64 {
+	if form == nutrition.FormLiquid {
+		return batchSize
+	}
+	return 100
+}
+
+// effectiveServing is the chosen serving, else the default.
+func effectiveServing(form string, batchSize float64, chosen *float64) float64 {
+	if chosen != nil && *chosen > 0 {
+		return *chosen
+	}
+	return DefaultServingSize(form, batchSize)
+}
