@@ -68,10 +68,33 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
   const dismissRef = useRef(dismiss);
   dismissRef.current = dismiss;
 
+  // With the keyboard up, a pull down only puts the keyboard away; the
+  // sheet stays (pull again to close it).
+  const keyboardUp = useRef(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', () => (keyboardUp.current = true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => (keyboardUp.current = false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const keyboardGesture = useRef(false);
+
   const drag: PanResponderCallbacks = {
     onPanResponderTerminationRequest: () => false,
-    onPanResponderMove: (_, g) => dragY.setValue(Math.max(0, g.dy)),
+    onPanResponderGrant: () => {
+      keyboardGesture.current = keyboardUp.current;
+    },
+    onPanResponderMove: (_, g) => {
+      if (keyboardGesture.current) {
+        if (g.dy > 8 && keyboardUp.current) Keyboard.dismiss();
+        return;
+      }
+      dragY.setValue(Math.max(0, g.dy));
+    },
     onPanResponderRelease: (_, g) => {
+      if (keyboardGesture.current) return;
       if (g.dy > 120 || g.vy > 0.8) dismissRef.current();
       else Animated.spring(dragY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
     },
@@ -135,7 +158,10 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
     const { contentOffset, velocity } = e.nativeEvent;
     const pull = Math.max(pulled.current, -contentOffset.y);
     // velocity.y is negative for a downward flick.
-    if (pull > LIST_PULL_CLOSE || (contentOffset.y <= 0 && (velocity?.y ?? 0) < -LIST_FLICK)) dismiss();
+    if (pull > LIST_PULL_CLOSE || (contentOffset.y <= 0 && (velocity?.y ?? 0) < -LIST_FLICK)) {
+      if (keyboardUp.current) Keyboard.dismiss();
+      else dismiss();
+    }
   };
 
   const backdropOpacity = dragY.interpolate({ inputRange: [0, height], outputRange: [1, 0], extrapolate: 'clamp' });
