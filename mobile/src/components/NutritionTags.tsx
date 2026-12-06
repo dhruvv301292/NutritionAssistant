@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors } from '../theme';
 import { MACROS } from '../macros';
 import type { Nutrition, TrackedMacro } from '../types/api';
 
@@ -18,10 +18,11 @@ type Props = {
 };
 
 export default function NutritionTags({ nutrition, trackedMacros = ['protein', 'carbs', 'fat'], size = 'md', hideCalories }: Props) {
+  const colors = useColors();
   const sm = size === 'sm';
   return (
     <View style={[styles.row, sm && { gap: 5 }]}>
-      {!hideCalories && <Chip text={`${Math.round(nutrition.calories)} kcal`} bg={colors.white} fg={colors.ink} sm={sm} />}
+      {!hideCalories && <Chip text={`${Math.round(nutrition.calories)} kcal`} bg={colors.contrast} fg={colors.onContrast} sm={sm} />}
       {CHIP_ORDER.filter((k) => trackedMacros.includes(k)).map((k) => {
         const m = MACROS.find((d) => d.key === k)!;
         const v = nutrition[k];

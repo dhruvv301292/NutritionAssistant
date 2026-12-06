@@ -17,7 +17,7 @@ import WeekSummaryCard from '../components/WeekSummaryCard';
 import { dayBalance, energyBalance, weekDaysToCount, weekSummary, type DayIntake, type EnergyBalance, type WeekResult } from '../weekSummary';
 import { healthAvailable, readDailyBurned } from '../fitnessData';
 import type { CaloriesDef, MacroDef } from '../macros';
-import { colors, fonts, numberText, radius } from '../theme';
+import { fonts, numberText, radius, useColors, makeStyles } from '../theme';
 import { dateKey, daySwipe, historyLastDay, historyRange, pageOfWeek, shiftSelection, startOfWeek, weekAtPage, weekDates, weekRangeLabel } from '../dateUtils';
 import type { DailySummary, Goals, Slot } from '../types/api';
 import { useTabBarSpace } from '../tabBarSpace';
@@ -38,6 +38,8 @@ export default function HistoryScreen({
   // is locked on History, so this screen hands the gesture over).
   onSwipeToToday?: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [headerHeight, setHeaderHeight] = useState(0);
   const tabBarSpace = useTabBarSpace();
   // A meal card is being dragged between slots: no scrolling or day swipes.
@@ -380,7 +382,7 @@ export default function HistoryScreen({
                     // dates: no selected circle (today's red tab stays, to show
                     // how far into the week we are).
                     const lit = !!weekCard;
-                    const color = lit ? colors.ink : isSelected ? colors.ink : colors.text;
+                    const color = lit ? colors.onContrast : isSelected ? colors.onContrast : colors.text;
                     return (
                       <Pressable
                         key={key}
@@ -452,16 +454,16 @@ export default function HistoryScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.bg },
   weekStrip: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 10, overflow: 'hidden' },
   stripWrap: { marginHorizontal: 12, marginBottom: 10, zIndex: 1 },
-  weekStripOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: colors.white },
+  weekStripOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: colors.contrast },
   weekPager: { height: 58 },
   dateRow: { flexDirection: 'row', paddingHorizontal: 10, gap: 4 },
   dateChip: { flex: 1, alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 9, borderRadius: radius.pill },
   todayTab: { position: 'absolute', top: 0, width: 18, height: 4, borderRadius: 2, backgroundColor: colors.danger },
-  dateChipSelected: { backgroundColor: colors.white },
+  dateChipSelected: { backgroundColor: colors.contrast },
   weekday: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.44, opacity: 0.7 },
   dateNum: { fontFamily: fonts.bold, ...numberText(19) },
   // Room to scroll the last cards clear of the bottom fade.
@@ -484,4 +486,4 @@ const styles = StyleSheet.create({
   emptyTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
   emptySub: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint },
   errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, paddingHorizontal: 8 },
-});
+}));

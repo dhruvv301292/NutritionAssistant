@@ -2,7 +2,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { Feather } from '@expo/vector-icons';
 import { sourceLabel } from '../lookupSource';
-import { colors, fonts, numberText, radius } from '../theme';
+import { fonts, numberText, radius, useColors, makeStyles } from '../theme';
 import { RECIPE_VALUES_NOTICE, amountChipText, basisLabel, canLog, macroLine, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
 import { macroDef } from '../macros';
 import { cookedLine, isCookedVersion } from '../cooked';
@@ -42,6 +42,8 @@ export default function MealResultCard({
   onLog,
   onDiscard,
 }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const total = mealTotal(rows);
   const logEnabled = canLog(rows) && !saving;
 
@@ -147,13 +149,13 @@ export default function MealResultCard({
         accessibilityRole="button"
         style={[styles.logButton, !logEnabled && { opacity: 0.4 }]}
       >
-        {saving ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.logText}>Log to {slotLabel.toLowerCase()}</Text>}
+        {saving ? <ActivityIndicator color={colors.onContrast} /> : <Text style={styles.logText}>Log to {slotLabel.toLowerCase()}</Text>}
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignSelf: 'stretch' },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   discard: {
@@ -190,13 +192,13 @@ const styles = StyleSheet.create({
   cookedLine: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, marginTop: 6 },
   logButton: {
     marginTop: 12,
-    backgroundColor: colors.white,
+    backgroundColor: colors.contrast,
     borderRadius: radius.pill,
     paddingVertical: 13,
     alignItems: 'center',
   },
-  logText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
-});
+  logText: { fontFamily: fonts.bold, fontSize: 15, color: colors.onContrast },
+}));
 
 // Macro letters use the same colours as the dashboard tiles; the colours
 // that are too dark on the card use their lighter tile ring colour.

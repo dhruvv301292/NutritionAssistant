@@ -7,7 +7,7 @@ import { useDictation } from '../useDictation';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 import { useSheetDrag } from '../useSheetDrag';
 import { deleteRecipe, draftRecipe, saveRecipe, updateRecipe } from '../api/client';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { recipeSaveRequest, type RecipeRow } from '../recipeCard';
 import {
   afterReply,
@@ -63,6 +63,8 @@ const SHEET_SWAP_MS = 400;
 // Add / edit a recipe: describe it (type, dictate, label photos), answer at
 // most one follow-up question, then review and save the recipe card.
 export default function RecipeSheet({ visible, onClose, onSaved, recipe, trackedMacros }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const [bottom, setBottomState] = useState<Bottom>('idle');
@@ -420,7 +422,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
               accessibilityLabel="Describe the recipe"
               multiline
               scrollEnabled={false}
-              keyboardAppearance="dark"
+              keyboardAppearance={colors.scheme}
             />
           )}
           {bottom === 'mic' && (
@@ -519,7 +521,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   backdrop: { flex: 1, backgroundColor: colors.backdrop },
   grabberArea: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
   grabber: { width: 38, height: 5, borderRadius: 3, backgroundColor: colors.surfaceRaised },
@@ -561,4 +563,4 @@ const styles = StyleSheet.create({
   ratioLink: { alignItems: 'center', paddingVertical: 10 },
   ratioLinkText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.textMuted },
   bottom: { paddingHorizontal: 16, paddingTop: 10, alignItems: 'stretch' },
-});
+}));

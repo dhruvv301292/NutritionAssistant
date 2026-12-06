@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Keyboard, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, makeStyles } from '../theme';
 import { useKeyboardHeight } from '../useKeyboardHeight';
 import { SheetCloseButton } from './AccountButton';
 
@@ -24,6 +24,7 @@ export default function EditorSheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
   const { height } = useWindowDimensions();
@@ -59,7 +60,7 @@ export default function EditorSheet({
   );
 }
 
-export const editorStyles = StyleSheet.create({
+export const useEditorStyles = makeStyles((colors) => ({
   field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 5 },
   label: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
   input: {
@@ -78,16 +79,16 @@ export const editorStyles = StyleSheet.create({
   unit: { fontFamily: fonts.medium, fontSize: 14, color: colors.textMuted, minWidth: 28 },
   segment: { flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, padding: 3 },
   segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: radius.pill },
-  segmentItemActive: { backgroundColor: colors.white },
+  segmentItemActive: { backgroundColor: colors.contrast },
   segmentText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
-  segmentTextActive: { color: colors.ink },
+  segmentTextActive: { color: colors.onContrast },
   caption: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
-  primary: { marginTop: 8, backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 15, alignItems: 'center' },
-  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
+  primary: { marginTop: 8, backgroundColor: colors.contrast, borderRadius: radius.pill, paddingVertical: 15, alignItems: 'center' },
+  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onContrast },
   error: { fontFamily: fonts.regular, fontSize: 14, color: colors.danger },
-});
+}));
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.backdrop },
   sheet: {
     position: 'absolute',
@@ -102,4 +103,4 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
   subtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 2 },
   body: { paddingHorizontal: 20, gap: 10 },
-});
+}));

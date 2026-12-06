@@ -12,7 +12,7 @@ import ScreenHeader from '../components/ScreenHeader';
 import { CALORIES_MACRO, fmtNum, MACROS, type MacroStyle } from '../macros';
 import { readFitnessGoalInputs, healthAvailable } from '../fitnessData';
 import { fitnessCalorieGoal, fitnessGoalOptions } from '../fitnessGoal';
-import { colors, fonts, numberText, radius } from '../theme';
+import { fonts, numberText, radius, useColors, makeStyles } from '../theme';
 import type { Goals, Recipe, TrackedMacro } from '../types/api';
 import RecipeSheet from '../components/RecipeSheet';
 import { recipeServing } from '../recipeListText';
@@ -38,6 +38,8 @@ const STEP: Record<NumericGoalKey, number> = {
 const SAVE_DELAY_MS = 600;
 
 export default function GoalsScreen({ focused }: { focused: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [headerHeight, setHeaderHeight] = useState(0);
   const tabBarSpace = useTabBarSpace();
   const { state } = useAuth();
@@ -184,9 +186,9 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                         style={styles.importButton}
                       >
                         {importing ? (
-                          <ActivityIndicator color={colors.ink} size="small" />
+                          <ActivityIndicator color={colors.onContrast} size="small" />
                         ) : (
-                          <Feather name="activity" size={15} color={colors.ink} />
+                          <Feather name="activity" size={15} color={colors.onContrast} />
                         )}
                         <Text style={styles.importText}>Import from Fitness</Text>
                       </Pressable>
@@ -268,7 +270,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                       value={customGoal}
                       onChangeText={setCustomGoal}
                       keyboardType="number-pad"
-                      keyboardAppearance="dark"
+                      keyboardAppearance={colors.scheme}
                       autoFocus
                       selectTextOnFocus
                       accessibilityLabel="Custom calorie goal"
@@ -329,6 +331,8 @@ type GoalTileProps = {
 };
 
 function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = true, onToggle, onDec, onInc, footer }: GoalTileProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const on = enabled;
   // Enabled tiles are a dark shade of the macro's colour, with the full
   // colour on the outline and buttons and a lighter tint for text so it
@@ -336,17 +340,19 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
   const accent = s.chip;
   // Calories (the only goal without a toggle) stays a solid white tile.
   const solid = !onToggle;
-  const tileBg = solid ? colors.white : mix(accent, '#000000', 0.7);
-  const textColor = solid ? colors.ink : mix(accent, '#ffffff', 0.3);
+  // On the light theme the shade is a pale tint with darker text instead.
+  const light = colors.scheme === 'light';
+  const tileBg = solid ? colors.contrast : light ? mix(accent, '#ffffff', 0.82) : mix(accent, '#000000', 0.7);
+  const textColor = solid ? colors.onContrast : light ? mix(accent, '#000000', 0.45) : mix(accent, '#ffffff', 0.3);
   const fg = on ? textColor : colors.textFaint;
-  const sub = on ? (solid ? colors.inkMuted : withAlpha(textColor, 0.75)) : colors.textFaint;
+  const sub = on ? (solid ? colors.onContrastMuted : withAlpha(textColor, 0.75)) : colors.textFaint;
 
-  const trackBg = on ? accent : '#3a3a3c';
+  const trackBg = on ? accent : light ? '#d1d1d6' : '#3a3a3c';
   const knobBg = on ? tileBg : colors.textFaint;
-  const minusBg = on ? (solid ? 'rgba(0,0,0,0.1)' : withAlpha(accent, 0.2)) : colors.surfaceRaised;
-  const minusFg = on ? (solid ? colors.ink : accent) : colors.inkMuted;
-  const plusBg = on ? (solid ? colors.ink : accent) : colors.surfaceRaised;
-  const plusFg = on ? (solid ? colors.white : s.chipFg) : colors.inkMuted;
+  const minusBg = on ? (solid ? withAlpha(colors.onContrast, 0.12) : withAlpha(accent, 0.2)) : colors.surfaceRaised;
+  const minusFg = on ? (solid ? colors.onContrast : accent) : colors.onContrastMuted;
+  const plusBg = on ? (solid ? colors.onContrast : accent) : colors.surfaceRaised;
+  const plusFg = on ? (solid ? colors.contrast : s.chipFg) : colors.onContrastMuted;
   // A switched-off tile is plain Liquid Glass where available; switched-on
   // tiles stay solid.
   const offGlass = !on && glassAvailable();
@@ -430,6 +436,7 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
 
 // "392 kcal · 25P 40C 14F per serving", each macro letter in its colour.
 function RecipeServingLine({ recipe }: { recipe: Recipe }) {
+  const styles = useStyles();
   const { calories, macros } = recipeServing(recipe);
   return (
     <Text style={styles.recipeSub} numberOfLines={1}>
@@ -461,6 +468,7 @@ function StepButton({
   bg: string;
   fg: string;
 }) {
+  const styles = useStyles();
   const scale = useRef(new Animated.Value(1)).current;
   const reduceMotion = useReduceMotion();
   const to = (v: number, bounce: boolean) => {
@@ -487,6 +495,7 @@ function StepButton({
 // going up, down when going down) as the new one slides in from the other side.
 const ROLL = 18;
 function RollingValue({ value, color }: { value: number; color: string }) {
+  const styles = useStyles();
   const reduceMotion = useReduceMotion();
   const roll = useRef(new Animated.Value(1)).current; // 0 old shown, 1 new shown
   const [previous, setPrevious] = useState<{ value: number; dir: 1 | -1 } | null>(null);
@@ -540,7 +549,7 @@ function withAlpha(hex: string, alpha: number): string {
   return hex + Math.round(alpha * 255).toString(16).padStart(2, '0');
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   sectionTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.text, paddingTop: 26, paddingBottom: 10, paddingHorizontal: 4 },
   recipeEmpty: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted, paddingHorizontal: 4 },
   recipeRow: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 16, gap: 3, marginBottom: 8 },
@@ -556,9 +565,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.07)',
+    backgroundColor: colors.scheme === 'light' ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)',
   },
-  importText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.ink },
+  importText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.onContrast },
   offerBackdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: 24 },
   offerCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, gap: 12 },
   offerTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
@@ -585,9 +594,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: colors.text,
   },
-  customSave: { backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 20 },
-  offerUse: { backgroundColor: colors.white, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
-  offerUseText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
+  customSave: { backgroundColor: colors.contrast, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 20 },
+  offerUse: { backgroundColor: colors.contrast, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
+  offerUseText: { fontFamily: fonts.bold, fontSize: 15, color: colors.onContrast },
   offerCancel: { paddingVertical: 8, alignItems: 'center' },
   offerCancelText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.textMuted },
   container: { flex: 1, backgroundColor: colors.bg },
@@ -630,4 +639,4 @@ const styles = StyleSheet.create({
   value: { fontFamily: fonts.extraBold, ...numberText(30), lineHeight: 30, transform: [{ translateY: 2 }] },
   tileUnit: { fontFamily: fonts.semiBold, fontSize: 15, letterSpacing: 0 },
   accountEmail: { fontFamily: fonts.regular, fontSize: 13, color: colors.textFaint, paddingTop: 22, paddingBottom: 6, textAlign: 'center' },
-});
+}));

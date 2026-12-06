@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius } from '../theme';
+import { radius, useColors } from '../theme';
 import { cameraAvailable } from '../labelPhoto';
 import { GlassFill, glassAvailable } from './Glass';
 
@@ -29,6 +29,7 @@ export default function InputModeButtons({
   camera?: boolean;
   modes?: InputMode[];
 }) {
+  const colors = useColors();
   const showCamera = camera && cameraAvailable() && modes.includes('camera');
   const circle = { width: size, height: size, borderRadius: radius.pill };
   const icon = Math.round(size * 0.38);
@@ -42,7 +43,7 @@ export default function InputModeButtons({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Speak your meal"
-        style={[styles.button, !onGlass && styles.dark, circle]}
+        style={[styles.button, !onGlass && [styles.dark, { borderColor: colors.divider }], circle]}
       >
         <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
         <Feather name="mic" size={icon} color={colors.text} />
@@ -54,7 +55,7 @@ export default function InputModeButtons({
           disabled={disabled}
           accessibilityRole="button"
           accessibilityLabel="Photograph a nutrition label"
-          style={[styles.button, !onGlass && styles.dark, circle]}
+          style={[styles.button, !onGlass && [styles.dark, { borderColor: colors.divider }], circle]}
         >
           <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
           <Feather name="camera" size={icon} color={colors.text} />
@@ -66,7 +67,7 @@ export default function InputModeButtons({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Type your meal"
-        style={[styles.button, !onGlass && styles.dark, circle]}
+        style={[styles.button, !onGlass && [styles.dark, { borderColor: colors.divider }], circle]}
       >
         <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
         <MaterialCommunityIcons name="keyboard-outline" size={Math.round(icon * 1.15)} color={colors.text} />

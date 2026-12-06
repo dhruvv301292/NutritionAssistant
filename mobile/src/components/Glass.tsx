@@ -1,3 +1,4 @@
+import { useColors } from '../theme';
 import { StyleSheet, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
 
 // Apple's Liquid Glass (iOS 26+) through expo-glass-effect. The native module
@@ -38,6 +39,7 @@ export function GlassFill({
   // Apple's more see-through glass (the content behind shows more).
   clear?: boolean;
 }) {
+  const colors = useColors();
   const mod = glassModule();
   const shape: StyleProp<ViewStyle> = [StyleSheet.absoluteFill, { borderRadius }];
   if (!mod) return <View pointerEvents="none" style={[shape, { backgroundColor: fallback }]} />;
@@ -47,7 +49,7 @@ export function GlassFill({
       pointerEvents="none"
       style={[shape, { overflow: 'hidden' }]}
       glassEffectStyle={clear ? 'clear' : 'regular'}
-      colorScheme="dark"
+      colorScheme={colors.scheme}
       tintColor={tint}
       isInteractive={interactive}
     />

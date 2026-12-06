@@ -2,7 +2,7 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Pressable from './HapticPressable';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { GlassFill, glassAvailable } from './Glass';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
@@ -29,6 +29,7 @@ export function RecipeInputBar({
   onStopMic: () => void;
   onSend: () => void;
 }) {
+  const styles = useStyles();
   if (mode === 'mic') {
     return (
       <View style={styles.micRow}>
@@ -59,6 +60,8 @@ export function RecipeInputBar({
 }
 
 function SendButton({ onPress, enabled }: { onPress: () => void; enabled: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -67,8 +70,8 @@ function SendButton({ onPress, enabled }: { onPress: () => void; enabled: boolea
       accessibilityLabel="Send"
       style={[styles.sendButton, { opacity: enabled ? 1 : 0.35 }]}
     >
-      <GlassFill fallback={colors.white} interactive borderRadius={24} />
-      <Feather name="arrow-up" size={20} color={glassAvailable() ? colors.text : colors.ink} />
+      <GlassFill fallback={colors.contrast} interactive borderRadius={24} />
+      <Feather name="arrow-up" size={20} color={glassAvailable() ? colors.text : colors.onContrast} />
     </Pressable>
   );
 }
@@ -89,6 +92,8 @@ export function DeleteRecipeRow({
   onCancel: () => void;
   onDelete: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   if (!confirming) {
     return (
       <Pressable onPress={onAsk} disabled={busy} accessibilityRole="button" style={styles.deleteLink}>
@@ -104,14 +109,14 @@ export function DeleteRecipeRow({
           <Text style={[styles.pillText, { color: colors.text }]}>Cancel</Text>
         </Pressable>
         <Pressable onPress={onDelete} disabled={busy} accessibilityRole="button" style={[styles.pill, styles.pillDanger]}>
-          {deleting ? <ActivityIndicator color={colors.white} /> : <Text style={[styles.pillText, { color: colors.white }]}>Delete</Text>}
+          {deleting ? <ActivityIndicator color={colors.onDanger} /> : <Text style={[styles.pillText, { color: colors.onDanger }]}>Delete</Text>}
         </Pressable>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   idleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18 },
   sendRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   micRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
@@ -127,4 +132,4 @@ const styles = StyleSheet.create({
   pillGhost: { backgroundColor: colors.surfaceRaised },
   pillDanger: { backgroundColor: colors.danger },
   pillText: { fontFamily: fonts.bold, fontSize: 15 },
-});
+}));

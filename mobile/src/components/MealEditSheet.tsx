@@ -12,7 +12,7 @@ import { haptics } from '../haptics';
 import { fmtNum } from '../macros';
 import { allFoodsLoaded, moveBody, rowsFromMeal, withCorrectedFood } from '../mealDrag';
 import { RECIPE_VALUES_NOTICE, amountChipText, mealTotal, valuesChipText, type ResultRow } from '../resultRows';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import type { MealLog, TrackedMacro } from '../types/api';
 
 // Edit a logged meal: each food's amount (this meal only, saved with Save)
@@ -28,6 +28,8 @@ export default function MealEditSheet({
   // changed: something was saved (amounts or a food's macros); reload the day.
   onClose: (changed: boolean) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [rows, setRows] = useState<ResultRow[]>([]);
   const [editing, setEditing] = useState<{ key: string; kind: 'amount' | 'values' } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -143,7 +145,7 @@ export default function MealEditSheet({
           accessibilityRole="button"
           style={[styles.button, styles.primary, !complete && { opacity: 0.4 }]}
         >
-          {saving ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryText}>Save</Text>}
+          {saving ? <ActivityIndicator color={colors.onContrast} /> : <Text style={styles.primaryText}>Save</Text>}
         </Pressable>
       </View>
 
@@ -171,7 +173,7 @@ export default function MealEditSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 10 },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   mealTitle: { flex: 1, fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
@@ -188,6 +190,6 @@ const styles = StyleSheet.create({
   button: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: radius.pill },
   secondary: { backgroundColor: colors.surfaceRaised },
   secondaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
-  primary: { backgroundColor: colors.white },
-  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
-});
+  primary: { backgroundColor: colors.contrast },
+  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onContrast },
+}));

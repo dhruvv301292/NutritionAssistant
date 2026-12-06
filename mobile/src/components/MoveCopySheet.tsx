@@ -11,7 +11,7 @@ import { dateKey } from '../dateUtils';
 import { SLOT_LABEL } from '../slots';
 import { allFoodsLoaded, copyItems, copyLoggedAt, moveBody, rowsFromMeal } from '../mealDrag';
 import { amountChipText, mealTotal, type ResultRow } from '../resultRows';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import type { MealLog, Slot, TrackedMacro } from '../types/api';
 
 // Opens when a dragged meal is dropped on another slot: shows the meal with
@@ -32,6 +32,8 @@ export default function MoveCopySheet({
   onClose: () => void;
   onDone: () => void; // saved; reload the day
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [rows, setRows] = useState<ResultRow[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState<'move' | 'copy' | null>(null);
@@ -119,7 +121,7 @@ export default function MoveCopySheet({
           accessibilityRole="button"
           style={[styles.button, styles.primary, !complete && styles.off]}
         >
-          {saving === 'copy' ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryText}>Copy</Text>}
+          {saving === 'copy' ? <ActivityIndicator color={colors.onContrast} /> : <Text style={styles.primaryText}>Copy</Text>}
         </Pressable>
       </View>
       <Pressable onPress={onClose} disabled={!!saving} accessibilityRole="button" style={styles.cancel}>
@@ -138,7 +140,7 @@ export default function MoveCopySheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 10 },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   mealTitle: { flex: 1, fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
@@ -153,9 +155,9 @@ const styles = StyleSheet.create({
   button: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: radius.pill },
   secondary: { backgroundColor: colors.surfaceRaised },
   secondaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
-  primary: { backgroundColor: colors.white },
-  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
+  primary: { backgroundColor: colors.contrast },
+  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onContrast },
   off: { opacity: 0.4 },
   cancel: { alignItems: 'center', paddingVertical: 12 },
   cancelText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.textMuted },
-});
+}));

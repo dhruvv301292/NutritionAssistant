@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Pressable from './HapticPressable';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { packRows } from '../suggestions';
 import type { Suggestion } from '../types/api';
 
@@ -19,6 +19,8 @@ type Props = {
 // a row only when both fit. Each chip's natural width is measured off-screen
 // first, then the chips are packed into rows.
 export default function UsualChips({ items, isOn, locked, onToggle }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const [rowWidth, setRowWidth] = useState(0);
   const [widths, setWidths] = useState<Record<number, number>>({});
   const measured = rowWidth > 0 && items.every((s) => widths[s.food.id] != null);
@@ -48,7 +50,7 @@ export default function UsualChips({ items, isOn, locked, onToggle }: Props) {
         }
         style={[styles.chip, on && styles.chipOn, locked && !measure && { opacity: 0.5 }]}
       >
-        <Feather name={on ? 'check-square' : 'square'} size={15} color={on ? colors.ink : colors.textMuted} />
+        <Feather name={on ? 'check-square' : 'square'} size={15} color={on ? colors.onContrast : colors.textMuted} />
         <Text style={[styles.text, on && styles.textOn]}>{s.food.name}</Text>
       </Pressable>
     );
@@ -73,7 +75,7 @@ export default function UsualChips({ items, isOn, locked, onToggle }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   list: { gap: GAP },
   row: { flexDirection: 'row', gap: GAP },
   measure: { position: 'absolute', left: 0, top: 0, width: 10000, opacity: 0 },
@@ -88,7 +90,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
   },
-  chipOn: { backgroundColor: colors.white },
+  chipOn: { backgroundColor: colors.contrast },
   text: { flexShrink: 1, fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
-  textOn: { color: colors.ink },
-});
+  textOn: { color: colors.onContrast },
+}));

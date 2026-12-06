@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
-import EditorSheet, { editorStyles as s } from './EditorSheet';
+import EditorSheet, { useEditorStyles } from './EditorSheet';
 import { parseYield } from '../cooked';
-import { colors, fonts } from '../theme';
+import { fonts, useColors } from '../theme';
 import type { RecipeRow } from '../recipeCard';
 
 // A recipe ingredient's cooking ratio (cooked ÷ raw weight), same bounds as
@@ -18,6 +18,8 @@ export default function RecipeRatioSheet({
   onClose: () => void;
   onDone: (cookedYield: number | null) => void;
 }) {
+  const s = useEditorStyles();
+  const colors = useColors();
   const [text, setText] = useState('');
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function RecipeRatioSheet({
           value={text}
           onChangeText={setText}
           keyboardType="decimal-pad"
-          keyboardAppearance="dark"
+          keyboardAppearance={colors.scheme}
           selectTextOnFocus
           autoFocus
           accessibilityLabel="Cooking ratio"

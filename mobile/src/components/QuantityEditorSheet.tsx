@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { portionOf, type ResultRow } from '../resultRows';
-import EditorSheet, { editorStyles as s } from './EditorSheet';
+import EditorSheet, { useEditorStyles } from './EditorSheet';
+import { useColors } from '../theme';
 
 type Mode = 'basis' | 'portion';
 
@@ -20,6 +21,8 @@ export default function QuantityEditorSheet({
   // Extra controls under Done (the recipe sheet's cooking ratio link).
   footer?: ReactNode;
 }) {
+  const s = useEditorStyles();
+  const colors = useColors();
   const portion = row?.food ? portionOf(row.food) : null;
   const serving = portion?.size;
   const [mode, setMode] = useState<Mode>('basis');
@@ -55,7 +58,7 @@ export default function QuantityEditorSheet({
             value={text}
             onChangeText={setText}
             keyboardType="decimal-pad"
-            keyboardAppearance="dark"
+            keyboardAppearance={colors.scheme}
             selectTextOnFocus
             autoFocus
             accessibilityLabel="Amount"

@@ -6,9 +6,11 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../auth/AuthContext';
 import { useGoogleSignIn } from '../auth/googleSignIn';
 import { AntDesign } from '@expo/vector-icons';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 
 export default function LoginScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const { signInWithGoogleIdToken, signInWithAppleIdToken } = useAuth();
   const [request, response, promptAsync] = useGoogleSignIn();
   const [signingIn, setSigningIn] = useState(false);
@@ -100,7 +102,7 @@ export default function LoginScreen() {
 // Macro colours from the dashboard tiles, as a small brand mark.
 const MOSAIC = ['#ffffff', '#2563EB', '#34C759', '#FF9F0A', '#FFD60A', '#7B2FBE'];
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.bg },
   hero: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
   mosaic: { flexDirection: 'row', flexWrap: 'wrap', width: 3 * 30 + 2 * 6, gap: 6, marginBottom: 28 },
@@ -120,4 +122,4 @@ const styles = StyleSheet.create({
   },
   googleText: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   errorText: { fontFamily: fonts.regular, color: colors.danger, fontSize: 14, textAlign: 'center', marginTop: 4 },
-});
+}));

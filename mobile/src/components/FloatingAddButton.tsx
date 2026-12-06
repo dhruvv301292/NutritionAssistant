@@ -3,7 +3,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Pressable from './HapticPressable';
 import { GlassFill, glassAvailable } from './Glass';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { useReduceMotion } from '../useReduceMotion';
 
 // The round button at rest.
@@ -39,6 +39,8 @@ export default function FloatingAddButton({
   accessibilityLabel: string;
   onPress: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   // Each label's natural width, measured off-screen once fonts are in.
   const [widths, setWidths] = useState<Record<string, number>>({});
   const labelWidth = widths[label] ?? 0;
@@ -133,7 +135,7 @@ export default function FloatingAddButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   // Lifted look: a deep shadow below, and a faint light rim on the solid
   // fallback so it separates from the black background.
   button: {
@@ -147,9 +149,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 12,
   },
-  dark: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  dark: { borderWidth: 1, borderColor: colors.divider },
   labelClip: { overflow: 'hidden', justifyContent: 'center' },
   swapping: { position: 'absolute', left: 0 },
   label: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, alignItems: 'flex-start' },
-});
+}));

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { haptics } from '../haptics';
-import { colors, fonts } from '../theme';
+import { fonts, useColors, makeStyles } from '../theme';
 import { useReduceMotion } from '../useReduceMotion';
 
 const ICON = 17;
@@ -11,6 +11,8 @@ const ICON = 17;
 // while a soft ring ripples out behind it, then the words slide in. The
 // celebrate haptic is timed to the pop.
 export default function LoggedCheck({ label }: { label: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   const pop = useRef(new Animated.Value(0)).current;
   const ripple = useRef(new Animated.Value(0)).current;
   const words = useRef(new Animated.Value(0)).current;
@@ -67,9 +69,9 @@ export default function LoggedCheck({ label }: { label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 },
   iconBox: { width: ICON, height: ICON, alignItems: 'center', justifyContent: 'center' },
   ripple: { position: 'absolute', width: ICON, height: ICON, borderRadius: ICON / 2, backgroundColor: colors.accent2 },
   text: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.accent2 },
-});
+}));

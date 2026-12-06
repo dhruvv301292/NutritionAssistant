@@ -12,13 +12,15 @@ import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import { dangerKeys, newlyInDanger, type CaloriesDef, type MacroDef } from '../macros';
 import { haptics } from '../haptics';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { dateKey, formatDateLabel } from '../dateUtils';
 import type { DailySummary, Goals, Slot } from '../types/api';
 import { useTabBarSpace } from '../tabBarSpace';
 
 
 export default function TodayScreen({ focused }: { focused: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [headerHeight, setHeaderHeight] = useState(0);
   const tabBarSpace = useTabBarSpace();
   // A meal card is being dragged between slots: the page stops scrolling.
@@ -114,10 +116,10 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 12, paddingBottom: 100 },
   errorCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 4 },
   errorText: { fontFamily: fonts.semiBold, color: colors.text, fontSize: 15 },
   retryText: { fontFamily: fonts.regular, color: colors.textMuted, fontSize: 13 },
-});
+}));

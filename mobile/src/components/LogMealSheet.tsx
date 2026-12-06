@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { chatLabel, chatMeal, dailySummary, getSuggestions, NoLabelError, saveMeal } from '../api/client';
 import { isSuggested, loggedInSlot, toggleSuggestion } from '../suggestions';
 import { PhotoPermissionDenied, pickLabelPhoto } from '../labelPhoto';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { SLOT_LABEL, SLOT_ORDER, suggestedSlot } from '../slots';
 import { backdatedLoggedAt, dateKey, loggingForLabel } from '../dateUtils';
 import type { Candidate, Food, MealLog, Slot, Suggestion, SuggestionsResponse, TrackedMacro } from '../types/api';
@@ -63,6 +63,8 @@ const EMPTY_PROMPT_AFTER_LOG = 'Anything else?';
 const USUAL_SHOWN = 3;
 
 export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMacros, mode, forDate, forSlot }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const [meals, setMeals] = useState<MealDraft[]>([]);
@@ -565,7 +567,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                   hitSlop={10}
                   style={styles.thumbRemove}
                 >
-                  <Feather name="x" size={14} color={colors.ink} />
+                  <Feather name="x" size={14} color={colors.onContrast} />
                 </Pressable>
               </View>
               {bottom === 'idle' && (
@@ -599,7 +601,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
               accessibilityLabel="Describe what you ate"
               multiline
               scrollEnabled={false}
-              keyboardAppearance="dark"
+              keyboardAppearance={colors.scheme}
             />
           )}
           {bottom === 'mic' && (
@@ -650,8 +652,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
                 accessibilityLabel="Send"
                 style={[styles.sendButton, { opacity: canSendTyped ? 1 : 0.35 }]}
               >
-                <GlassFill fallback={colors.white} interactive borderRadius={24} />
-                <Feather name="arrow-up" size={20} color={glassAvailable() ? colors.text : colors.ink} />
+                <GlassFill fallback={colors.contrast} interactive borderRadius={24} />
+                <Feather name="arrow-up" size={20} color={glassAvailable() ? colors.text : colors.onContrast} />
               </Pressable>
             </View>
           )}
@@ -679,7 +681,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   backdrop: { flex: 1, backgroundColor: colors.backdrop },
   // Taller touch area around the small handle bar.
   grabberArea: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
@@ -715,9 +717,9 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.textFaint, marginHorizontal: 16, marginBottom: 12 },
   loggedKcal: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   slotChip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
-  slotChipActive: { backgroundColor: colors.white },
+  slotChipActive: { backgroundColor: colors.contrast },
   slotChipText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
-  slotChipTextActive: { color: colors.ink },
+  slotChipTextActive: { color: colors.onContrast },
   content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 16, gap: 18 },
   // The content fills the list so the tap area reaches the bottom.
   contentFill: { flexGrow: 1 },
@@ -737,7 +739,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: radius.pill,
-    backgroundColor: colors.white,
+    backgroundColor: colors.contrast,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -756,4 +758,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

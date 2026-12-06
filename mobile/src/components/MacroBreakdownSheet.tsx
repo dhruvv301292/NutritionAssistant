@@ -2,7 +2,7 @@ import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { formatTime } from '../dateUtils';
 import { fmtNum, type CaloriesDef, type MacroDef } from '../macros';
 import { SheetCloseButton } from './AccountButton';
@@ -42,6 +42,8 @@ function itemRows(meals: MealLog[], macroKey: MacroKey): ItemRow[] {
 }
 
 export default function MacroBreakdownSheet({ visible, onClose, macro, total, meals, balance }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const rows = itemRows(meals, macro.key);
   const unit = macro.unit.trim();
@@ -72,7 +74,7 @@ export default function MacroBreakdownSheet({ visible, onClose, macro, total, me
           >
             <View style={styles.balanceSide}>
               <View style={styles.runCircle}>
-                <MaterialCommunityIcons name="run" size={17} color={colors.ink} />
+                <MaterialCommunityIcons name="run" size={17} color={colors.onContrast} />
               </View>
               <Text style={styles.balanceValue}>{fmtNum(balance.burned)}</Text>
               <Text style={styles.balanceUnit}>kcal burned</Text>
@@ -112,7 +114,7 @@ function balanceText(b: DayBalance): string {
   return b.kind === 'balanced' ? 'Balanced' : `${fmtNum(b.difference)} kcal ${b.kind}`;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   backdrop: { flex: 1, backgroundColor: colors.backdrop },
   sheet: {
     position: 'absolute',
@@ -148,7 +150,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: radius.card,
     // Clearly darker than the meal rows below (darker than the sheet too).
-    backgroundColor: '#08080a',
+    backgroundColor: colors.scheme === 'light' ? '#e5e5ea' : '#08080a',
   },
   balanceSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   runCircle: {
@@ -181,4 +183,4 @@ const styles = StyleSheet.create({
   time: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textMuted, marginTop: 1 },
   amount: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill },
   amountText: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
-});
+}));

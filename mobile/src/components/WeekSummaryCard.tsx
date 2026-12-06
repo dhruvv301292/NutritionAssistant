@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { fmtNum } from '../macros';
 import type { EnergyBalance, WeekResult } from '../weekSummary';
 
@@ -20,6 +20,8 @@ export default function WeekSummaryCard({
   weekLabel: string;
   dailyGoal: number;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   // Contents pop down from under the strip as the hold triggers.
   const drop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -39,7 +41,7 @@ export default function WeekSummaryCard({
           },
         ]}
       >
-      {state === 'loading' && <ActivityIndicator color={colors.ink} />}
+      {state === 'loading' && <ActivityIndicator color={colors.onContrast} />}
       {state !== 'loading' && state.kind === 'message' && <Text style={styles.message}>{state.text}</Text>}
       {state !== 'loading' && state.kind === 'summary' && (
         <>
@@ -63,7 +65,7 @@ export default function WeekSummaryCard({
                 <Text
                   style={[
                     styles.balance,
-                    { color: balance.kind === 'deficit' ? colors.accent2 : balance.kind === 'surplus' ? colors.accent : colors.ink },
+                    { color: balance.kind === 'deficit' ? colors.accent2 : balance.kind === 'surplus' ? colors.accent : colors.onContrast },
                   ]}
                 >
                   {balance.kind === 'balanced'
@@ -105,14 +107,14 @@ export default function WeekSummaryCard({
 // How far the summary's contents drop in when it opens.
 const POP = 16;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   // White like the lit strip above it; squared top so the two read as one bar.
   panel: {
     position: 'absolute',
     top: '100%',
     left: 0,
     right: 0,
-    backgroundColor: colors.white,
+    backgroundColor: colors.contrast,
     borderBottomLeftRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
     paddingHorizontal: 18,
@@ -121,12 +123,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   content: { gap: 10 },
-  title: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink, paddingTop: 8 },
+  title: { fontFamily: fonts.bold, fontSize: 15, color: colors.onContrast, paddingTop: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  label: { fontFamily: fonts.medium, fontSize: 14, color: colors.inkMuted },
-  value: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
+  label: { fontFamily: fonts.medium, fontSize: 14, color: colors.onContrastMuted },
+  value: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.onContrast, fontVariant: ['tabular-nums'] },
   verdictLine: { justifyContent: 'flex-start', alignItems: 'center', gap: 8, marginTop: 2 },
   balance: { fontFamily: fonts.bold, fontSize: 15 },
-  verdict: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink },
-  message: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.ink, textAlign: 'center', paddingTop: 10 },
-});
+  verdict: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.onContrast },
+  message: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.onContrast, textAlign: 'center', paddingTop: 10 },
+}));

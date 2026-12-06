@@ -26,7 +26,8 @@ import FloatingAddButton from './src/components/FloatingAddButton';
 import { useReduceMotion } from './src/useReduceMotion';
 import { GlassFill } from './src/components/Glass';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
-import { colors, fonts } from './src/theme';
+import { fonts, useColors } from './src/theme';
+import { ThemeProvider } from './src/ThemeProvider';
 
 const PAGES = [
   // Solid icons, like Apple Music's tab bar.
@@ -48,9 +49,6 @@ const BAR_FLEX = 0.045;
 const TAP_GLIDE_MS = 360;
 // The bar is see-through glass; the selected tab's pill is a darker glass
 // on it (as in Apple Music).
-const BAR_FALLBACK = 'rgba(28,28,30,0.72)';
-const PILL_TINT = 'rgba(0,0,0,0.45)';
-const PILL_FALLBACK = 'rgba(0,0,0,0.5)';
 
 // The glass pill slides under the tabs, following the pager while swiping.
 // It can also be dragged along the bar: it lifts, follows the finger, and
@@ -69,6 +67,7 @@ function TabBar({
   // Off while the pill is dragged or settling, so pager events don't fight it.
   pagerDriven: { current: boolean };
 }) {
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
   const [highlighted, setHighlighted] = useState(INITIAL_PAGE);
@@ -202,7 +201,7 @@ function TabBar({
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
         {...drag.panHandlers}
       >
-        <GlassFill fallback={BAR_FALLBACK} clear borderRadius={999} />
+        <GlassFill fallback={colors.barFallback} clear borderRadius={999} />
         {barWidth > 0 && (
           <Animated.View
             pointerEvents="none"
@@ -218,7 +217,7 @@ function TabBar({
               },
             ]}
           >
-            <GlassFill fallback={PILL_FALLBACK} tint={PILL_TINT} borderRadius={999} />
+            <GlassFill fallback={colors.pillFallback} tint={colors.pillTint} borderRadius={999} />
           </Animated.View>
         )}
         {PAGES.map((page, i) => {
@@ -253,6 +252,7 @@ const LABEL_MS = 2000;
 
 
 function MainTabs() {
+  const colors = useColors();
   const [activeIndex, setActiveIndex] = useState(INITIAL_PAGE);
   const [tabBarSpace, setTabBarSpace] = useState(0);
   // Set while a meal card is dragged, so the pager doesn't swipe.
@@ -382,6 +382,7 @@ function MainTabs() {
 }
 
 function Root() {
+  const colors = useColors();
   const { state } = useAuth();
 
   if (state.status === 'loading') {
@@ -399,7 +400,13 @@ function Root() {
   return <MainTabs />;
 }
 
+function ThemedStatusBar() {
+  const colors = useColors();
+  return <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />;
+}
+
 export default function App() {
+  const colors = useColors();
   const [fontsLoaded] = useFonts({
     InterTight_400Regular,
     InterTight_500Medium,
@@ -414,10 +421,12 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <Root />
-      </AuthProvider>
-      <StatusBar style="light" />
+      <ThemeProvider>
+        <AuthProvider>
+          <Root />
+        </AuthProvider>
+        <ThemedStatusBar />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

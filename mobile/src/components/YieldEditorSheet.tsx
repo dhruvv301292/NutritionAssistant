@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import Pressable from './HapticPressable';
-import EditorSheet, { editorStyles as s } from './EditorSheet';
+import EditorSheet, { useEditorStyles } from './EditorSheet';
 import { setCookedYield } from '../api/client';
 import { parseYield } from '../cooked';
-import { colors } from '../theme';
+import { useColors } from '../theme';
 import type { Food } from '../types/api';
 
 // Cooked ratio of a cooked version (cooked weight ÷ raw weight). Saving
@@ -18,6 +18,8 @@ export default function YieldEditorSheet({
   onClose: () => void;
   onSaved: (food: Food) => void;
 }) {
+  const s = useEditorStyles();
+  const colors = useColors();
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export default function YieldEditorSheet({
           value={text}
           onChangeText={setText}
           keyboardType="decimal-pad"
-          keyboardAppearance="dark"
+          keyboardAppearance={colors.scheme}
           selectTextOnFocus
           autoFocus
           accessibilityLabel="Cooked ratio"
@@ -66,7 +68,7 @@ export default function YieldEditorSheet({
         accessibilityRole="button"
         style={[s.primary, value === null && { opacity: 0.4 }]}
       >
-        {saving ? <ActivityIndicator color={colors.ink} /> : <Text style={s.primaryText}>Save</Text>}
+        {saving ? <ActivityIndicator color={colors.onContrast} /> : <Text style={s.primaryText}>Save</Text>}
       </Pressable>
     </EditorSheet>
   );

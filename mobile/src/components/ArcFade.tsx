@@ -1,12 +1,13 @@
 import { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { colors } from '../theme';
+import { useColors } from '../theme';
 
 // Arched black fade behind the floating buttons on Today: an oval centred
 // on the bottom edge, darkest behind the buttons and fading out towards an
 // arc that runs from the bottom corners up over them.
 export default function ArcFade({ height }: { height: number }) {
+  const colors = useColors();
   const id = `arc${useId().replace(/:/g, '')}`;
   return (
     <View pointerEvents="none" style={[styles.wrap, { height }]}>

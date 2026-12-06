@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-nati
 import { Feather } from '@expo/vector-icons';
 import Pressable from './HapticPressable';
 import { sourceLabel } from '../lookupSource';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { foodPer100, scale } from '../nutritionMath';
 import { amountChipText, valuesChipText } from '../resultRows';
 import { brandedName, ratioText, recipeBatchSize, recipePer100, type RecipeRow } from '../recipeCard';
@@ -53,6 +53,8 @@ export default function RecipeCard({
   onPickCandidate,
   onSave,
 }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const { rows, form } = card;
   const size = recipeBatchSize(rows);
   const per100 = recipePer100(rows);
@@ -79,7 +81,7 @@ export default function RecipeCard({
           placeholderTextColor={colors.textFaint}
           accessibilityLabel="Recipe name"
           accessibilityHint="Edit the recipe's name"
-          keyboardAppearance="dark"
+          keyboardAppearance={colors.scheme}
           returnKeyType="done"
         />
         <Feather name="edit-2" size={16} color={colors.textMuted} />
@@ -181,7 +183,7 @@ export default function RecipeCard({
             value={servingText}
             onChangeText={onServing}
             keyboardType="decimal-pad"
-            keyboardAppearance="dark"
+            keyboardAppearance={colors.scheme}
             selectTextOnFocus
             accessibilityLabel={`Serving size in ${form === 'liquid' ? 'ml' : 'g'}`}
             accessibilityHint="How much one serving of this recipe is"
@@ -198,13 +200,13 @@ export default function RecipeCard({
         accessibilityRole="button"
         style={[styles.saveButton, !saveEnabled && { opacity: 0.4 }]}
       >
-        {saving ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.saveText}>{saveLabel}</Text>}
+        {saving ? <ActivityIndicator color={colors.onContrast} /> : <Text style={styles.saveText}>{saveLabel}</Text>}
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignSelf: 'stretch' },
   titleLabel: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.textMuted, marginBottom: 6, marginLeft: 2 },
   titleField: {
@@ -220,9 +222,9 @@ const styles = StyleSheet.create({
   title: { flex: 1, fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text, padding: 0 },
   segment: { flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, padding: 3, marginBottom: 6 },
   segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: radius.pill },
-  segmentItemActive: { backgroundColor: colors.white },
+  segmentItemActive: { backgroundColor: colors.contrast },
   segmentText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
-  segmentTextActive: { color: colors.ink },
+  segmentTextActive: { color: colors.onContrast },
   empty: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint, paddingVertical: 10 },
   row: {
     flexDirection: 'row',
@@ -265,10 +267,10 @@ const styles = StyleSheet.create({
   servingUnit: { fontFamily: fonts.medium, fontSize: 14, color: colors.textMuted },
   saveButton: {
     marginTop: 12,
-    backgroundColor: colors.white,
+    backgroundColor: colors.contrast,
     borderRadius: radius.pill,
     paddingVertical: 13,
     alignItems: 'center',
   },
-  saveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
-});
+  saveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.onContrast },
+}));

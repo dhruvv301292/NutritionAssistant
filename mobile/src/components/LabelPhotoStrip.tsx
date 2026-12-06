@@ -5,7 +5,7 @@ import Pressable from './HapticPressable';
 import { readRecipeLabel } from '../api/client';
 import { PhotoPermissionDenied, pickLabelPhoto, pickLabelPhotos } from '../labelPhoto';
 import { labelName, type LabelPhoto } from '../recipeLabels';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 
 const MAX_PHOTOS = 8;
 
@@ -114,6 +114,8 @@ export default function LabelPhotoStrip({
   onRemove: (id: number) => void;
   onRetake: (id: number) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   if (photos.length === 0) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.strip}>
@@ -123,7 +125,7 @@ export default function LabelPhotoStrip({
             <Image source={{ uri: p.uri }} style={styles.thumb} />
             {p.status === 'reading' && (
               <View style={styles.overlay}>
-                <ActivityIndicator color={colors.white} />
+                <ActivityIndicator color="#ffffff" />
               </View>
             )}
             {p.status === 'error' && (
@@ -139,7 +141,7 @@ export default function LabelPhotoStrip({
               hitSlop={10}
               style={styles.remove}
             >
-              <Feather name="x" size={14} color={colors.ink} />
+              <Feather name="x" size={14} color={colors.onContrast} />
             </Pressable>
           </View>
           {p.status === 'error' ? (
@@ -158,7 +160,7 @@ export default function LabelPhotoStrip({
               placeholder={p.status === 'reading' ? 'Reading…' : 'Name it'}
               placeholderTextColor={colors.textFaint}
               accessibilityLabel="Label photo name"
-              keyboardAppearance="dark"
+              keyboardAppearance={colors.scheme}
               multiline
               scrollEnabled={false}
             />
@@ -169,7 +171,7 @@ export default function LabelPhotoStrip({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   strip: { gap: 12, paddingVertical: 8, paddingRight: 8 },
   tile: { width: 116, gap: 6 },
   thumbWrap: { width: 72 },
@@ -192,7 +194,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: radius.pill,
-    backgroundColor: colors.white,
+    backgroundColor: colors.contrast,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -208,4 +210,4 @@ const styles = StyleSheet.create({
   labelBad: { borderWidth: 1, borderColor: colors.danger },
   error: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.danger },
   retake: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
-});
+}));

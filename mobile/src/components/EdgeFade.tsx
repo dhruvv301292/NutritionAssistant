@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { colors } from '../theme';
+import { useColors } from '../theme';
 
 // Black scrim that fades to transparent away from a screen edge, so content
 // scrolling underneath fades out instead of crowding what sits on top.
@@ -19,6 +19,7 @@ export default function EdgeFade({
   // staying mostly dark through the first half.
   even?: boolean;
 }) {
+  const colors = useColors();
   const id = `fade${useId().replace(/:/g, '')}`;
   const position = edge === 'top' ? { top: 0 } : { bottom: 0 };
   // Stops run from the edge (opaque) outwards (transparent).

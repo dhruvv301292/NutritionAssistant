@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
-import { colors, fonts, numberText, radius } from '../theme';
+import { fonts, numberText, radius, useColors, makeStyles } from '../theme';
 import { fmtNum, overLimitWarning, tileDanger, type MacroDef } from '../macros';
 import ProgressRing, { PathIcon, WarningIcon } from './ProgressRing';
 import LatticeTexture from './LatticeTexture';
@@ -17,6 +17,8 @@ type Props = {
 };
 
 export default function MacroTile({ macro, value, goal, fullWidth, onPress, now }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const s = macro.style;
   const left = goal - value;
   const subText =
@@ -53,13 +55,13 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress, now 
         <Text style={[styles.value, valueText.length > 3 && !fullWidth && styles.valueSmall, { color: s.fg }]} numberOfLines={1}>
           {valueText}
         </Text>
-        <ProgressRing size={58} radius={24} strokeWidth={4} pct={pct} color={s.ring} discColor={colors.white}>
+        <ProgressRing size={58} radius={24} strokeWidth={4} pct={pct} color={s.ring} discColor={colors.contrast}>
           {warn ? (
             <WarningIcon size={44} color={colors.danger} />
           ) : s.icon && (
             // Scale the stroke down for larger icons so every icon keeps the
             // same on-screen line weight (2.1 units at 22pt).
-            <PathIcon d={s.icon} size={s.iconSize ?? 22} color={colors.ink} strokeWidth={(2.1 * 22) / (s.iconSize ?? 22)} />
+            <PathIcon d={s.icon} size={s.iconSize ?? 22} color={colors.onContrast} strokeWidth={(2.1 * 22) / (s.iconSize ?? 22)} />
           )}
         </ProgressRing>
       </View>
@@ -68,7 +70,7 @@ export default function MacroTile({ macro, value, goal, fullWidth, onPress, now 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   tile: {
     borderRadius: radius.lg,
     paddingTop: 16,
@@ -97,4 +99,4 @@ const styles = StyleSheet.create({
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
   value: { flexShrink: 1, fontFamily: fonts.extraBold, ...numberText(38), lineHeight: 40 },
   valueSmall: { ...numberText(30), lineHeight: 34 },
-});
+}));

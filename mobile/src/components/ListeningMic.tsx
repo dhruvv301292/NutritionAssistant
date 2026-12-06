@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import { Feather } from '@expo/vector-icons';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 
 const SIZE = 60;
 
 // Orange mic shown while dictating. Two soft rings grow with the speech
 // volume (0–1) and settle when the user pauses. Tap to stop early.
 export default function ListeningMic({ volume, onPress }: { volume: number; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const level = useRef(new Animated.Value(0)).current;
   const breathe = useRef(new Animated.Value(0)).current;
 
@@ -45,7 +47,7 @@ export default function ListeningMic({ volume, onPress }: { volume: number; onPr
         <Animated.View style={[styles.ring, ring(0.9, 0.25)]} />
         <Animated.View style={[styles.ring, ring(0.45, 0.45)]} />
         <View style={styles.mic}>
-          <Feather name="mic" size={24} color={colors.ink} />
+          <Feather name="mic" size={24} color={colors.onContrast} />
         </View>
       </Pressable>
       <Text style={styles.caption}>Listening…</Text>
@@ -53,7 +55,7 @@ export default function ListeningMic({ volume, onPress }: { volume: number; onPr
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   wrap: { alignItems: 'center', gap: 14 },
   hit: { width: SIZE * 2, height: SIZE * 2, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: SIZE, height: SIZE, borderRadius: radius.pill, backgroundColor: colors.accent },
@@ -66,4 +68,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   caption: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted },
-});
+}));

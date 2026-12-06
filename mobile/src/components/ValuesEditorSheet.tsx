@@ -4,9 +4,9 @@ import Pressable from './HapticPressable';
 import { saveFoodValues } from '../api/client';
 import { foodPer100, per100ToPerServing, perServingToPer100 } from '../nutritionMath';
 import type { ResultRow } from '../resultRows';
-import { colors } from '../theme';
+import { useColors } from '../theme';
 import type { Food, FoodForm, Nutrition, TrackedMacro } from '../types/api';
-import EditorSheet, { editorStyles as s } from './EditorSheet';
+import EditorSheet, { useEditorStyles } from './EditorSheet';
 
 type Field = { key: keyof Nutrition; label: string };
 
@@ -40,6 +40,8 @@ export default function ValuesEditorSheet({
   onApply?: (food: Food) => void;
   subtitle?: string;
 }) {
+  const s = useEditorStyles();
+  const colors = useColors();
   const fields: Field[] = [
     ...ALWAYS,
     ...(trackedMacros.includes('fiber') ? [{ key: 'fiber', label: 'Fiber (g)' } as Field] : []),
@@ -137,7 +139,7 @@ export default function ValuesEditorSheet({
             value={serving}
             onChangeText={setServing}
             keyboardType="decimal-pad"
-            keyboardAppearance="dark"
+            keyboardAppearance={colors.scheme}
             selectTextOnFocus
             accessibilityLabel="Serving size"
           />
@@ -154,7 +156,7 @@ export default function ValuesEditorSheet({
               value={values[f.key] ?? ''}
               onChangeText={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))}
               keyboardType="decimal-pad"
-              keyboardAppearance="dark"
+              keyboardAppearance={colors.scheme}
               selectTextOnFocus
               accessibilityLabel={`${f.label} per serving`}
             />
@@ -171,7 +173,7 @@ export default function ValuesEditorSheet({
       {error && <Text style={s.error}>{error}</Text>}
 
       <Pressable onPress={save} disabled={!canSave} accessibilityRole="button" style={[s.primary, !canSave && { opacity: 0.4 }]}>
-        {saving ? <ActivityIndicator color={colors.ink} /> : <Text style={s.primaryText}>Save</Text>}
+        {saving ? <ActivityIndicator color={colors.onContrast} /> : <Text style={s.primaryText}>Save</Text>}
       </Pressable>
     </EditorSheet>
   );

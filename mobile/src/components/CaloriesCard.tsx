@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
-import { colors, fonts, numberText, radius } from '../theme';
+import { fonts, numberText, radius, useColors, makeStyles } from '../theme';
 import { caloriesDanger, fmtNum, overLimitWarning } from '../macros';
 import ProgressRing, { FLAME_ICON, PathIcon, WarningIcon } from './ProgressRing';
 
@@ -11,6 +11,8 @@ type Props = {
 };
 
 export default function CaloriesCard({ calories, goal, onPress }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const remaining = goal - calories;
   const remainingText = remaining >= 0 ? `${fmtNum(remaining)} kcal left` : `${fmtNum(-remaining)} kcal over`;
   const pct = goal > 0 ? (calories / goal) * 100 : 0;
@@ -32,20 +34,20 @@ export default function CaloriesCard({ calories, goal, onPress }: Props) {
           <Text style={styles.goal}>/ {fmtNum(goal)} kcal</Text>
         </View>
       </View>
-      <ProgressRing size={84} radius={34} strokeWidth={6} pct={pct} color={colors.white} discColor={colors.ink}>
+      <ProgressRing size={84} radius={34} strokeWidth={6} pct={pct} color={colors.contrast} discColor={colors.onContrast}>
         {warn ? (
           <WarningIcon size={64} color={colors.danger} />
         ) : (
-          <PathIcon d={FLAME_ICON} size={24} color={colors.white} strokeWidth={2.2} />
+          <PathIcon d={FLAME_ICON} size={24} color={colors.contrast} strokeWidth={2.2} />
         )}
       </ProgressRing>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.contrast,
     borderRadius: radius.lg,
     paddingVertical: 18,
     paddingRight: 18,
@@ -65,10 +67,10 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
     elevation: 10,
   },
-  label: { fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4, color: colors.ink },
-  sub: { fontFamily: fonts.medium, fontSize: 13, color: colors.inkMuted, marginTop: 2 },
-  over: { color: '#d70015' },
+  label: { fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4, color: colors.onContrast },
+  sub: { fontFamily: fonts.medium, fontSize: 13, color: colors.onContrastMuted, marginTop: 2 },
+  over: { color: colors.scheme === 'light' ? '#ff453a' : '#d70015' },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 14 },
-  value: { fontFamily: fonts.extraBold, ...numberText(54), lineHeight: 54, color: colors.ink },
-  goal: { fontFamily: fonts.medium, fontSize: 15, color: colors.inkMuted },
-});
+  value: { fontFamily: fonts.extraBold, ...numberText(54), lineHeight: 54, color: colors.onContrast },
+  goal: { fontFamily: fonts.medium, fontSize: 15, color: colors.onContrastMuted },
+}));

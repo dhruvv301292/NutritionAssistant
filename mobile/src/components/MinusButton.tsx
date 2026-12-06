@@ -1,9 +1,10 @@
 import { StyleSheet, Text } from 'react-native';
 import Pressable from './HapticPressable';
-import { colors, radius } from '../theme';
+import { radius, makeStyles } from '../theme';
 
 // Remove-from-meal button: red "−" on a dark-red disc with a red outline.
 export default function MinusButton({ onPress, accessibilityLabel }: { onPress: () => void; accessibilityLabel: string }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -17,16 +18,16 @@ export default function MinusButton({ onPress, accessibilityLabel }: { onPress: 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   button: {
     width: 30,
     height: 30,
     borderRadius: radius.pill,
-    backgroundColor: '#3a0d0d',
+    backgroundColor: colors.scheme === 'light' ? '#ffe5e3' : '#3a0d0d',
     borderWidth: 1.5,
     borderColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
   },
   glyph: { color: colors.danger, fontSize: 20, lineHeight: 22, fontWeight: '700', marginTop: -1 },
-});
+}));

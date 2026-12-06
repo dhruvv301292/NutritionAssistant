@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View, type DimensionValue } from 'react-native';
-import { colors, radius } from '../theme';
+import { radius, makeStyles } from '../theme';
 import { useReduceMotion } from '../useReduceMotion';
 
 // Placeholder in the shape of a MealResultCard, shown while a meal is looked
@@ -13,10 +13,12 @@ const BAND = 120;
 const STRIPS = [0.02, 0.04, 0.06, 0.07, 0.06, 0.04, 0.02];
 
 function Bar({ width, height, round }: { width: DimensionValue; height: number; round?: boolean }) {
+  const styles = useStyles();
   return <View style={[styles.bar, { width, height }, round && { borderRadius: radius.pill }]} />;
 }
 
 function Chips({ widths }: { widths: number[] }) {
+  const styles = useStyles();
   return (
     <View style={styles.chips}>
       {widths.map((w, i) => (
@@ -27,6 +29,7 @@ function Chips({ widths }: { widths: number[] }) {
 }
 
 export default function MealCardSkeleton() {
+  const styles = useStyles();
   const t = useRef(new Animated.Value(0)).current;
   const [width, setWidth] = useState(0);
   const reduceMotion = useReduceMotion();
@@ -91,7 +94,7 @@ export default function MealCardSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignSelf: 'stretch', overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   totalChips: { marginTop: 8, marginBottom: 6 },
@@ -104,4 +107,4 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   bar: { backgroundColor: colors.surfaceRaised, borderRadius: 6 },
   band: { position: 'absolute', top: -20, bottom: -20, left: 0, width: BAND, flexDirection: 'row' },
-});
+}));

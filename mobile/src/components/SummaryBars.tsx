@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Pressable from './HapticPressable';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { CALORIES_MACRO, fmtNum, macroGoal, overLimitWarning, type CaloriesDef, type MacroDef } from '../macros';
 import { ringLaps } from '../ringMath';
 import { barText } from '../barLayout';
@@ -30,6 +30,8 @@ export default function SummaryBars({
   tracked: MacroDef[];
   onOpen: (m: MacroDef | CaloriesDef) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const items: (MacroDef | CaloriesDef)[] = [CALORIES_MACRO, ...tracked];
   return (
     <View style={styles.card}>
@@ -38,7 +40,7 @@ export default function SummaryBars({
         const value = total[m.key];
         const goal = isCalories ? goals.calorie_goal : macroGoal(m as MacroDef, goals);
         const unit = isCalories ? 'kcal' : m.unit;
-        const color = isCalories ? colors.white : m.style.chip;
+        const color = isCalories ? colors.contrast : m.style.chip;
         return (
           <Pressable
             key={m.key}
@@ -52,21 +54,21 @@ export default function SummaryBars({
               color={color}
               label={`${m.label} (${unit})`}
               amount={`${fmtNum(value)} / ${fmtNum(goal)}`}
-              labelOnFill={isCalories ? colors.ink : m.style.chipFg}
+              labelOnFill={isCalories ? colors.onContrast : m.style.chipFg}
               thumb={
                 overLimitWarning(m.key, value, goal) ? (
                   // Drawn rather than the alert-circle font glyph, which sits
                   // off-centre in a disc this small.
                   <View style={[styles.thumb, { backgroundColor: colors.danger }]}>
-                    <PathIcon d={EXCLAMATION} size={16} color={colors.white} strokeWidth={3} />
+                    <PathIcon d={EXCLAMATION} size={16} color={colors.onDanger} strokeWidth={3} />
                   </View>
                 ) : isCalories ? (
-                  <View style={[styles.thumb, { backgroundColor: colors.ink }]}>
-                    <PathIcon d={FLAME_ICON} size={13} color={colors.white} strokeWidth={2.4} />
+                  <View style={[styles.thumb, { backgroundColor: colors.onContrast }]}>
+                    <PathIcon d={FLAME_ICON} size={13} color={colors.contrast} strokeWidth={2.4} />
                   </View>
                 ) : (
-                  <View style={[styles.thumb, { backgroundColor: colors.white }]}>
-                    {m.style.icon && <PathIcon d={m.style.icon} size={13} color={colors.ink} strokeWidth={2.4} />}
+                  <View style={[styles.thumb, { backgroundColor: colors.contrast }]}>
+                    {m.style.icon && <PathIcon d={m.style.icon} size={13} color={colors.onContrast} strokeWidth={2.4} />}
                   </View>
                 )
               }
@@ -95,6 +97,8 @@ function Bar({
   labelOnFill: string;
   thumb: ReactNode;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const id = `bar${useId().replace(/:/g, '')}`;
   const [width, setWidth] = useState(0);
   const [amountWidth, setAmountWidth] = useState(0);
@@ -171,7 +175,7 @@ function Bar({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 8, paddingHorizontal: 16, marginBottom: 10 },
   row: { paddingVertical: 5 },
   barLabel: {
@@ -196,4 +200,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-});
+}));

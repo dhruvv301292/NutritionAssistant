@@ -4,7 +4,7 @@ import Pressable from './HapticPressable';
 import { haptics } from '../haptics';
 import { Feather } from '@expo/vector-icons';
 import { deleteMeal } from '../api/client';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, useColors, makeStyles } from '../theme';
 import { formatTime } from '../dateUtils';
 import { fmtNum } from '../macros';
 import { SLOT_LABEL, SLOT_ORDER } from '../slots';
@@ -60,6 +60,8 @@ type CardProps = {
 // Tap to expand: shows each ingredient with its quantity, plus Delete,
 // which asks for confirmation inline before calling the API.
 function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut, onEdit }: CardProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -121,7 +123,7 @@ function MealCard({ meal, trackedMacros, onChanged, onLongPress, onPressOut, onE
                   <Text style={styles.actionText}>Cancel</Text>
                 </Pressable>
                 <Pressable style={[styles.actionButton, styles.actionDanger]} onPress={handleDelete} disabled={deleting}>
-                  {deleting ? <ActivityIndicator color={colors.white} /> : <Text style={styles.actionText}>Delete</Text>}
+                  {deleting ? <ActivityIndicator color={colors.onDanger} /> : <Text style={[styles.actionText, { color: colors.onDanger }]}>Delete</Text>}
                 </Pressable>
               </View>
             </>
@@ -167,6 +169,7 @@ export default function MealsBySlot({
   day: string; // the day shown (YYYY-MM-DD)
   onDragChange?: (dragging: boolean) => void;
 }) {
+  const styles = useStyles();
   const mealsBySlot = groupBySlot(meals);
   const setPagerLocked = usePagerLock();
 
@@ -368,7 +371,7 @@ export default function MealsBySlot({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   list: { gap: 18, paddingHorizontal: 2, marginTop: 10 },
   // The slot holding the dragged card draws above the others.
   raised: { zIndex: 10 },
@@ -418,4 +421,4 @@ const styles = StyleSheet.create({
   actionText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
   confirmText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   errorText: { fontFamily: fonts.regular, fontSize: 13, color: colors.danger },
-});
+}));
