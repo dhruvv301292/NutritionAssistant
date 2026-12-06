@@ -9,7 +9,8 @@ import { dailySummary, getFirstLogDay, getGoals } from '../api/client';
 import Dashboard from '../components/Dashboard';
 import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
-import BottomFade from '../components/BottomFade';
+import ArcFade from '../components/ArcFade';
+import { AddMealButton } from '../components/InputModeButtons';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import WeekSummaryCard from '../components/WeekSummaryCard';
@@ -22,6 +23,8 @@ import type { DailySummary, Goals, Slot } from '../types/api';
 import { useTabBarSpace } from '../tabBarSpace';
 
 const LONG_PRESS_MS = 400;
+// The floating + matches Today's at rest.
+const ADD_SIZE = 68;
 
 const WEEKDAY_LABELS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
@@ -276,7 +279,7 @@ export default function HistoryScreen({
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={{ flex: 1 }}>
         <Animated.View style={{ flex: 1, opacity: contentDim, transform: [{ translateX: dragX }] }} {...pan.panHandlers}>
-          <ScrollView style={{ flex: 1 }} scrollEnabled={!dragging} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 40 + tabBarSpace }]}>
+          <ScrollView style={{ flex: 1 }} scrollEnabled={!dragging} contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight, paddingBottom: 100 + tabBarSpace }]}>
             {error && <Text style={styles.errorText}>{error}</Text>}
             {!error && (!summary || !goals) && <ActivityIndicator color={colors.text} style={{ marginTop: 40 }} />}
             {summary && goals && summary.meals.length === 0 && (
@@ -325,16 +328,6 @@ export default function HistoryScreen({
                           <Feather name="chevron-down" size={18} color={colors.textMuted} />
                         </Animated.View>
                       </Pressable>
-                      <Pressable
-                        onPress={() => setAddFor({ date: selectedDate })}
-                        accessibilityRole="button"
-                        accessibilityLabel="Add a meal to this day"
-                        hitSlop={6}
-                        style={styles.addMeal}
-                      >
-                        <Feather name="plus" size={15} color={colors.text} />
-                        <Text style={styles.addMealText}>Add meal</Text>
-                      </Pressable>
                     </View>
                   }
                 />
@@ -343,7 +336,11 @@ export default function HistoryScreen({
           </ScrollView>
         </Animated.View>
 
-        <BottomFade height={30} even />
+        <ArcFade height={140} />
+        {/* Same + as Today: logs a meal to the selected day. */}
+        <View style={[styles.floating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
+          <AddMealButton size={ADD_SIZE} onPress={() => setAddFor({ date: selectedDate })} />
+        </View>
         <FadingHeader onHeight={setHeaderHeight} extra={10}>
             {/* While the week summary is up, the subtitle shows the week. */}
             <ScreenHeader title="History" subtitle={weekCard ? weekRangeLabel(weekStart) : subtitle} />
@@ -429,7 +426,7 @@ export default function HistoryScreen({
 
         <LogMealSheet
           visible={addFor !== null}
-          mode="idle"
+          mode="keyboard"
           forDate={addFor?.date}
           forSlot={addFor?.slot}
           trackedMacros={goals?.tracked_macros ?? []}
@@ -475,16 +472,7 @@ const styles = StyleSheet.create({
   dayCard: { backgroundColor: colors.surfaceSunken, borderRadius: radius.lg + 8, padding: 8, paddingBottom: 4 },
   mealsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 6 },
   mealsToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  addMeal: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceRaised,
-  },
-  addMealText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  floating: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   mealsToggleText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   emptyDay: {
     backgroundColor: colors.surfaceSunken,

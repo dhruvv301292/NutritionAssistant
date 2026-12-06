@@ -7,15 +7,34 @@ import { GlassFill, glassAvailable } from './Glass';
 
 export type InputMode = 'keyboard' | 'mic' | 'camera';
 
-// The round mic, camera and keyboard buttons that start a message.
-// Used floating on Today (68pt, shrinking while scrolling) and in the Log a
-// meal sheet when idle (48pt).
+const ALL_MODES: InputMode[] = ['mic', 'camera', 'keyboard'];
+
+// The round + that opens the Log a meal sheet (floating on Today and History).
+export function AddMealButton({ size, onPress }: { size: number; onPress: () => void }) {
+  const onGlass = glassAvailable();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Log a meal"
+      style={[styles.button, !onGlass && styles.dark, { width: size, height: size, borderRadius: radius.pill }]}
+    >
+      <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
+      <Feather name="plus" size={Math.round(size * 0.44)} color={colors.text} />
+    </Pressable>
+  );
+}
+
+// The round mic, camera and keyboard buttons that start a message, in the
+// Log a meal sheet (48pt). `modes` picks which show: while typing, mic and
+// camera sit above the keyboard; while listening, camera and keyboard.
 export default function InputModeButtons({
   size,
   gap = 18,
   onPick,
   disabled,
   camera = true,
+  modes = ALL_MODES,
 }: {
   size: number;
   gap?: number;
@@ -24,14 +43,16 @@ export default function InputModeButtons({
   // Offer the camera (label photo) button; it's also hidden on builds
   // without the native picker.
   camera?: boolean;
+  modes?: InputMode[];
 }) {
-  const showCamera = camera && cameraAvailable();
+  const showCamera = camera && cameraAvailable() && modes.includes('camera');
   const circle = { width: size, height: size, borderRadius: radius.pill };
   const icon = Math.round(size * 0.38);
   // Glass draws its own edge; the light rim is only for the solid fallback.
   const onGlass = glassAvailable();
   return (
     <View style={[styles.row, { gap }, disabled && { opacity: 0.4 }]}>
+      {modes.includes('mic') && (
       <Pressable
         onPress={() => onPick('mic')}
         disabled={disabled}
@@ -42,6 +63,7 @@ export default function InputModeButtons({
         <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
         <Feather name="mic" size={icon} color={colors.text} />
       </Pressable>
+      )}
       {showCamera && (
         <Pressable
           onPress={() => onPick('camera')}
@@ -54,6 +76,7 @@ export default function InputModeButtons({
           <Feather name="camera" size={icon} color={colors.text} />
         </Pressable>
       )}
+      {modes.includes('keyboard') && (
       <Pressable
         onPress={() => onPick('keyboard')}
         disabled={disabled}
@@ -64,6 +87,7 @@ export default function InputModeButtons({
         <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
         <MaterialCommunityIcons name="keyboard-outline" size={Math.round(icon * 1.15)} color={colors.text} />
       </Pressable>
+      )}
     </View>
   );
 }

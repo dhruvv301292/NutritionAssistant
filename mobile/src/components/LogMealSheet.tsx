@@ -222,6 +222,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   async function startMic() {
     if (sendingRef.current) return;
     setNotice(null);
+    Keyboard.dismiss();
     setBottom('mic');
     const session = sessionRef.current;
     // The sheet was closed (or the mode changed) while the permission
@@ -231,9 +232,20 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
   // --- keyboard --------------------------------------------------------
 
+  // Leaving dictation for another input: drop it without sending. What was
+  // heard so far moves into the text field.
+  function leaveMic() {
+    if (bottomRef.current !== 'mic') return;
+    const heard = transcript.trim();
+    dictation.abort();
+    if (heard) setDraftText((d) => (d.trim() ? `${d.trim()} ${heard}` : heard));
+    setBottom('idle');
+  }
+
   function startKeyboard() {
     if (sendingRef.current) return;
     setNotice(null);
+    leaveMic();
     setBottom('keyboard');
     setTimeout(() => textInputRef.current?.focus(), 50);
   }
@@ -252,6 +264,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   function startCamera() {
     if (sendingRef.current) return;
     setNotice(null);
+    leaveMic();
     ActionSheetIOS.showActionSheetWithOptions(
       { options: ['Take photo', 'Choose from photos', 'Cancel'], cancelButtonIndex: 2 },
       (i) => {
@@ -265,7 +278,11 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     const session = sessionRef.current;
     try {
       const photo = await pickLabelPhoto(source);
-      if (photo && session === sessionRef.current) setPendingPhoto(photo);
+      if (photo && session === sessionRef.current) {
+        setPendingPhoto(photo);
+        // Straight on to typing the amount.
+        startKeyboard();
+      }
     } catch (e) {
       if (session !== sessionRef.current) return;
       setNotice(e instanceof PhotoPermissionDenied ? 'Camera access is off. Turn it on in Settings.' : 'Could not open the photo.');
@@ -583,9 +600,22 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
           ]}
         >
           {bottom === 'idle' && <InputModeButtons size={48} onPick={pick} disabled={sending} camera={!pendingPhoto} />}
-          {bottom === 'mic' && <ListeningMic volume={volume} onPress={dictation.stop} />}
+          {bottom === 'mic' && (
+            // Camera and keyboard either side of the listening mic.
+            <View style={styles.micRow}>
+              <View style={styles.micSide}>
+                <InputModeButtons size={48} onPick={pick} camera={!pendingPhoto} modes={['camera']} />
+              </View>
+              <ListeningMic volume={volume} onPress={dictation.stop} />
+              <View style={styles.micSide}>
+                <InputModeButtons size={48} onPick={pick} modes={['keyboard']} />
+              </View>
+            </View>
+          )}
           {bottom === 'keyboard' && (
             <View style={styles.sendRow}>
+              {/* Mic and camera sit above the keyboard to switch input. */}
+              <InputModeButtons size={48} gap={12} onPick={pick} disabled={sending} camera={!pendingPhoto} modes={['mic', 'camera']} />
               <Pressable
                 onPress={sendTyped}
                 disabled={!canSendTyped}
@@ -685,7 +715,10 @@ const styles = StyleSheet.create({
   loggedCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 14 },
   savedTotal: { fontFamily: fonts.extraBold, fontSize: 24, color: colors.text, marginBottom: 6 },
   bottom: { paddingHorizontal: 16, paddingTop: 10, alignItems: 'stretch' },
-  sendRow: { flexDirection: 'row', justifyContent: 'flex-end' },
+  sendRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  micRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // Lifts the side buttons level with the mic (its caption sits below).
+  micSide: { flex: 1, alignItems: 'center', paddingBottom: 34 },
   sendButton: {
     width: 48,
     height: 48,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Pressable from '../components/HapticPressable';
-import InputModeButtons, { type InputMode } from '../components/InputModeButtons';
+import { AddMealButton } from '../components/InputModeButtons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
 import ArcFade from '../components/ArcFade';
@@ -18,8 +18,8 @@ import type { DailySummary, Goals, Slot } from '../types/api';
 import { useTabBarSpace } from '../tabBarSpace';
 import { useReduceMotion } from '../useReduceMotion';
 
-// The floating input buttons are big at rest and shrink to COMPACT_SIZE while
-// scrolling down the page; scrolling back up (or reaching the top) grows them.
+// The floating + button is big at rest and shrinks to COMPACT_SIZE while
+// scrolling down the page; scrolling back up (or reaching the top) grows it.
 const BIG_SIZE = 68;
 const COMPACT_SIZE = 52;
 const COMPACT_SCALE = COMPACT_SIZE / BIG_SIZE;
@@ -36,7 +36,6 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   const [goals, setGoals] = useState<Goals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [sheetMode, setSheetMode] = useState<InputMode>('keyboard');
   // Slot to start on when opened from an empty slot (else the time of day).
   const [sheetSlot, setSheetSlot] = useState<Slot | undefined>(undefined);
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
@@ -93,8 +92,8 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
 
   useEffect(() => { if (focused) load(); }, [focused, load]);
 
-  function openSheet(mode: InputMode, slot?: Slot) {
-    setSheetMode(mode);
+  // The sheet always opens typing; mic and camera sit above the keyboard.
+  function openSheet(slot?: Slot) {
     setSheetSlot(slot);
     setSheetOpen(true);
   }
@@ -119,7 +118,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
               onOpenMacro={setActiveMacro}
               onChanged={load}
               now={now}
-              onAddToSlot={(slot) => openSheet('keyboard', slot)}
+              onAddToSlot={(slot) => openSheet(slot)}
             />}
         </ScrollView>
 
@@ -131,11 +130,12 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
         <View style={[styles.floating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
           <Animated.View
             style={{
+              alignSelf: 'center',
               transformOrigin: 'bottom',
               transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [COMPACT_SCALE, 1] }) }],
             }}
           >
-            <InputModeButtons size={BIG_SIZE} gap={Math.round(18 / COMPACT_SCALE)} onPick={openSheet} />
+            <AddMealButton size={BIG_SIZE} onPress={() => openSheet()} />
           </Animated.View>
         </View>
 
@@ -144,7 +144,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
           onClose={() => setSheetOpen(false)}
           onMealSaved={load}
           trackedMacros={goals?.tracked_macros ?? []}
-          mode={sheetMode}
+          mode="keyboard"
           forSlot={sheetSlot}
         />
 
