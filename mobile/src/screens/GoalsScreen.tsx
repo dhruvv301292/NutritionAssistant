@@ -15,7 +15,7 @@ import { fitnessCalorieGoal, fitnessGoalOptions } from '../fitnessGoal';
 import { colors, fonts, numberText, radius } from '../theme';
 import type { Goals, Recipe, TrackedMacro } from '../types/api';
 import RecipeSheet from '../components/RecipeSheet';
-import { recipeServingLine } from '../recipeListText';
+import { recipeServing } from '../recipeListText';
 import { useTabBarSpace } from '../tabBarSpace';
 import { useCollapseOnScroll, useFloatingAdd } from '../addMeal';
 import { GlassFill, glassAvailable } from '../components/Glass';
@@ -221,7 +221,7 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                   style={styles.recipeRow}
                 >
                   <Text style={styles.recipeTitle} numberOfLines={1}>{r.title}</Text>
-                  <Text style={styles.recipeSub} numberOfLines={1}>{recipeServingLine(r)}</Text>
+                  <RecipeServingLine recipe={r} />
                 </Pressable>
               ))}
 
@@ -428,6 +428,25 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
   );
 }
 
+// "392 kcal · 25P 40C 14F per serving", each macro letter in its colour.
+function RecipeServingLine({ recipe }: { recipe: Recipe }) {
+  const { calories, macros } = recipeServing(recipe);
+  return (
+    <Text style={styles.recipeSub} numberOfLines={1}>
+      {fmtNum(calories)} kcal ·
+      {macros.map((m) => (
+        <Text key={m.key}>
+          {' '}
+          {m.amount}
+          <Text style={[styles.recipeLetter, { color: MACRO_COLOR[m.key] }]}>{m.letter}</Text>
+        </Text>
+      ))}
+      {' '}per serving
+    </Text>
+  );
+}
+const MACRO_COLOR = Object.fromEntries(MACROS.map((m) => [m.key, m.color])) as Record<string, string>;
+
 // A − or + stepper button that squeezes in while pressed and springs back.
 function StepButton({
   symbol,
@@ -526,7 +545,8 @@ const styles = StyleSheet.create({
   recipeEmpty: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted, paddingHorizontal: 4 },
   recipeRow: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 16, gap: 3, marginBottom: 8 },
   recipeTitle: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
-  recipeSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  recipeSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, fontVariant: ['tabular-nums'] },
+  recipeLetter: { fontFamily: fonts.bold },
   importButton: {
     flexDirection: 'row',
     alignItems: 'center',
