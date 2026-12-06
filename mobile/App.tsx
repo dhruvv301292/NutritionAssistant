@@ -97,18 +97,16 @@ function TabBar({
   const squash = useRef(new Animated.Value(0)).current;
   const reduceMotion = useReduceMotion();
 
-  // Swiping between pages or tapping a tab: the pill (and the bar with it)
-  // stretches most halfway between two tabs and wobbles as it lands.
-  // Dragging the pill lifts it instead.
+  // However the pill moves (swiping pages, tapping a tab, dragging it along
+  // the bar), it and the bar with it stretch most halfway between two tabs
+  // and wobble as it lands on one.
   const swiping = useRef(false);
-  const tapping = useRef(false);
   function wobble() {
     Animated.spring(squash, { toValue: 0, velocity: -LAND_KICK, friction: 2.4, tension: 150, useNativeDriver: false }).start();
   }
   useEffect(() => {
     if (reduceMotion) return;
     const id = progress.addListener(({ value }) => {
-      if (!pagerDriven.current && !tapping.current) return;
       const f = value - Math.floor(value);
       if (f > 0.01 && f < 0.99) {
         if (!swiping.current) squash.stopAnimation();
@@ -120,7 +118,7 @@ function TabBar({
       }
     });
     return () => progress.removeListener(id);
-  }, [progress, squash, pagerDriven, reduceMotion]);
+  }, [progress, squash, reduceMotion]);
   const stepRef = useRef(step);
   stepRef.current = step;
   const dragStart = useRef(0);
@@ -166,10 +164,8 @@ function TabBar({
     // The pill (and the whole bar) stretch and land exactly as on a swipe:
     // the swipe listener reads this glide too.
     pagerDriven.current = false;
-    tapping.current = true;
     progress.stopAnimation();
     Animated.timing(progress, { toValue: i, duration: TAP_GLIDE_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start(() => {
-      tapping.current = false;
       pagerDriven.current = true;
     });
     onSelect(i);
@@ -178,7 +174,8 @@ function TabBar({
   function settle() {
     const target = dragTab.current;
     Animated.spring(lift, { toValue: 1, useNativeDriver: false, speed: 30, bounciness: 6 }).start();
-    Animated.spring(progress, { toValue: target, useNativeDriver: false, speed: 20, bounciness: 4 }).start(() => {
+    // An eased glide (no overshoot) so the landing wobbles once.
+    Animated.timing(progress, { toValue: target, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => {
       pagerDriven.current = true;
     });
     onSelect(target, true);
