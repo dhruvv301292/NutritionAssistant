@@ -42,6 +42,8 @@ const TAB_GAP = 4;
 // kick that starts its wobble as the swipe lands.
 const SWIPE_STRETCH = 1;
 const LAND_KICK = 9;
+// How much the whole bar flexes at the pill's full stretch.
+const BAR_FLEX = 0.045;
 // The bar is see-through glass; the selected tab's pill is a darker glass
 // on it (as in Apple Music).
 const BAR_FALLBACK = 'rgba(28,28,30,0.72)';
@@ -176,7 +178,21 @@ function TabBar({
       style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
       onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
     >
-      <View style={styles.tabBar} onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)} {...drag.panHandlers}>
+      {/* The whole bar flexes with the pill (as in Apple Music): it widens
+          and flattens a little as the pill stretches, and wobbles with it. */}
+      <Animated.View
+        style={[
+          styles.tabBar,
+          {
+            transform: [
+              { scaleX: squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [1 - BAR_FLEX, 1, 1 + BAR_FLEX] }) },
+              { scaleY: squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [1 + BAR_FLEX, 1, 1 - BAR_FLEX * 1.5] }) },
+            ],
+          },
+        ]}
+        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+        {...drag.panHandlers}
+      >
         <GlassFill fallback={BAR_FALLBACK} clear borderRadius={999} />
         {barWidth > 0 && (
           <Animated.View
@@ -213,7 +229,7 @@ function TabBar({
             </Pressable>
           );
         })}
-      </View>
+      </Animated.View>
     </View>
   );
 }
