@@ -40,8 +40,8 @@ const TAB_PADDING = 5;
 const TAB_GAP = 4;
 // How far the pill stretches mid-swipe (1 = a tap's full stretch), and the
 // kick that starts its wobble as the swipe lands.
-const SWIPE_STRETCH = 0.7;
-const LAND_KICK = 5;
+const SWIPE_STRETCH = 1;
+const LAND_KICK = 9;
 // The bar is see-through glass; the selected tab's pill is a darker glass
 // on it (as in Apple Music).
 const BAR_FALLBACK = 'rgba(28,28,30,0.72)';
@@ -107,7 +107,7 @@ function TabBar({
         squash.setValue(SWIPE_STRETCH * 4 * f * (1 - f));
       } else if (swiping.current) {
         swiping.current = false;
-        Animated.spring(squash, { toValue: 0, velocity: -LAND_KICK, friction: 3.5, tension: 160, useNativeDriver: false }).start();
+        Animated.spring(squash, { toValue: 0, velocity: -LAND_KICK, friction: 2.4, tension: 150, useNativeDriver: false }).start();
       }
     });
     return () => progress.removeListener(id);
@@ -153,9 +153,9 @@ function TabBar({
     squash.stopAnimation();
     Animated.sequence([
       Animated.timing(squash, { toValue: 1, duration: 120, useNativeDriver: false }),
-      Animated.spring(squash, { toValue: 0, friction: 3.5, tension: 160, useNativeDriver: false }),
+      Animated.spring(squash, { toValue: 0, friction: 2.4, tension: 150, useNativeDriver: false }),
     ]).start();
-    Animated.spring(progress, { toValue: i, friction: 7, tension: 70, useNativeDriver: false }).start(() => {
+    Animated.spring(progress, { toValue: i, friction: 6, tension: 70, useNativeDriver: false }).start(() => {
       pagerDriven.current = true;
     });
     onSelect(i);
@@ -187,8 +187,8 @@ function TabBar({
                 width: pill.width,
                 transform: [
                   { translateX },
-                  { scaleX: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.88, 1, 1.22] })) },
-                  { scaleY: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.1, 1, 0.86] })) },
+                  { scaleX: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.8, 1, 1.38] })) },
+                  { scaleY: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.18, 1, 0.76] })) },
                 ],
               },
             ]}
