@@ -319,7 +319,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
           ref={scrollRef}
           {...listProps}
           style={{ flex: 1 }}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, styles.contentFill]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           onContentSizeChange={(w, h) => {
@@ -422,6 +422,19 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
               <Text style={[styles.big, styles.prompt]}>{PLACEHOLDER}</Text>
             </Pressable>
           )}
+          {/* The empty space under the messages: a tap there closes the
+              keyboard, or opens it when it's down; and a pull on it drags
+              the sheet down like the header (a touch on the list itself
+              would be left to iOS). */}
+          <Pressable
+            style={styles.tapArea}
+            haptic={false}
+            accessible={false}
+            onPress={() => {
+              if (keyboardHeight > 0) Keyboard.dismiss();
+              else if (bottomRef.current !== 'mic') pick('keyboard');
+            }}
+          />
         </ScrollView>
 
         <View style={[styles.bottom, { paddingBottom: keyboardHeight > 0 ? 10 : Math.max(insets.bottom, 12) + 8 }]}>
@@ -522,6 +535,9 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: colors.text },
   content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 16, gap: 18 },
+  // The content fills the list so the tap area reaches the bottom.
+  contentFill: { flexGrow: 1 },
+  tapArea: { flexGrow: 1, minHeight: 60 },
   big: { fontFamily: fonts.semiBold, fontSize: 26, lineHeight: 33, letterSpacing: -0.3, color: colors.text, padding: 0 },
   bigOld: { color: colors.textMuted },
   prompt: { color: colors.textFaint },
