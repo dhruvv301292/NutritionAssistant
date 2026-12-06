@@ -385,7 +385,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
   // Pull the sheet down by its top (grab handle, title, slot chips) to
   // close it. The scrolling messages/cards area isn't part of the drag.
-  const { dragY, panHandlers: sheetPanHandlers } = useSheetDrag(handleClose);
+  const { dragY, panHandlers: sheetPanHandlers, bodyPanHandlers, onScroll: onSheetScroll } = useSheetDrag(handleClose, visible);
 
   // The last meal is logged: the empty field asks for more instead.
   const afterLogged = meals.length > 0 && meals[meals.length - 1].saved && !pendingPhoto;
@@ -397,7 +397,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         if (mode !== 'idle') pick(mode);
       }}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
-      <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]}>
+      <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]} {...bodyPanHandlers}>
         <View {...sheetPanHandlers}>
         <View style={styles.grabberArea}>
           <View style={styles.grabber} />
@@ -471,6 +471,8 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
         <ScrollView
           ref={scrollRef}
+          onScroll={onSheetScroll}
+          scrollEventThrottle={16}
           style={{ flex: 1 }}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"

@@ -269,7 +269,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   }
 
   // Pull the sheet down by its header to close it (as in Log a meal).
-  const { dragY, panHandlers: sheetPanHandlers } = useSheetDrag(handleClose);
+  const { dragY, panHandlers: sheetPanHandlers, bodyPanHandlers, onScroll: onSheetScroll } = useSheetDrag(handleClose, visible);
 
   // An ingredient that is the user's cooked version: its values come from
   // its raw label, edited there (as on the meal card).
@@ -284,7 +284,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <Pressable style={styles.backdrop} onPress={handleClose} />
-      <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]}>
+      <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]} {...bodyPanHandlers}>
         <View {...sheetPanHandlers}>
           <View style={styles.grabberArea}>
             <View style={styles.grabber} />
@@ -297,6 +297,8 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
 
         <ScrollView
           ref={scrollRef}
+          onScroll={onSheetScroll}
+          scrollEventThrottle={16}
           style={{ flex: 1 }}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
