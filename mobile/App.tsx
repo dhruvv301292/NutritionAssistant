@@ -37,6 +37,10 @@ const INITIAL_PAGE = 1; // Today
 
 const TAB_PADDING = 5;
 const TAB_GAP = 4;
+// How far the pill stretches mid-swipe (1 = a tap's full stretch), and the
+// kick that starts its wobble as the swipe lands.
+const SWIPE_STRETCH = 0.7;
+const LAND_KICK = 5;
 // A light wash so the selected tab's glass stands out from the bar's.
 const PILL_TINT = 'rgba(255,255,255,0.18)';
 
@@ -84,6 +88,26 @@ function TabBar({
   // way back, which squeezes the pill the other way (the wobble).
   const squash = useRef(new Animated.Value(0)).current;
   const reduceMotion = useReduceMotion();
+
+  // Swiping between pages: the pill stretches most halfway between two tabs
+  // and wobbles as it lands. Taps and drags animate it themselves.
+  const swiping = useRef(false);
+  useEffect(() => {
+    if (reduceMotion) return;
+    const id = progress.addListener(({ value }) => {
+      if (!pagerDriven.current) return;
+      const f = value - Math.floor(value);
+      if (f > 0.01 && f < 0.99) {
+        if (!swiping.current) squash.stopAnimation();
+        swiping.current = true;
+        squash.setValue(SWIPE_STRETCH * 4 * f * (1 - f));
+      } else if (swiping.current) {
+        swiping.current = false;
+        Animated.spring(squash, { toValue: 0, velocity: -LAND_KICK, friction: 3.5, tension: 160, useNativeDriver: false }).start();
+      }
+    });
+    return () => progress.removeListener(id);
+  }, [progress, squash, pagerDriven, reduceMotion]);
   const stepRef = useRef(step);
   stepRef.current = step;
   const dragStart = useRef(0);
