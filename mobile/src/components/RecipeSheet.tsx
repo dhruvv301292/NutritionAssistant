@@ -292,7 +292,16 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   const lastQuestion = flow.pending ? messages.length - 1 : -1;
 
   return (
-    <Modal visible={modalVisible} animationType="none" transparent onRequestClose={dismiss}>
+    <Modal
+      visible={modalVisible}
+      animationType="none"
+      transparent
+      onRequestClose={dismiss}
+      // A new recipe opens typing, like Log a meal; editing shows the card.
+      onShow={() => {
+        if (!recipe) pick('keyboard');
+      }}
+    >
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
         <Pressable style={styles.backdrop} onPress={dismiss} />
       </Animated.View>
