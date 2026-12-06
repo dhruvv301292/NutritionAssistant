@@ -10,8 +10,11 @@ import {
   type PanResponderCallbacks,
 } from 'react-native';
 
-// A pull this far past the top of the sheet's list (its bounce) closes it.
-const LIST_PULL_CLOSE = 60;
+// Letting go of the sheet's list this far past its top (the bounce, which
+// moves about a third as far as the finger) or flicking down from there
+// closes the sheet.
+const LIST_PULL_CLOSE = 28;
+const LIST_FLICK = 0.5; // points per ms
 
 // A bottom sheet in a Modal that slides itself in and out (the Modal has
 // animationType="none") so the dimmed backdrop fades with it, and that
@@ -98,7 +101,9 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
     atTop.current = e.nativeEvent.contentOffset.y <= 0;
   };
   const onScrollEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (e.nativeEvent.contentOffset.y < -LIST_PULL_CLOSE) dismiss();
+    const { contentOffset, velocity } = e.nativeEvent;
+    // velocity.y is negative for a downward flick.
+    if (contentOffset.y < -LIST_PULL_CLOSE || (contentOffset.y <= 0 && (velocity?.y ?? 0) < -LIST_FLICK)) dismiss();
   };
 
   const backdropOpacity = dragY.interpolate({ inputRange: [0, height], outputRange: [1, 0], extrapolate: 'clamp' });
