@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Pressable from '../components/HapticPressable';
-import { AddMealButton } from '../components/InputModeButtons';
+import { useAddMeal, useAddMealControls } from '../addMeal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
 import ArcFade from '../components/ArcFade';
@@ -16,13 +16,9 @@ import { colors, fonts, radius } from '../theme';
 import { dateKey, formatDateLabel } from '../dateUtils';
 import type { DailySummary, Goals, Slot } from '../types/api';
 import { useTabBarSpace } from '../tabBarSpace';
-import { useReduceMotion } from '../useReduceMotion';
 
-// The floating + button is big at rest and shrinks to COMPACT_SIZE while
-// scrolling down the page; scrolling back up (or reaching the top) grows it.
-const BIG_SIZE = 68;
-const COMPACT_SIZE = 52;
-const COMPACT_SCALE = COMPACT_SIZE / BIG_SIZE;
+// The floating + (in App) shrinks while scrolling down the page; scrolling
+// back up (or reaching the top) grows it.
 // Ignore jitter smaller than this (points) when deciding the direction.
 const SCROLL_SLOP = 4;
 const TOP_ZONE = 24;
@@ -40,21 +36,8 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   const [sheetSlot, setSheetSlot] = useState<Slot | undefined>(undefined);
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
 
-  // 1 = big, 0 = compact.
-  const grow = useRef(new Animated.Value(1)).current;
-  const bigRef = useRef(true);
   const lastY = useRef(0);
-  const reduceMotion = useReduceMotion();
-
-  function setBig(big: boolean) {
-    if (bigRef.current === big) return;
-    bigRef.current = big;
-    if (reduceMotion) {
-      grow.setValue(big ? 1 : 0);
-      return;
-    }
-    Animated.spring(grow, { toValue: big ? 1 : 0, friction: 9, tension: 120, useNativeDriver: true }).start();
-  }
+  const { setBig } = useAddMealControls();
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -98,6 +81,8 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
     setSheetOpen(true);
   }
 
+  useAddMeal(focused, () => openSheet());
+
   const now = new Date();
 
   return (
@@ -127,17 +112,6 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
         </FadingHeader>
 
         <ArcFade height={140} />
-        <View style={[styles.floating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
-          <Animated.View
-            style={{
-              alignSelf: 'center',
-              transformOrigin: 'bottom',
-              transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [COMPACT_SCALE, 1] }) }],
-            }}
-          >
-            <AddMealButton size={BIG_SIZE} onPress={() => openSheet()} />
-          </Animated.View>
-        </View>
 
         <LogMealSheet
           visible={sheetOpen}
@@ -168,5 +142,4 @@ const styles = StyleSheet.create({
   errorCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 4 },
   errorText: { fontFamily: fonts.semiBold, color: colors.text, fontSize: 15 },
   retryText: { fontFamily: fonts.regular, color: colors.textMuted, fontSize: 13 },
-  floating: { position: 'absolute', left: 0, right: 0, bottom: 16 },
 });

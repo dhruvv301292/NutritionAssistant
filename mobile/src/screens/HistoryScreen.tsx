@@ -10,7 +10,7 @@ import Dashboard from '../components/Dashboard';
 import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import ArcFade from '../components/ArcFade';
-import { AddMealButton } from '../components/InputModeButtons';
+import { useAddMeal } from '../addMeal';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import WeekSummaryCard from '../components/WeekSummaryCard';
@@ -23,8 +23,6 @@ import type { DailySummary, Goals, Slot } from '../types/api';
 import { useTabBarSpace } from '../tabBarSpace';
 
 const LONG_PRESS_MS = 400;
-// The floating + matches Today's at rest.
-const ADD_SIZE = 68;
 
 const WEEKDAY_LABELS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
@@ -79,6 +77,8 @@ export default function HistoryScreen({
   const [mealsOpen, setMealsOpen] = useState(false);
   // Past day the Log a meal sheet is adding to (null = closed).
   const [addFor, setAddFor] = useState<{ date: string; slot?: Slot } | null>(null);
+  // The floating + (in App) logs a meal to the selected day.
+  useAddMeal(focused, () => setAddFor({ date: selectedDate }));
   const chevronTurn = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(chevronTurn, { toValue: mealsOpen ? 1 : 0, duration: 260, useNativeDriver: true }).start();
@@ -337,10 +337,6 @@ export default function HistoryScreen({
         </Animated.View>
 
         <ArcFade height={140} />
-        {/* Same + as Today: logs a meal to the selected day. */}
-        <View style={[styles.floating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
-          <AddMealButton size={ADD_SIZE} onPress={() => setAddFor({ date: selectedDate })} />
-        </View>
         <FadingHeader onHeight={setHeaderHeight} extra={10}>
             {/* While the week summary is up, the subtitle shows the week. */}
             <ScreenHeader title="History" subtitle={weekCard ? weekRangeLabel(weekStart) : subtitle} />
@@ -472,7 +468,6 @@ const styles = StyleSheet.create({
   dayCard: { backgroundColor: colors.surfaceSunken, borderRadius: radius.lg + 8, padding: 8, paddingBottom: 4 },
   mealsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 6 },
   mealsToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  floating: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   mealsToggleText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   emptyDay: {
     backgroundColor: colors.surfaceSunken,
