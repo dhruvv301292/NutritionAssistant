@@ -67,16 +67,20 @@ test('everyday units convert like the backend (oz on a drink is fluid ounces)', 
   for (const u of ['kg', 'lb', 'g']) assert.equal(toBasis(1, u, coke), null);
 });
 
-const recipe = { ...whey, is_recipe: true, serving_size: 990 } as Food;
+const recipe = { ...whey, is_recipe: true, serving_size: 100, batch_size: 990 } as Food;
 
 test('toBasis: batch on a recipe is a share of the whole batch', () => {
   assert.equal(toBasis(0.5, 'batch', recipe), 495);
 });
 
-test('toBasis: batch on a non-recipe food is null', () => {
-  assert.equal(toBasis(1, 'batch', whey), null);
+test('toBasis: batch on a recipe without a batch size is null', () => {
+  assert.equal(toBasis(1, 'batch', { ...recipe, batch_size: undefined }), null);
 });
 
-test('toBasis: serving on a recipe is null', () => {
-  assert.equal(toBasis(1, 'serving', recipe), null);
+test('toBasis: batch on a non-recipe food is null', () => {
+  assert.equal(toBasis(1, 'batch', { ...whey, batch_size: 500 }), null);
+});
+
+test('toBasis: serving on a recipe uses its serving size', () => {
+  assert.equal(toBasis(2, 'serving', recipe), 200);
 });

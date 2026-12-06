@@ -5,11 +5,14 @@ import {
   appendDraft,
   batchText,
   canSaveRecipe,
+  cardFromRecipe,
+  defaultServing,
   draftRequest,
   NEW_FLOW,
   rowsFromDraft,
   rowsFromRecipe,
   serverMessage,
+  servingValue,
   setRowQuantity,
   skipRequest,
 } from '../recipeDraft.ts';
@@ -91,7 +94,7 @@ test('rows from a draft: matched food, unsaved draft, candidates and said amount
 
 test('rows from a saved recipe keep ratio and entered amounts', () => {
   const recipe: Recipe = {
-    id: 5, title: 'Bowl', form: 'solid', food_id: 9, batch_size: 990, per_100: food(0),
+    id: 5, title: 'Bowl', form: 'solid', food_id: 9, batch_size: 990, serving_size: 100, per_100: food(0),
     ingredients: [{ food: food(1), quantity: 100, cooked_yield: 3, entered_quantity: 2, entered_unit: 'count' }],
   };
   const [row] = rowsFromRecipe(recipe);
@@ -140,6 +143,51 @@ test('Save needs a title, at least one row, and every row resolved with an amoun
   assert.equal(canSaveRecipe('Bowl', []), false);
   assert.equal(canSaveRecipe('Bowl', [ok(), ok({ food: null })]), false);
   assert.equal(canSaveRecipe('Bowl', [ok({ quantity: 0 })]), false);
+});
+
+test('Save also needs a serving above 0 when one is given', () => {
+  assert.equal(canSaveRecipe('Bowl', [ok()], 100), true);
+  assert.equal(canSaveRecipe('Bowl', [ok()], 0), false);
+  assert.equal(canSaveRecipe('Bowl', [ok()], NaN), false);
+  assert.equal(canSaveRecipe('Bowl', [ok()], -5), false);
+});
+
+// --- serving ---
+
+test('default serving: the whole batch for a drink, 100 g for a solid', () => {
+  assert.equal(defaultServing('liquid', 450), 450);
+  assert.equal(defaultServing('solid', 990), 100);
+});
+
+test('an unedited serving follows the default as rows and form change', () => {
+  const card = { title: 'Latte', form: 'liquid' as const, rows: [ok({ quantity: 300 })], serving: null };
+  assert.equal(servingValue(card), 300);
+  assert.equal(servingValue({ ...card, rows: [ok({ quantity: 300 }), ok({ key: 'k2', quantity: 50 })] }), 350);
+  assert.equal(servingValue({ ...card, form: 'solid' }), 100);
+  assert.equal(servingValue({ ...card, serving: undefined }), 300);
+});
+
+test('an edited serving is kept through row and form changes', () => {
+  const card = { title: 'Latte', form: 'liquid' as const, rows: [ok({ quantity: 300 })], serving: '250' };
+  assert.equal(servingValue(card), 250);
+  assert.equal(servingValue({ ...card, form: 'solid', rows: [ok({ quantity: 900 })] }), 250);
+  assert.equal(servingValue({ ...card, serving: '' }), 0);
+  assert.equal(servingValue({ ...card, serving: 'abc' }), 0);
+});
+
+test('a saved recipe opens on its serving; one equal to the default keeps following it', () => {
+  const recipe: Recipe = {
+    id: 5, title: 'Latte', form: 'liquid', food_id: 9, batch_size: 300, serving_size: 300, per_100: food(0),
+    ingredients: [{ food: food(1, { form: 'liquid', unit: 'ml' }), quantity: 300, cooked_yield: null, entered_quantity: null, entered_unit: null }],
+  };
+  const followed = cardFromRecipe(recipe);
+  assert.equal(followed.title, 'Latte');
+  assert.equal(followed.form, 'liquid');
+  assert.equal(followed.serving, null);
+  assert.equal(servingValue(followed), 300);
+  const chosen = cardFromRecipe({ ...recipe, serving_size: 150 });
+  assert.equal(chosen.serving, '150');
+  assert.equal(servingValue(chosen), 150);
 });
 
 test('batch text says cooked only for a solid with a ratio', () => {

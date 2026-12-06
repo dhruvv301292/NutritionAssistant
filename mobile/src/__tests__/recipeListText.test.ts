@@ -4,7 +4,7 @@ import { recipeBatchLine, recipePer100Line } from '../recipeListText.ts';
 import type { Recipe } from '../types/api.ts';
 
 const recipe = (extra: Partial<Recipe> = {}): Recipe => ({
-  id: 1, title: 'Chicken rice bowl', form: 'solid', food_id: 9, ingredients: [], batch_size: 990,
+  id: 1, title: 'Chicken rice bowl', form: 'solid', food_id: 9, ingredients: [], batch_size: 990, serving_size: 100,
   per_100: { calories: 156.6, protein: 10, carbs: 16.04, fat: 5.46, fiber: 1, sodium: 2 }, ...extra,
 });
 

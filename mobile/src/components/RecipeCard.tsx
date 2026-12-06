@@ -7,7 +7,7 @@ import { colors, fonts, radius } from '../theme';
 import { foodPer100, scale } from '../nutritionMath';
 import { amountChipText, valuesChipText } from '../resultRows';
 import { brandedName, ratioText, recipeBatchSize, recipePer100, type RecipeRow } from '../recipeCard';
-import { batchText, canSaveRecipe, type RecipeCardState } from '../recipeDraft';
+import { batchText, canSaveRecipe, servingValue, type RecipeCardState } from '../recipeDraft';
 import type { Candidate, FoodForm, TrackedMacro } from '../types/api';
 import MinusButton from './MinusButton';
 import NutritionTags from './NutritionTags';
@@ -21,6 +21,8 @@ type Props = {
   saveLabel: string;
   onTitle: (title: string) => void;
   onForm: (form: FoodForm) => void;
+  // The serving field's text once edited (see RecipeCardState.serving).
+  onServing: (text: string) => void;
   onEditQuantity: (row: RecipeRow) => void;
   onEditValues: (row: RecipeRow) => void;
   onEditRatio: (row: RecipeRow) => void;
@@ -32,7 +34,8 @@ type Props = {
 const rowTitle = (row: RecipeRow) => (row.food ? brandedName(row.food) : row.name);
 
 // The recipe card: title, ingredient rows (amount, cooking ratio, values,
-// macros for the full amount), solid/liquid, batch size and per-100 values.
+// macros for the full amount), solid/liquid, batch size, serving size and
+// per-100 values.
 // Display math mirrors Go; the backend recomputes on save.
 export default function RecipeCard({
   card,
@@ -42,6 +45,7 @@ export default function RecipeCard({
   saveLabel,
   onTitle,
   onForm,
+  onServing,
   onEditQuantity,
   onEditValues,
   onEditRatio,
@@ -53,7 +57,10 @@ export default function RecipeCard({
   const size = recipeBatchSize(rows);
   const per100 = recipePer100(rows);
   const cooks = rows.some((r) => r.food && r.quantity > 0 && r.cookedYield !== null);
-  const saveEnabled = canSaveRecipe(card.title, rows) && !busy && !saving;
+  const serving = servingValue(card);
+  // Unedited, the field shows the default (rounded) as rows change.
+  const servingText = card.serving ?? String(Math.round(serving * 10) / 10);
+  const saveEnabled = canSaveRecipe(card.title, rows, serving) && !busy && !saving;
   const titleRef = useRef<TextInput>(null);
   const perLabel = form === 'liquid' ? 'Per 100 ml' : `Per 100 g${cooks ? ' cooked' : ''}`;
 
@@ -167,6 +174,20 @@ export default function RecipeCard({
 
       <View style={styles.footer}>
         <Text style={styles.batch}>{batchText(size, form, cooks)}</Text>
+        <View style={styles.servingRow}>
+          <Text style={styles.servingLabel}>1 serving =</Text>
+          <TextInput
+            style={[styles.servingInput, !(serving > 0) && styles.servingInputBad]}
+            value={servingText}
+            onChangeText={onServing}
+            keyboardType="decimal-pad"
+            keyboardAppearance="dark"
+            selectTextOnFocus
+            accessibilityLabel={`Serving size in ${form === 'liquid' ? 'ml' : 'g'}`}
+            accessibilityHint="How much one serving of this recipe is"
+          />
+          <Text style={styles.servingUnit}>{form === 'liquid' ? 'ml' : 'g'}</Text>
+        </View>
         <Text style={styles.per}>{perLabel}:</Text>
         <NutritionTags nutrition={per100} trackedMacros={trackedMacros} size="sm" />
       </View>
@@ -224,6 +245,24 @@ const styles = StyleSheet.create({
   footer: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: 10, gap: 6 },
   batch: { fontFamily: fonts.bold, fontSize: 15, color: colors.text, fontVariant: ['tabular-nums'] },
   per: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted },
+  servingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  servingLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
+  servingInput: {
+    minWidth: 72,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontFamily: fonts.semiBold,
+    fontSize: 15,
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'right',
+  },
+  servingInputBad: { borderColor: colors.danger },
+  servingUnit: { fontFamily: fonts.medium, fontSize: 14, color: colors.textMuted },
   saveButton: {
     marginTop: 12,
     backgroundColor: colors.white,

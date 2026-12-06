@@ -47,8 +47,9 @@ test('save request carries food ids, drafts, flags and entered amounts', () => {
     row(food(9, 100), 30, null, { isDraft: true, fromLabel: true, edited: true }),
     row(null, 5, null),
   ];
-  const req = recipeSaveRequest('Chicken rice', 'solid', rows);
+  const req = recipeSaveRequest('Chicken rice', 'solid', rows, 250);
   assert.equal(req.title, 'Chicken rice');
+  assert.equal(req.serving_size, 250);
   assert.equal(req.form, 'solid');
   assert.equal(req.ingredients.length, 2);
   assert.deepEqual(req.ingredients[0], { food_id: 1, draft: null, edited: false, from_label: false, quantity: 500,

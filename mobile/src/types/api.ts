@@ -18,8 +18,10 @@ export type Food = {
   unitquantity: number;
   serving_size?: number;
   piece_size?: number;
-  // A saved recipe: serving_size is its whole cooked batch.
+  // A saved recipe: batch_size is its whole cooked batch and serving_size
+  // the recipe's serving.
   is_recipe?: boolean;
+  batch_size?: number;
   source: 'llm' | 'usda' | 'fatsecret' | 'user';
   owner_user_id?: number;
   based_on_food_id?: number;
@@ -186,6 +188,8 @@ export type Recipe = {
   food_id: number;
   ingredients: RecipeIngredient[];
   batch_size: number;
+  // The serving in effect, g or ml (the user's, else the default).
+  serving_size: number;
   per_100: Nutrition;
 };
 
@@ -215,6 +219,8 @@ export type RecipeDraft = {
   form?: FoodForm;
   ingredients?: DraftIngredient[];
   batch_size: number;
+  // The default serving for the card's form and batch.
+  serving_size?: number;
   per_100: Nutrition;
 };
 
@@ -240,9 +246,11 @@ export type RecipeSaveIngredient = {
   entered_unit: string | null;
 };
 
+// serving_size (g or ml) null = the default (100 g solid, the batch for a drink).
 export type RecipeSaveRequest = {
   title: string;
   form: FoodForm;
+  serving_size: number | null;
   ingredients: RecipeSaveIngredient[];
 };
 

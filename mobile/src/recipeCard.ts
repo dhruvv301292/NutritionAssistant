@@ -52,10 +52,11 @@ export function ratioText(row: RecipeRow): string | null {
   return `${Math.round(row.quantity)} ${row.unit} → ${Math.round(row.quantity * y)} ${row.unit} cooked ×${Math.round(y * 100) / 100}`;
 }
 
-export function recipeSaveRequest(title: string, form: FoodForm, rows: RecipeRow[]): RecipeSaveRequest {
+export function recipeSaveRequest(title: string, form: FoodForm, rows: RecipeRow[], servingSize: number | null = null): RecipeSaveRequest {
   return {
     title,
     form,
+    serving_size: servingSize,
     ingredients: rows
       .filter((row) => row.food)
       .map((row) => ({

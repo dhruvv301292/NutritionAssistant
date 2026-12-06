@@ -13,11 +13,12 @@ import {
   afterReply,
   appendDraft,
   canSaveRecipe,
+  cardFromRecipe,
   draftRequest,
   NEW_FLOW,
   pickRecipeCandidate,
-  rowsFromRecipe,
   serverMessage,
+  servingValue,
   setRowQuantity,
   skipRequest,
   type QuestionFlow,
@@ -107,7 +108,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
 
   // An existing recipe opens on its card.
   useEffect(() => {
-    if (visible) setCard(recipe ? { title: recipe.title, form: recipe.form, rows: rowsFromRecipe(recipe) } : null);
+    if (visible) setCard(recipe ? cardFromRecipe(recipe) : null);
   }, [visible, recipe]);
 
   // --- sending ---------------------------------------------------------
@@ -239,8 +240,8 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
 
   function save() {
     const c = cardRef.current;
-    if (!c || !canSaveRecipe(c.title, c.rows)) return;
-    const req = recipeSaveRequest(c.title.trim(), c.form, c.rows);
+    if (!c || !canSaveRecipe(c.title, c.rows, servingValue(c))) return;
+    const req = recipeSaveRequest(c.title.trim(), c.form, c.rows, servingValue(c));
     run(() => (recipe ? updateRecipe(recipe.id, req) : saveRecipe(req)), 'Could not save the recipe.');
   }
 
@@ -336,6 +337,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
                 saveLabel={recipe ? 'Save changes' : 'Save recipe'}
                 onTitle={(title) => updateCard((c) => ({ ...c, title }))}
                 onForm={(form) => updateCard((c) => ({ ...c, form }))}
+                onServing={(serving) => updateCard((c) => ({ ...c, serving }))}
                 onEditQuantity={(r) => setEditing({ key: r.key, kind: 'quantity' })}
                 onEditValues={(r) =>
                   r.food && isCookedVersion(r.food) ? cooked.editRawLabel(r.key, r) : setEditing({ key: r.key, kind: 'values' })

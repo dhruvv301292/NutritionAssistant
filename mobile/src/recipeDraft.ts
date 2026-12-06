@@ -3,7 +3,7 @@
 // for tests.
 import { isEverydayUnit } from './nutritionMath.ts';
 import { pickCandidate } from './resultRows.ts';
-import type { RecipeRow } from './recipeCard.ts';
+import { recipeBatchSize, type RecipeRow } from './recipeCard.ts';
 import type { Candidate, DraftIngredient, DraftLabel, DraftRequest, Food, FoodForm, Recipe, RecipeDraft } from './types/api';
 
 // A question waiting for its answer: the prompt (and labels) it was about.
@@ -37,7 +37,23 @@ export function afterReply(flow: QuestionFlow, req: DraftRequest, res: RecipeDra
   return { pending: null, asked: flow.asked };
 }
 
-export type RecipeCardState = { title: string; form: FoodForm; rows: RecipeRow[] };
+// serving: the serving field's text once the user has edited it; null (or
+// absent) follows defaultServing as the rows and form change.
+export type RecipeCardState = { title: string; form: FoodForm; rows: RecipeRow[]; serving?: string | null };
+
+// A recipe's serving when the user hasn't chosen one (mirrors Go's
+// recipes.DefaultServingSize): the whole batch for a drink, 100 g for a solid.
+export function defaultServing(form: FoodForm, batchSize: number): number {
+  return form === 'liquid' ? batchSize : 100;
+}
+
+// The serving the card shows and saves: the user's number (0 when the
+// text isn't a number), else the default for its form and batch.
+export function servingValue(card: RecipeCardState): number {
+  if (card.serving == null) return defaultServing(card.form, recipeBatchSize(card.rows));
+  const v = Number(card.serving.trim());
+  return card.serving.trim() !== '' && Number.isFinite(v) ? v : 0;
+}
 
 let rowSeq = 0;
 const nextKey = () => `recipe-row-${++rowSeq}`;
@@ -67,6 +83,15 @@ export function rowsFromDraft(ings: DraftIngredient[]): RecipeRow[] {
       fromLabel: it.from_label,
     };
   });
+}
+
+// A saved recipe's card. A serving equal to the default (within rounding)
+// keeps following it; any other is the user's.
+export function cardFromRecipe(recipe: Recipe): RecipeCardState {
+  const rows = rowsFromRecipe(recipe);
+  const saved = recipe.serving_size;
+  const follows = !(saved > 0) || Math.abs(saved - defaultServing(recipe.form, recipeBatchSize(rows))) < 0.5;
+  return { title: recipe.title, form: recipe.form, rows, serving: follows ? null : String(Math.round(saved * 10) / 10) };
 }
 
 export function rowsFromRecipe(recipe: Recipe): RecipeRow[] {
@@ -101,8 +126,9 @@ export function appendDraft(card: RecipeCardState | null, res: RecipeDraft): Rec
 }
 
 // recipeSaveRequest drops food-less rows, so Save waits until every row
-// has a food and an amount.
-export function canSaveRecipe(title: string, rows: RecipeRow[]): boolean {
+// has a food and an amount, and (when given) the serving is above 0.
+export function canSaveRecipe(title: string, rows: RecipeRow[], serving?: number): boolean {
+  if (serving !== undefined && !(serving > 0)) return false;
   return title.trim() !== '' && rows.length > 0 && rows.every((r) => r.food !== null && r.quantity > 0);
 }
 

@@ -6,8 +6,8 @@ import EditorSheet, { editorStyles as s } from './EditorSheet';
 
 type Mode = 'basis' | 'portion';
 
-// Amount eaten for one row, in g/ml or in servings (batches for a recipe) when the
-// food has a serving size. Changes only this meal.
+// Amount eaten for one row, in g/ml or in servings when the food (or
+// recipe) has a serving size. Changes only this meal.
 export default function QuantityEditorSheet({
   row,
   onClose,
@@ -60,7 +60,7 @@ export default function QuantityEditorSheet({
             autoFocus
             accessibilityLabel="Amount"
           />
-          <Text style={s.unit}>{mode === 'portion' ? (portion?.name === 'batch' ? 'batch' : 'serv') : unit}</Text>
+          <Text style={s.unit}>{mode === 'portion' ? 'serv' : unit}</Text>
         </View>
       </View>
       {serving ? (
@@ -68,7 +68,7 @@ export default function QuantityEditorSheet({
           <View style={s.segment}>
             {(['basis', 'portion'] as Mode[]).map((m) => (
               <Pressable key={m} onPress={() => switchMode(m)} haptic="select" style={[s.segmentItem, mode === m && s.segmentItemActive]}>
-                <Text style={[s.segmentText, mode === m && s.segmentTextActive]}>{m === 'basis' ? unit : portion?.name === 'batch' ? 'batch' : 'servings'}</Text>
+                <Text style={[s.segmentText, mode === m && s.segmentTextActive]}>{m === 'basis' ? unit : 'servings'}</Text>
               </Pressable>
             ))}
           </View>

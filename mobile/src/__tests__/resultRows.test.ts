@@ -179,7 +179,7 @@ test('an edit giving a volume of a solid uses the gram estimate', () => {
 });
 
 test('recipe portions show as fractions of a batch with the grams', () => {
-  const recipe = { ...whey, is_recipe: true, serving_size: 990 } as Food;
+  const recipe = { ...whey, is_recipe: true, serving_size: 100, batch_size: 990 } as Food;
   const at = (q: number, grams: number) => amountChipText(row(recipe, grams, { said: { quantity: q, unit: 'batch' } }));
   assert.equal(at(0.5, 495), '½ batch · 495 g');
   assert.equal(at(0.333, 330), '⅓ batch · 330 g');
@@ -190,12 +190,12 @@ test('recipe portions show as fractions of a batch with the grams', () => {
 });
 
 test('a batch amount said for a recipe food is kept as said', () => {
-  const recipe = { ...whey, is_recipe: true, serving_size: 990 } as Food;
+  const recipe = { ...whey, is_recipe: true, serving_size: 100, batch_size: 990 } as Food;
   const rows = rowsFromItems([{ food_name: 'Chili', quantity: 495, unit: 'g', parsed_quantity: 0.5, parsed_unit: 'batch', matched_food: recipe } as any]);
   assert.equal(amountChipText(rows[0]), '½ batch · 495 g');
 });
 
-const batchRecipe = { ...whey, is_recipe: true, serving_size: 990 } as Food;
+const batchRecipe = { ...whey, is_recipe: true, serving_size: 300, batch_size: 990 } as Food;
 
 test('recipe foods show values per 100 g, never per batch', () => {
   assert.equal(basisLabel(batchRecipe), 'per 100g');
@@ -203,8 +203,22 @@ test('recipe foods show values per 100 g, never per batch', () => {
   assert.deepEqual(macroLine(batchRecipe, []).map((m) => `${m.label} ${m.value}`), ['P 80', 'C 10', 'F 5']);
 });
 
-test('portionOf offers serving for foods, batch for recipes, nothing without a size', () => {
+test('portionOf offers servings for foods and recipes, nothing without a size', () => {
   assert.deepEqual(portionOf(wheyScoop), { name: 'serving', size: 31 });
-  assert.deepEqual(portionOf(batchRecipe), { name: 'batch', size: 990 });
+  assert.deepEqual(portionOf(batchRecipe), { name: 'serving', size: 300 });
   assert.equal(portionOf(whey), null);
+});
+
+test('a batch edit on a recipe converts with batch_size, not the serving', () => {
+  const [bowl] = rowsFromItems([item({ matched_food: batchRecipe, quantity: 300, unit: 'g' })]);
+  const [edited] = applyChanges([bowl], [{ op: 'update', ref: bowl.key, quantity: 0.5, unit: 'batch' } as never], []);
+  assert.equal(edited.quantity, 495);
+  assert.equal(amountChipText(edited), '½ batch · 495 g');
+});
+
+test('a serving edit on a recipe uses its serving size', () => {
+  const [bowl] = rowsFromItems([item({ matched_food: batchRecipe, quantity: 100, unit: 'g' })]);
+  const [edited] = applyChanges([bowl], [{ op: 'update', ref: bowl.key, quantity: 2, unit: 'serving' } as never], []);
+  assert.equal(edited.quantity, 600);
+  assert.equal(amountChipText(edited), '600 g');
 });
