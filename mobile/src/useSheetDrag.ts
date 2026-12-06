@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
+  Easing,
   Keyboard,
   PanResponder,
   type NativeScrollEvent,
@@ -9,41 +10,64 @@ import {
   type PanResponderCallbacks,
 } from 'react-native';
 
-// Pull a sheet down to close it, from its top (grab handle, title) or from
-// anywhere in its body while its list is scrolled to the top.
+// A pull this far past the top of the sheet's list (its bounce) closes it.
+const LIST_PULL_CLOSE = 60;
+
+// A bottom sheet in a Modal that slides itself in and out (the Modal has
+// animationType="none") so the dimmed backdrop fades with it, and that
+// closes by pulling down.
+// - `modalVisible` drives the Modal: it stays up until the exit finishes.
+// - Translate the sheet by `dragY`; fade the backdrop with `backdropOpacity`.
 // - `panHandlers` go on the header (claims touches there straight away).
-// - `bodyPanHandlers` go on the whole sheet (takes over a clear downward
-//   pull while the list is at its top).
-// - `onScroll` goes on the sheet's ScrollView (with scrollEventThrottle).
-// Translate the sheet by `dragY`. A pull past 120pt (or a quick flick)
-// slides the sheet out and calls onClose; otherwise it springs back.
-// `visible` is the Modal's: the sheet is put back in place as it reopens
-// (not on close, or the Modal's own slide-out would replay the exit).
+// - `bodyPanHandlers` go on the whole sheet: a clear downward pull on its
+//   non-scrolling parts (input bar, chips) drags it.
+// - `onScroll` / `onScrollEndDrag` go on the sheet's ScrollView: pulling
+//   its list down past the top and letting go closes the sheet. (A pull
+//   inside a native list can't be taken over by a JS gesture.)
+// - `dismiss` slides it out, then calls onClose (close button, backdrop).
+// A pull past 120pt (or a quick flick) slides the sheet out and calls
+// onClose; otherwise it springs back. When `visible` turns false from
+// outside, the sheet slides out before the Modal hides.
 export function useSheetDrag(onClose: () => void, visible: boolean) {
-  const dragY = useRef(new Animated.Value(0)).current;
+  const height = Dimensions.get('window').height;
+  const dragY = useRef(new Animated.Value(height)).current;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const atTop = useRef(true);
+  const closing = useRef(false);
+  const [modalVisible, setModalVisible] = useState(visible);
 
   useEffect(() => {
     if (visible) {
-      dragY.setValue(0);
+      closing.current = false;
       atTop.current = true;
+      setModalVisible(true);
+      dragY.setValue(height);
+      Animated.timing(dragY, { toValue: 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    } else {
+      Animated.timing(dragY, { toValue: height, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(
+        ({ finished }) => finished && setModalVisible(false)
+      );
     }
-  }, [visible, dragY]);
+  }, [visible, dragY, height]);
+
+  function dismiss() {
+    if (closing.current) return;
+    closing.current = true;
+    Keyboard.dismiss();
+    Animated.timing(dragY, { toValue: height, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() =>
+      closeRef.current()
+    );
+  }
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
 
   const drag: PanResponderCallbacks = {
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => dragY.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_, g) => {
-      if (g.dy > 120 || g.vy > 0.8) {
-        Keyboard.dismiss();
-        Animated.timing(dragY, { toValue: Dimensions.get('window').height, duration: 200, useNativeDriver: true }).start(() =>
-          closeRef.current()
-        );
-      } else {
-        Animated.spring(dragY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
-      }
+      if (g.dy > 120 || g.vy > 0.8) dismissRef.current();
+      else Animated.spring(dragY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
     },
     onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start(),
   };
@@ -73,6 +97,20 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     atTop.current = e.nativeEvent.contentOffset.y <= 0;
   };
+  const onScrollEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (e.nativeEvent.contentOffset.y < -LIST_PULL_CLOSE) dismiss();
+  };
 
-  return { dragY, panHandlers: header.panHandlers, bodyPanHandlers: body.panHandlers, onScroll };
+  const backdropOpacity = dragY.interpolate({ inputRange: [0, height], outputRange: [1, 0], extrapolate: 'clamp' });
+
+  return {
+    dragY,
+    backdropOpacity,
+    modalVisible,
+    dismiss,
+    panHandlers: header.panHandlers,
+    bodyPanHandlers: body.panHandlers,
+    onScroll,
+    onScrollEndDrag,
+  };
 }

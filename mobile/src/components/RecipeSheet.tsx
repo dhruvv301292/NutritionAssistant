@@ -225,7 +225,8 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
       if (session !== sessionRef.current) return;
       haptics.success();
       onSaved();
-      handleClose();
+      // Slides out with the card still on it, then resets.
+      dismiss();
     } catch (e) {
       if (session !== sessionRef.current) return;
       haptics.error();
@@ -269,7 +270,16 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   }
 
   // Pull the sheet down by its header to close it (as in Log a meal).
-  const { dragY, panHandlers: sheetPanHandlers, bodyPanHandlers, onScroll: onSheetScroll } = useSheetDrag(handleClose, visible);
+  const {
+    dragY,
+    backdropOpacity,
+    modalVisible,
+    dismiss,
+    panHandlers: sheetPanHandlers,
+    bodyPanHandlers,
+    onScroll: onSheetScroll,
+    onScrollEndDrag: onSheetScrollEnd,
+  } = useSheetDrag(handleClose, visible);
 
   // An ingredient that is the user's cooked version: its values come from
   // its raw label, edited there (as on the meal card).
@@ -282,8 +292,10 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   const lastQuestion = flow.pending ? messages.length - 1 : -1;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
-      <Pressable style={styles.backdrop} onPress={handleClose} />
+    <Modal visible={modalVisible} animationType="none" transparent onRequestClose={dismiss}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
+        <Pressable style={styles.backdrop} onPress={dismiss} />
+      </Animated.View>
       <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]} {...bodyPanHandlers}>
         <View {...sheetPanHandlers}>
           <View style={styles.grabberArea}>
@@ -291,13 +303,14 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
           </View>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>{recipe ? 'Edit recipe' : 'Add recipe'}</Text>
-            <SheetCloseButton onPress={handleClose} />
+            <SheetCloseButton onPress={dismiss} />
           </View>
         </View>
 
         <ScrollView
           ref={scrollRef}
           onScroll={onSheetScroll}
+          onScrollEndDrag={onSheetScrollEnd}
           scrollEventThrottle={16}
           style={{ flex: 1 }}
           contentContainerStyle={styles.content}

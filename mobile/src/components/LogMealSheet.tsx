@@ -385,7 +385,16 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
   // Pull the sheet down by its top (grab handle, title, slot chips) to
   // close it. The scrolling messages/cards area isn't part of the drag.
-  const { dragY, panHandlers: sheetPanHandlers, bodyPanHandlers, onScroll: onSheetScroll } = useSheetDrag(handleClose, visible);
+  const {
+    dragY,
+    backdropOpacity,
+    modalVisible,
+    dismiss,
+    panHandlers: sheetPanHandlers,
+    bodyPanHandlers,
+    onScroll: onSheetScroll,
+    onScrollEndDrag: onSheetScrollEnd,
+  } = useSheetDrag(handleClose, visible);
 
   // The last meal is logged: the empty field asks for more instead.
   const afterLogged = meals.length > 0 && meals[meals.length - 1].saved && !pendingPhoto;
@@ -393,10 +402,12 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
   const canSendTyped = draftText.trim().length > 0 && !sending;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose} onShow={() => {
+    <Modal visible={modalVisible} animationType="none" transparent onRequestClose={dismiss} onShow={() => {
         if (mode !== 'idle') pick(mode);
       }}>
-      <Pressable style={styles.backdrop} onPress={handleClose} />
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
+        <Pressable style={styles.backdrop} onPress={dismiss} />
+      </Animated.View>
       <Animated.View style={[styles.sheet, { top: insets.top, paddingBottom: keyboardHeight, transform: [{ translateY: dragY }] }]} {...bodyPanHandlers}>
         <View {...sheetPanHandlers}>
         <View style={styles.grabberArea}>
@@ -407,7 +418,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             <Text style={styles.headerTitle}>Log a meal</Text>
             {forDate && <Text style={styles.headerSub}>{loggingForLabel(forDate)}</Text>}
           </View>
-          <SheetCloseButton onPress={handleClose} />
+          <SheetCloseButton onPress={dismiss} />
         </View>
 
         <View style={styles.slotRow}>
@@ -472,6 +483,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         <ScrollView
           ref={scrollRef}
           onScroll={onSheetScroll}
+          onScrollEndDrag={onSheetScrollEnd}
           scrollEventThrottle={16}
           style={{ flex: 1 }}
           contentContainerStyle={styles.content}

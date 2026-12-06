@@ -285,10 +285,8 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
         <RecipeSheet
           visible={recipeSheet.open}
           onClose={() => setRecipeSheet((s) => ({ ...s, open: false }))}
-          onSaved={() => {
-            setRecipeSheet((s) => ({ ...s, open: false }));
-            loadRecipes();
-          }}
+          // The sheet slides itself out after a save, then calls onClose.
+          onSaved={loadRecipes}
           recipe={recipeSheet.recipe}
           trackedMacros={goals?.tracked_macros ?? []}
         />
