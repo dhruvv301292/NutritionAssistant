@@ -13,21 +13,25 @@ const PILL_PAD = 22;
 const LABEL_GAP = 8;
 
 // The one floating button shared by the tabs. `morph` runs 0 (round +) to
-// 1 (pill with `label`) and follows the tab swipe, so the + grows into
-// "+ Add recipe" as Plan slides in.
+// 1 (pill with `label`); App widens it briefly when the button's job changes.
+// `labels` are every label it may show, measured up front so the pill knows
+// its width the moment the label changes.
 export default function FloatingAddButton({
   morph,
   label,
+  labels,
   accessibilityLabel,
   onPress,
 }: {
   morph: Animated.AnimatedInterpolation<number> | Animated.Value;
   label: string;
+  labels: string[];
   accessibilityLabel: string;
   onPress: () => void;
 }) {
-  // The label's natural width, measured off-screen once fonts are in.
-  const [labelWidth, setLabelWidth] = useState(0);
+  // Each label's natural width, measured off-screen once fonts are in.
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  const labelWidth = widths[label] ?? 0;
   const at = (from: number, to: number) => morph.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   const pillWidth = PILL_PAD + ICON + LABEL_GAP + labelWidth + PILL_PAD;
 
@@ -54,9 +58,18 @@ export default function FloatingAddButton({
         </Animated.View>
       </Animated.View>
       <View style={styles.measure} pointerEvents="none">
-        <Text style={styles.label} onLayout={(e) => setLabelWidth(Math.ceil(e.nativeEvent.layout.width))}>
-          {label}
-        </Text>
+        {labels.map((l) => (
+          <Text
+            key={l}
+            style={styles.label}
+            onLayout={(e) => {
+              const w = Math.ceil(e.nativeEvent.layout.width);
+              setWidths((prev) => (prev[l] === w ? prev : { ...prev, [l]: w }));
+            }}
+          >
+            {l}
+          </Text>
+        ))}
       </View>
     </Pressable>
   );
@@ -80,5 +93,5 @@ const styles = StyleSheet.create({
   dark: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   labelClip: { overflow: 'hidden' },
   label: { fontFamily: fonts.semiBold, fontSize: 18, color: colors.text },
-  measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },
+  measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, alignItems: 'flex-start' },
 });

@@ -160,6 +160,10 @@ const HISTORY_PAGE = 0;
 const TODAY_PAGE = 1;
 const PLAN_PAGE = 2;
 
+const MEAL_LABEL = 'Add a meal';
+const RECIPE_LABEL = 'Add a recipe';
+const LABEL_MS = 2000;
+
 // The floating + shrinks to this scale while Today scrolls down.
 const ADD_COMPACT_SCALE = 52 / 68;
 
@@ -197,7 +201,31 @@ function MainTabs() {
   useEffect(() => {
     if (activeIndex !== TODAY_PAGE) addControls.setBig(true);
   }, [activeIndex, addControls]);
-  const addMorph = progress.interpolate({ inputRange: [TODAY_PAGE, PLAN_PAGE], outputRange: [0, 1], extrapolate: 'clamp' });
+  // Crossing into or out of Plan, the + widens to say what it does now
+  // ("Add a recipe" / "Add a meal") for LABEL_MS, then shrinks back.
+  // History <-> Today leaves it alone.
+  const addMorph = useRef(new Animated.Value(0)).current; // 0 round +, 1 with label
+  const [addLabel, setAddLabel] = useState(MEAL_LABEL);
+  const prevPage = useRef(activeIndex);
+  const labelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const wasPlan = prevPage.current === PLAN_PAGE;
+    const isPlan = activeIndex === PLAN_PAGE;
+    prevPage.current = activeIndex;
+    if (wasPlan === isPlan) return;
+    const morphTo = (v: number) => {
+      if (reduceMotion) addMorph.setValue(v);
+      else if (v === 1) Animated.spring(addMorph, { toValue: 1, friction: 9, tension: 90, useNativeDriver: false }).start();
+      else Animated.timing(addMorph, { toValue: 0, duration: 280, useNativeDriver: false }).start();
+    };
+    setAddLabel(isPlan ? RECIPE_LABEL : MEAL_LABEL);
+    morphTo(1);
+    if (labelTimer.current) clearTimeout(labelTimer.current);
+    labelTimer.current = setTimeout(() => morphTo(0), LABEL_MS);
+  }, [activeIndex, addMorph, reduceMotion]);
+  useEffect(() => () => {
+    if (labelTimer.current) clearTimeout(labelTimer.current);
+  }, []);
 
   // False while the tab bar's pill is being dragged or settling; it drives
   // `progress` itself then.
@@ -259,8 +287,9 @@ function MainTabs() {
           >
             <FloatingAddButton
               morph={addMorph}
-              label="Add recipe"
-              accessibilityLabel={activeIndex === PLAN_PAGE ? 'Add recipe' : 'Log a meal'}
+              label={addLabel}
+              labels={[MEAL_LABEL, RECIPE_LABEL]}
+              accessibilityLabel={activeIndex === PLAN_PAGE ? RECIPE_LABEL : MEAL_LABEL}
               onPress={() => addHandler.current?.()}
             />
           </Animated.View>
