@@ -159,8 +159,8 @@ function TabBar({
                 width: pill.width,
                 transform: [
                   { translateX },
-                  { scaleX: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 1], outputRange: [0.88, 1.22] })) },
-                  { scaleY: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 1], outputRange: [1.1, 0.86] })) },
+                  { scaleX: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.88, 1, 1.22] })) },
+                  { scaleY: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.1, 1, 0.86] })) },
                 ],
               },
             ]}
