@@ -10,7 +10,7 @@ import Dashboard from '../components/Dashboard';
 import LogMealSheet from '../components/LogMealSheet';
 import MacroBreakdownSheet from '../components/MacroBreakdownSheet';
 import ArcFade from '../components/ArcFade';
-import { useAddMeal } from '../addMeal';
+import { useFloatingAdd } from '../addMeal';
 import FadingHeader from '../components/FadingHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import WeekSummaryCard from '../components/WeekSummaryCard';
@@ -78,7 +78,7 @@ export default function HistoryScreen({
   // Past day the Log a meal sheet is adding to (null = closed).
   const [addFor, setAddFor] = useState<{ date: string; slot?: Slot } | null>(null);
   // The floating + (in App) logs a meal to the selected day.
-  useAddMeal(focused, () => setAddFor({ date: selectedDate }));
+  useFloatingAdd(focused, () => setAddFor({ date: selectedDate }));
   const chevronTurn = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(chevronTurn, { toValue: mealsOpen ? 1 : 0, duration: 260, useNativeDriver: true }).start();

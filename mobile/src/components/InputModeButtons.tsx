@@ -9,22 +9,6 @@ export type InputMode = 'keyboard' | 'mic' | 'camera';
 
 const ALL_MODES: InputMode[] = ['mic', 'camera', 'keyboard'];
 
-// The round + that opens the Log a meal sheet (floating on Today and History).
-export function AddMealButton({ size, onPress }: { size: number; onPress: () => void }) {
-  const onGlass = glassAvailable();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Log a meal"
-      style={[styles.button, !onGlass && styles.dark, { width: size, height: size, borderRadius: radius.pill }]}
-    >
-      <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={size / 2} />
-      <Feather name="plus" size={Math.round(size * 0.44)} color={colors.text} />
-    </Pressable>
-  );
-}
-
 // The round mic, camera and keyboard buttons that start a message, in the
 // Log a meal sheet (48pt). `modes` picks which show: while typing, mic and
 // camera sit above the keyboard; while listening, camera and keyboard.

@@ -17,6 +17,7 @@ import type { Goals, Recipe, TrackedMacro } from '../types/api';
 import RecipeSheet from '../components/RecipeSheet';
 import { recipeBatchLine, recipePer100Line } from '../recipeListText';
 import { useTabBarSpace } from '../tabBarSpace';
+import { useFloatingAdd } from '../addMeal';
 import { GlassFill, glassAvailable } from '../components/Glass';
 
 type NumericGoalKey = 'calorie_goal' | 'protein_goal' | 'carb_goal' | 'fat_goal' | 'fiber_goal' | 'sodium_goal';
@@ -54,6 +55,8 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
   // The recipe sheet. The opened recipe is held here (not read from the list)
   // so refetching the list can't reset the card mid-edit.
   const [recipeSheet, setRecipeSheet] = useState<{ open: boolean; recipe?: Recipe }>({ open: false });
+  // The floating button (in App) reads "+ Add recipe" here.
+  useFloatingAdd(focused, () => setRecipeSheet({ open: true }));
 
   const loadRecipes = useCallback(() => {
     setRecipesError(false);
@@ -277,18 +280,6 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
         </Modal>
 
         <BottomFade height={30} even />
-        <View style={[styles.floating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
-          <Pressable
-            onPress={() => setRecipeSheet({ open: true })}
-            accessibilityRole="button"
-            accessibilityLabel="Add recipe"
-            style={[styles.addRecipe, !glassAvailable() && styles.addRecipeSolid]}
-          >
-            <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={radius.pill} />
-            <Feather name="plus" size={18} color={colors.text} />
-            <Text style={styles.addRecipeText}>Add recipe</Text>
-          </Pressable>
-        </View>
 
         <RecipeSheet
           visible={recipeSheet.open}
@@ -438,21 +429,6 @@ const styles = StyleSheet.create({
   recipeRow: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 16, gap: 3, marginBottom: 8 },
   recipeTitle: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
   recipeSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
-  floating: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  addRecipe: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    paddingHorizontal: 22,
-    borderRadius: radius.pill,
-    shadowColor: '#000',
-    shadowOpacity: 0.7,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  addRecipeSolid: { backgroundColor: colors.surfaceRaised },
-  addRecipeText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
   importButton: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Animated, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
 import Pressable from './src/components/HapticPressable';
 import { haptics } from './src/haptics';
 import PagerView from 'react-native-pager-view';
@@ -22,7 +22,7 @@ import { dragPosition, tabPill } from './src/tabPill';
 import { TabBarSpaceContext } from './src/tabBarSpace';
 import { PagerLockContext } from './src/pagerLock';
 import { AddMealContext, type AddMealControls } from './src/addMeal';
-import { AddMealButton } from './src/components/InputModeButtons';
+import FloatingAddButton from './src/components/FloatingAddButton';
 import { useReduceMotion } from './src/useReduceMotion';
 import { GlassFill } from './src/components/Glass';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
@@ -160,10 +160,8 @@ const HISTORY_PAGE = 0;
 const TODAY_PAGE = 1;
 const PLAN_PAGE = 2;
 
-// The floating + is big at rest and shrinks to ADD_COMPACT while Today
-// scrolls down.
-const ADD_BIG = 68;
-const ADD_COMPACT = 52;
+// The floating + shrinks to this scale while Today scrolls down.
+const ADD_COMPACT_SCALE = 52 / 68;
 
 function MainTabs() {
   const [activeIndex, setActiveIndex] = useState(INITIAL_PAGE);
@@ -174,10 +172,9 @@ function MainTabs() {
   const progress = useRef(new Animated.Value(INITIAL_PAGE)).current;
   const pagerRef = useRef<PagerView>(null);
 
-  // The floating + sits above the pager, so it stays put between History
-  // and Today; the focused screen says what a press does. It slides off
-  // with Today as Plan (which has its own Add recipe button) comes in.
-  const { width } = useWindowDimensions();
+  // One floating button sits above the pager, so it stays put across tabs;
+  // the focused screen says what a press does. It's a round + on History
+  // and Today and grows into "+ Add recipe" as Plan slides in.
   const reduceMotion = useReduceMotion();
   const addHandler = useRef<(() => void) | null>(null);
   const addGrow = useRef(new Animated.Value(1)).current; // 1 big, 0 compact
@@ -200,7 +197,7 @@ function MainTabs() {
   useEffect(() => {
     if (activeIndex !== TODAY_PAGE) addControls.setBig(true);
   }, [activeIndex, addControls]);
-  const onPlan = activeIndex === PLAN_PAGE;
+  const addMorph = progress.interpolate({ inputRange: [TODAY_PAGE, PLAN_PAGE], outputRange: [0, 1], extrapolate: 'clamp' });
 
   // False while the tab bar's pill is being dragged or settling; it drives
   // `progress` itself then.
@@ -253,31 +250,21 @@ function MainTabs() {
             </View>
           ))}
         </PagerView>
-        <Animated.View
-          style={[
-            styles.addFloating,
-            {
-              bottom: 16 + tabBarSpace,
-              transform: [
-                // `progress` is native-driver-free (the tab pill uses it), so
-                // the slide and the shrink are on separate views.
-                { translateX: progress.interpolate({ inputRange: [TODAY_PAGE, PLAN_PAGE], outputRange: [0, -width], extrapolate: 'clamp' }) },
-              ],
-            },
-          ]}
-          pointerEvents={onPlan ? 'none' : 'box-none'}
-          accessibilityElementsHidden={onPlan}
-          importantForAccessibility={onPlan ? 'no-hide-descendants' : 'auto'}
-        >
+        <View style={[styles.addFloating, { bottom: 16 + tabBarSpace }]} pointerEvents="box-none">
           <Animated.View
             style={{
               transformOrigin: 'bottom',
-              transform: [{ scale: addGrow.interpolate({ inputRange: [0, 1], outputRange: [ADD_COMPACT / ADD_BIG, 1] }) }],
+              transform: [{ scale: addGrow.interpolate({ inputRange: [0, 1], outputRange: [ADD_COMPACT_SCALE, 1] }) }],
             }}
           >
-            <AddMealButton size={ADD_BIG} onPress={() => addHandler.current?.()} />
+            <FloatingAddButton
+              morph={addMorph}
+              label="Add recipe"
+              accessibilityLabel={activeIndex === PLAN_PAGE ? 'Add recipe' : 'Log a meal'}
+              onPress={() => addHandler.current?.()}
+            />
           </Animated.View>
-        </Animated.View>
+        </View>
         <TabBar progress={progress} onSelect={selectPage} onHeight={setTabBarSpace} pagerDriven={pagerDriven} />
       </View>
     </AddMealContext.Provider>

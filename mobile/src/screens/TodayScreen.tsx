@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Pressable from '../components/HapticPressable';
-import { useAddMeal, useAddMealControls } from '../addMeal';
+import { useFloatingAdd, useFloatingAddControls } from '../addMeal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dailySummary, getGoals } from '../api/client';
 import ArcFade from '../components/ArcFade';
@@ -37,7 +37,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
   const [activeMacro, setActiveMacro] = useState<MacroDef | CaloriesDef | null>(null);
 
   const lastY = useRef(0);
-  const { setBig } = useAddMealControls();
+  const { setBig } = useFloatingAddControls();
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -81,7 +81,7 @@ export default function TodayScreen({ focused }: { focused: boolean }) {
     setSheetOpen(true);
   }
 
-  useAddMeal(focused, () => openSheet());
+  useFloatingAdd(focused, () => openSheet());
 
   const now = new Date();
 
