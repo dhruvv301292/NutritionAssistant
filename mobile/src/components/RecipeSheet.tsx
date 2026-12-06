@@ -192,9 +192,18 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   function pick(m: InputMode) {
     if (busyRef.current) return;
     setNotice(null);
+    // Leaving dictation for another input: drop it without sending; what
+    // was heard so far moves into the text field.
+    if (bottomRef.current === 'mic' && m !== 'mic') {
+      const heard = dictation.transcript.trim();
+      dictation.abort();
+      if (heard) setDraftText((d) => (d.trim() ? `${d.trim()} ${heard}` : heard));
+      setBottom('idle');
+    }
     if (m === 'camera') {
       photos.choose();
     } else if (m === 'mic') {
+      Keyboard.dismiss();
       setBottom('mic');
       const session = sessionRef.current;
       dictation.start(() => session === sessionRef.current && bottomRef.current === 'mic');

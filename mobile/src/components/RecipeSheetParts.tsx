@@ -2,14 +2,14 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Pressable from './HapticPressable';
-import { cameraAvailable } from '../labelPhoto';
 import { colors, fonts, radius } from '../theme';
 import { GlassFill, glassAvailable } from './Glass';
 import InputModeButtons, { type InputMode } from './InputModeButtons';
 import ListeningMic from './ListeningMic';
 
-// The sheet's bottom bar: input buttons (plus Send once photos are
-// attached), the listening mic, or the camera + Send row while typing.
+// The sheet's bottom bar, like Log a meal's: input buttons (plus Send once
+// photos are attached); camera and keyboard either side of the listening
+// mic; or mic and camera beside Send while typing.
 export function RecipeInputBar({
   mode,
   busy,
@@ -29,7 +29,19 @@ export function RecipeInputBar({
   onStopMic: () => void;
   onSend: () => void;
 }) {
-  if (mode === 'mic') return <ListeningMic volume={volume} onPress={onStopMic} />;
+  if (mode === 'mic') {
+    return (
+      <View style={styles.micRow}>
+        <View style={styles.micSide}>
+          <InputModeButtons size={48} onPick={onPick} modes={['camera']} />
+        </View>
+        <ListeningMic volume={volume} onPress={onStopMic} />
+        <View style={styles.micSide}>
+          <InputModeButtons size={48} onPick={onPick} modes={['keyboard']} />
+        </View>
+      </View>
+    );
+  }
   if (mode === 'idle') {
     return (
       <View style={styles.idleRow}>
@@ -40,19 +52,7 @@ export function RecipeInputBar({
   }
   return (
     <View style={styles.sendRow}>
-      {cameraAvailable() ? (
-        <Pressable
-          onPress={() => onPick('camera')}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel="Add label photos"
-          style={styles.sideButton}
-        >
-          <Feather name="camera" size={18} color={colors.text} />
-        </Pressable>
-      ) : (
-        <View />
-      )}
+      <InputModeButtons size={48} gap={12} onPick={onPick} disabled={busy} modes={['mic', 'camera']} />
       <SendButton onPress={onSend} enabled={canSend} />
     </View>
   );
@@ -114,14 +114,9 @@ export function DeleteRecipeRow({
 const styles = StyleSheet.create({
   idleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18 },
   sendRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sideButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  micRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // Lifts the side buttons level with the mic (its caption sits below).
+  micSide: { flex: 1, alignItems: 'center', paddingBottom: 34 },
   sendButton: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   deleteLink: { alignSelf: 'center', paddingVertical: 4 },
   deleteText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.danger },
