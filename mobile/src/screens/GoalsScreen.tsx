@@ -15,7 +15,7 @@ import { fitnessCalorieGoal, fitnessGoalOptions } from '../fitnessGoal';
 import { colors, fonts, numberText, radius } from '../theme';
 import type { Goals, Recipe, TrackedMacro } from '../types/api';
 import RecipeSheet from '../components/RecipeSheet';
-import { recipeBatchLine, recipePer100Line } from '../recipeListText';
+import { recipeServingLine } from '../recipeListText';
 import { useTabBarSpace } from '../tabBarSpace';
 import { useCollapseOnScroll, useFloatingAdd } from '../addMeal';
 import { GlassFill, glassAvailable } from '../components/Glass';
@@ -207,8 +207,8 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
                   accessibilityRole="button"
                   style={styles.recipeRow}
                 >
-                  <Text style={styles.recipeTitle} numberOfLines={1}>{recipeBatchLine(r)}</Text>
-                  <Text style={styles.recipeSub} numberOfLines={1}>{recipePer100Line(r)}</Text>
+                  <Text style={styles.recipeTitle} numberOfLines={1}>{r.title}</Text>
+                  <Text style={styles.recipeSub} numberOfLines={1}>{recipeServingLine(r)}</Text>
                 </Pressable>
               ))}
 

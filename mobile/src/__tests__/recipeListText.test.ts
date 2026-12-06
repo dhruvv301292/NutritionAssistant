@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recipeBatchLine, recipePer100Line } from '../recipeListText.ts';
+import { recipeServingLine } from '../recipeListText.ts';
 import type { Recipe } from '../types/api.ts';
 
 const recipe = (extra: Partial<Recipe> = {}): Recipe => ({
@@ -8,12 +8,14 @@ const recipe = (extra: Partial<Recipe> = {}): Recipe => ({
   per_100: { calories: 156.6, protein: 10, carbs: 16.04, fat: 5.46, fiber: 1, sodium: 2 }, ...extra,
 });
 
-test('batch line uses g for solids and ml for liquids', () => {
-  assert.equal(recipeBatchLine(recipe()), 'Chicken rice bowl · 990 g batch');
-  assert.equal(recipeBatchLine(recipe({ title: 'Soup', form: 'liquid', batch_size: 1200.4 })), 'Soup · 1,200 ml batch');
+test('serving line scales per-100 values to the serving, kcal rounded and macros to one decimal', () => {
+  assert.equal(recipeServingLine(recipe()), '157 kcal · 10P 16C 5.5F per 100 g serving');
+  assert.equal(recipeServingLine(recipe({ serving_size: 250 })), '392 kcal · 25P 40.1C 13.7F per 250 g serving');
 });
 
-test('per-100 line rounds kcal and shows macros to one decimal without trailing zero', () => {
-  assert.equal(recipePer100Line(recipe()), '157 kcal · 10P 16C 5.5F per 100 g');
-  assert.equal(recipePer100Line(recipe({ form: 'liquid' })), '157 kcal · 10P 16C 5.5F per 100 ml');
+test('serving line uses ml for liquids and rounds the serving size', () => {
+  assert.equal(
+    recipeServingLine(recipe({ form: 'liquid', serving_size: 577.361 })),
+    '904 kcal · 57.7P 92.6C 31.5F per 577 ml serving'
+  );
 });
