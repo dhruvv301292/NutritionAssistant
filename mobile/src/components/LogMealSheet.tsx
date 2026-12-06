@@ -392,8 +392,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
     dismiss,
     panHandlers: sheetPanHandlers,
     bodyPanHandlers,
-    onScroll: onSheetScroll,
-    onScrollEndDrag: onSheetScrollEnd,
+    listProps,
   } = useSheetDrag(handleClose, visible);
 
   // The last meal is logged: the empty field asks for more instead.
@@ -482,9 +481,7 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
 
         <ScrollView
           ref={scrollRef}
-          onScroll={onSheetScroll}
-          onScrollEndDrag={onSheetScrollEnd}
-          scrollEventThrottle={16}
+          {...listProps}
           style={{ flex: 1 }}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"

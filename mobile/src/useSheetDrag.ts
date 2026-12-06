@@ -24,9 +24,11 @@ const LIST_FLICK = 0.5; // points per ms
 // - `panHandlers` go on the header (claims touches there straight away).
 // - `bodyPanHandlers` go on the whole sheet: a clear downward pull on its
 //   non-scrolling parts (input bar, chips) drags it.
-// - `onScroll` / `onScrollEndDrag` go on the sheet's ScrollView: pulling
-//   its list down past the top and letting go closes the sheet. (A pull
-//   inside a native list can't be taken over by a JS gesture.)
+// - `listProps` go on the sheet's ScrollView. A list shorter than the sheet
+//   then can't bounce, so a pull on it drags the sheet like anywhere else.
+//   A longer list, pulled down past its top and let go, closes the sheet
+//   (a pull inside a scrolling native list can't be taken over by a JS
+//   gesture).
 // - `dismiss` slides it out, then calls onClose (close button, backdrop).
 // A pull past 120pt (or a quick flick) slides the sheet out and calls
 // onClose; otherwise it springs back. When `visible` turns false from
@@ -97,13 +99,21 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
     })
   ).current;
 
+  // The furthest the list was pulled past its top during this drag.
+  const pulled = useRef(0);
+  const onScrollBeginDrag = () => {
+    pulled.current = 0;
+  };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    atTop.current = e.nativeEvent.contentOffset.y <= 0;
+    const y = e.nativeEvent.contentOffset.y;
+    atTop.current = y <= 0;
+    if (y < 0) pulled.current = Math.max(pulled.current, -y);
   };
   const onScrollEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, velocity } = e.nativeEvent;
+    const pull = Math.max(pulled.current, -contentOffset.y);
     // velocity.y is negative for a downward flick.
-    if (contentOffset.y < -LIST_PULL_CLOSE || (contentOffset.y <= 0 && (velocity?.y ?? 0) < -LIST_FLICK)) dismiss();
+    if (pull > LIST_PULL_CLOSE || (contentOffset.y <= 0 && (velocity?.y ?? 0) < -LIST_FLICK)) dismiss();
   };
 
   const backdropOpacity = dragY.interpolate({ inputRange: [0, height], outputRange: [1, 0], extrapolate: 'clamp' });
@@ -115,7 +125,6 @@ export function useSheetDrag(onClose: () => void, visible: boolean) {
     dismiss,
     panHandlers: header.panHandlers,
     bodyPanHandlers: body.panHandlers,
-    onScroll,
-    onScrollEndDrag,
+    listProps: { onScroll, onScrollBeginDrag, onScrollEndDrag, scrollEventThrottle: 16, alwaysBounceVertical: false },
   };
 }

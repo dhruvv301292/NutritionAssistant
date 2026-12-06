@@ -277,8 +277,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
     dismiss,
     panHandlers: sheetPanHandlers,
     bodyPanHandlers,
-    onScroll: onSheetScroll,
-    onScrollEndDrag: onSheetScrollEnd,
+    listProps,
   } = useSheetDrag(handleClose, visible);
 
   // An ingredient that is the user's cooked version: its values come from
@@ -318,9 +317,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
 
         <ScrollView
           ref={scrollRef}
-          onScroll={onSheetScroll}
-          onScrollEndDrag={onSheetScrollEnd}
-          scrollEventThrottle={16}
+          {...listProps}
           style={{ flex: 1 }}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
