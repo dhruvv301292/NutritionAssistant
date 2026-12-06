@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
 import Pressable from './src/components/HapticPressable';
 import { haptics } from './src/haptics';
 import PagerView from 'react-native-pager-view';
@@ -44,6 +44,8 @@ const SWIPE_STRETCH = 1;
 const LAND_KICK = 9;
 // How much the whole bar flexes at the pill's full stretch.
 const BAR_FLEX = 0.045;
+// How long the pill glides to a tapped tab.
+const TAP_GLIDE_MS = 360;
 // The bar is see-through glass; the selected tab's pill is a darker glass
 // on it (as in Apple Music).
 const BAR_FALLBACK = 'rgba(28,28,30,0.72)';
@@ -95,13 +97,18 @@ function TabBar({
   const squash = useRef(new Animated.Value(0)).current;
   const reduceMotion = useReduceMotion();
 
-  // Swiping between pages: the pill stretches most halfway between two tabs
-  // and wobbles as it lands. Taps and drags animate it themselves.
+  // Swiping between pages or tapping a tab: the pill (and the bar with it)
+  // stretches most halfway between two tabs and wobbles as it lands.
+  // Dragging the pill lifts it instead.
   const swiping = useRef(false);
+  const tapping = useRef(false);
+  function wobble() {
+    Animated.spring(squash, { toValue: 0, velocity: -LAND_KICK, friction: 2.4, tension: 150, useNativeDriver: false }).start();
+  }
   useEffect(() => {
     if (reduceMotion) return;
     const id = progress.addListener(({ value }) => {
-      if (!pagerDriven.current) return;
+      if (!pagerDriven.current && !tapping.current) return;
       const f = value - Math.floor(value);
       if (f > 0.01 && f < 0.99) {
         if (!swiping.current) squash.stopAnimation();
@@ -109,7 +116,7 @@ function TabBar({
         squash.setValue(SWIPE_STRETCH * 4 * f * (1 - f));
       } else if (swiping.current) {
         swiping.current = false;
-        Animated.spring(squash, { toValue: 0, velocity: -LAND_KICK, friction: 2.4, tension: 150, useNativeDriver: false }).start();
+        wobble();
       }
     });
     return () => progress.removeListener(id);
@@ -150,14 +157,19 @@ function TabBar({
       onSelect(i);
       return;
     }
+    if (i === highlightedRef.current) {
+      // Already here: just the landing wobble.
+      wobble();
+      onSelect(i);
+      return;
+    }
+    // The pill (and the whole bar) stretch and land exactly as on a swipe:
+    // the swipe listener reads this glide too.
     pagerDriven.current = false;
+    tapping.current = true;
     progress.stopAnimation();
-    squash.stopAnimation();
-    Animated.sequence([
-      Animated.timing(squash, { toValue: 1, duration: 120, useNativeDriver: false }),
-      Animated.spring(squash, { toValue: 0, friction: 2.4, tension: 150, useNativeDriver: false }),
-    ]).start();
-    Animated.spring(progress, { toValue: i, friction: 6, tension: 70, useNativeDriver: false }).start(() => {
+    Animated.timing(progress, { toValue: i, duration: TAP_GLIDE_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start(() => {
+      tapping.current = false;
       pagerDriven.current = true;
     });
     onSelect(i);
