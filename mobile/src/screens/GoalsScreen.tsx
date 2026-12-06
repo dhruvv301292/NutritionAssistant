@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, KeyboardAvoidingView, LayoutAnimation, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Pressable from '../components/HapticPressable';
 import { haptics } from '../haptics';
 import { Feather } from '@expo/vector-icons';
@@ -19,6 +19,7 @@ import { recipeServingLine } from '../recipeListText';
 import { useTabBarSpace } from '../tabBarSpace';
 import { useCollapseOnScroll, useFloatingAdd } from '../addMeal';
 import { GlassFill, glassAvailable } from '../components/Glass';
+import { useReduceMotion } from '../useReduceMotion';
 
 type NumericGoalKey = 'calorie_goal' | 'protein_goal' | 'carb_goal' | 'fat_goal' | 'fiber_goal' | 'sodium_goal';
 
@@ -95,6 +96,8 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
 
   useEffect(() => () => { flush(); }, [flush]);
 
+  const reduceMotion = useReduceMotion();
+
   function update(next: Goals) {
     setGoals(next);
     setError(null);
@@ -137,6 +140,16 @@ export default function GoalsScreen({ focused }: { focused: boolean }) {
 
   function toggleMacro(key: TrackedMacro) {
     if (!goals) return;
+    // The tile grows open (or folds to its name and switch) and the tiles
+    // around it slide into place; its contents fade in or out.
+    if (!reduceMotion) {
+      LayoutAnimation.configureNext({
+        duration: 380,
+        create: { type: 'easeInEaseOut', property: 'opacity', duration: 220 },
+        update: { type: 'spring', springDamping: 0.72 },
+        delete: { type: 'easeInEaseOut', property: 'opacity', duration: 160 },
+      });
+    }
     const tracked = goals.tracked_macros.includes(key)
       ? goals.tracked_macros.filter((m) => m !== key)
       : [...goals.tracked_macros, key];
@@ -338,9 +351,24 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
   // tiles stay solid.
   const offGlass = !on && glassAvailable();
 
+  // Switching the goal on or off gives the tile a small springy pop.
+  const pop = useRef(new Animated.Value(1)).current;
+  const reduceMotion = useReduceMotion();
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (reduceMotion) return;
+    pop.setValue(0.94);
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+  }, [on, pop, reduceMotion]);
+
   return (
-    <View
+    <Animated.View
       style={[
+        { transform: [{ scale: pop }] },
         styles.tile,
         fullWidth ? styles.full : styles.half,
         on
@@ -406,7 +434,7 @@ function GoalTile({ label, kind, unit, value, style: s, fullWidth, enabled = tru
         </View>
       )}
       {on && footer}
-    </View>
+    </Animated.View>
   );
 }
 
