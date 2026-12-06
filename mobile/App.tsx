@@ -42,7 +42,9 @@ const PILL_TINT = 'rgba(255,255,255,0.18)';
 
 // The glass pill slides under the tabs, following the pager while swiping.
 // It can also be dragged along the bar: it lifts, follows the finger, and
-// on release settles on the nearest tab, which then opens.
+// on release settles on the nearest tab, which then opens. Tapping a tab
+// springs it there itself (not following the pager, which skips its slide
+// into History), stretching as it leaves and wobbling as it lands.
 function TabBar({
   progress,
   onSelect,
@@ -78,6 +80,10 @@ function TabBar({
   });
 
   const lift = useRef(new Animated.Value(1)).current;
+  // 0 at rest, 1 stretched wide and flattened; it overshoots below 0 on the
+  // way back, which squeezes the pill the other way (the wobble).
+  const squash = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReduceMotion();
   const stepRef = useRef(step);
   stepRef.current = step;
   const dragStart = useRef(0);
@@ -109,6 +115,24 @@ function TabBar({
     })
   ).current;
 
+  function tapTab(i: number) {
+    if (reduceMotion || barWidth === 0) {
+      onSelect(i);
+      return;
+    }
+    pagerDriven.current = false;
+    progress.stopAnimation();
+    squash.stopAnimation();
+    Animated.sequence([
+      Animated.timing(squash, { toValue: 1, duration: 120, useNativeDriver: false }),
+      Animated.spring(squash, { toValue: 0, friction: 3.5, tension: 160, useNativeDriver: false }),
+    ]).start();
+    Animated.spring(progress, { toValue: i, friction: 7, tension: 70, useNativeDriver: false }).start(() => {
+      pagerDriven.current = true;
+    });
+    onSelect(i);
+  }
+
   function settle() {
     const target = dragTab.current;
     Animated.spring(lift, { toValue: 1, useNativeDriver: false, speed: 30, bounciness: 6 }).start();
@@ -129,7 +153,17 @@ function TabBar({
         {barWidth > 0 && (
           <Animated.View
             pointerEvents="none"
-            style={[styles.tabPill, { width: pill.width, transform: [{ translateX }, { scale: lift }] }]}
+            style={[
+              styles.tabPill,
+              {
+                width: pill.width,
+                transform: [
+                  { translateX },
+                  { scaleX: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 1], outputRange: [0.88, 1.22] })) },
+                  { scaleY: Animated.multiply(lift, squash.interpolate({ inputRange: [-1, 1], outputRange: [1.1, 0.86] })) },
+                ],
+              },
+            ]}
           >
             <GlassFill fallback={colors.surfaceRaised} tint={PILL_TINT} borderRadius={999} />
           </Animated.View>
@@ -140,7 +174,7 @@ function TabBar({
           return (
             <Pressable
               key={page.key}
-              onPress={() => onSelect(i)}
+              onPress={() => tapTab(i)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={page.key}
