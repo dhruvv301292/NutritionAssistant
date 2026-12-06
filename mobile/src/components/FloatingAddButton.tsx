@@ -5,12 +5,10 @@ import Pressable from './HapticPressable';
 import { GlassFill, glassAvailable } from './Glass';
 import { colors, fonts, radius } from '../theme';
 
-// Round + at rest (Today, History).
-const CIRCLE = 68;
-const CIRCLE_ICON = 30;
-// Pill with a label (Plan's "Add recipe").
-const PILL_HEIGHT = 52;
-const PILL_ICON = 18;
+// Same height and + on every tab: a circle on History and Today, a pill
+// with the label on Plan.
+const SIZE = 68;
+const ICON = 30;
 const PILL_PAD = 22;
 const LABEL_GAP = 8;
 
@@ -31,7 +29,7 @@ export default function FloatingAddButton({
   // The label's natural width, measured off-screen once fonts are in.
   const [labelWidth, setLabelWidth] = useState(0);
   const at = (from: number, to: number) => morph.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
-  const pillWidth = PILL_PAD + PILL_ICON + LABEL_GAP + labelWidth + PILL_PAD;
+  const pillWidth = PILL_PAD + ICON + LABEL_GAP + labelWidth + PILL_PAD;
 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
@@ -39,15 +37,11 @@ export default function FloatingAddButton({
         style={[
           styles.button,
           !glassAvailable() && styles.dark,
-          { width: at(CIRCLE, pillWidth), height: at(CIRCLE, PILL_HEIGHT) },
+          { width: at(SIZE, pillWidth) },
         ]}
       >
         <GlassFill fallback={colors.surfaceRaised} interactive borderRadius={radius.pill} />
-        <Animated.View style={[styles.iconBox, { width: at(CIRCLE_ICON, PILL_ICON) }]}>
-          <Animated.View style={{ transform: [{ scale: at(1, PILL_ICON / CIRCLE_ICON) }] }}>
-            <Feather name="plus" size={CIRCLE_ICON} color={colors.text} />
-          </Animated.View>
-        </Animated.View>
+        <Feather name="plus" size={ICON} color={colors.text} />
         <Animated.View
           style={[
             styles.labelClip,
@@ -75,6 +69,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    height: SIZE,
     borderRadius: radius.pill,
     shadowColor: '#000',
     shadowOpacity: 0.7,
@@ -83,8 +78,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   dark: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  iconBox: { height: CIRCLE_ICON, alignItems: 'center', justifyContent: 'center' },
   labelClip: { overflow: 'hidden' },
-  label: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
+  label: { fontFamily: fonts.semiBold, fontSize: 18, color: colors.text },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },
 });
