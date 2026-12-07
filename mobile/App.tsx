@@ -41,6 +41,9 @@ const TAB_PADDING = 5;
 const TAB_GAP = 4;
 // How far the pill stretches mid-swipe (1 = a tap's full stretch), and the
 // kick that starts its wobble as the swipe lands.
+// The bar sits this far into the home-indicator inset, close above the
+// indicator like Apple Music's, rather than a full inset above it.
+const BAR_DROP = 14;
 const SWIPE_STRETCH = 1;
 const LAND_KICK = 9;
 // How much the whole bar flexes at the pill's full stretch.
@@ -183,7 +186,7 @@ function TabBar({
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
+      style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom - BAR_DROP, 12) }]}
       onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
     >
       {/* The whole bar flexes with the pill (as in Apple Music): it widens
