@@ -56,7 +56,8 @@ type Editing = { key: string; kind: 'quantity' | 'values' | 'ratio' } | null;
 
 // Shown in the empty input: what to describe, and the one-time effort.
 const PLACEHOLDER =
-  "What's in it? Add brands and amounts, and if you cook it, weigh the finished batch. You'll only do this once.";
+  "What's in it? Add brands and amounts, and if you cook it, weigh the finished batch. You'll only do this once.\n\n" +
+  'e.g. 500g Kirkland ground chicken, 200g Lundberg jasmine rice, 1 tbsp olive oil. Weighed 1.1 kg cooked.';
 const MORE_PLACEHOLDER = 'Add an ingredient';
 const NOTHING_ADDED = 'Nothing to add — try naming the ingredients';
 // An editor sheet slides out before the next one can be shown (iOS can't
