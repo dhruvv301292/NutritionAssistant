@@ -72,3 +72,11 @@ test('brandedName prefixes the brand only when the name lacks it', () => {
   assert.equal(brandedName({ name: 'native fuel by ASCENT', brand: 'Ascent' }), 'native fuel by ASCENT');
   assert.equal(brandedName({ name: 'Jasmine Rice' }), 'Jasmine Rice');
 });
+
+test('a batch weighed after cooking replaces the cooking ratios', () => {
+  assert.equal(recipeBatchSize(spec(), 1100), 1100);
+  // (710 + 720 + 120) kcal over 1100 g, as Go's Per100.
+  assert.ok(Math.abs(recipePer100(spec(), 1100).calories - (1550 / 1100) * 100) < 1e-9);
+  assert.equal(recipeSaveRequest('x', 'solid', spec(), 100, 1100).cooked_weight, 1100);
+  assert.equal(recipeSaveRequest('x', 'solid', spec()).cooked_weight, null);
+});

@@ -50,7 +50,7 @@ func mapTitleErr(err error) error {
 // Create saves a recipe and its linked personal food in one transaction and
 // returns the recipe id.
 // servingSize nil means the default (DefaultServingSize).
-func (r *Repository) Create(ctx context.Context, userID int, title, form string, servingSize *float64, rows []IngredientRow) (int, error) {
+func (r *Repository) Create(ctx context.Context, userID int, title, form string, servingSize, cookedWeight *float64, rows []IngredientRow) (int, error) {
 	if len(rows) == 0 {
 		return 0, ErrEmptyRecipe
 	}
@@ -64,8 +64,8 @@ func (r *Repository) Create(ctx context.Context, userID int, title, form string,
 			return mapTitleErr(err)
 		}
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO recipes (user_id, title, form, food_id, serving_size) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-			userID, title, form, foodID, servingSize).Scan(&id); err != nil {
+			INSERT INTO recipes (user_id, title, form, food_id, serving_size, cooked_weight) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+			userID, title, form, foodID, servingSize, cookedWeight).Scan(&id); err != nil {
 			return mapTitleErr(err)
 		}
 		if err := insertIngredients(ctx, tx, id, rows); err != nil {
@@ -82,15 +82,15 @@ func (r *Repository) Create(ctx context.Context, userID int, title, form string,
 // Update replaces the recipe's title, form, serving size (nil = default) and
 // ingredients and resyncs the linked food. ErrNotFound if the recipe is not
 // userID's.
-func (r *Repository) Update(ctx context.Context, userID, id int, title, form string, servingSize *float64, rows []IngredientRow) error {
+func (r *Repository) Update(ctx context.Context, userID, id int, title, form string, servingSize, cookedWeight *float64, rows []IngredientRow) error {
 	if len(rows) == 0 {
 		return ErrEmptyRecipe
 	}
 	return r.inTx(ctx, func(tx pgx.Tx) error {
 		var foodID int
 		err := tx.QueryRow(ctx, `
-			UPDATE recipes SET title = $3, form = $4, serving_size = $5, updated_at = now()
-			WHERE id = $2 AND user_id = $1 RETURNING food_id`, userID, id, title, form, servingSize).Scan(&foodID)
+			UPDATE recipes SET title = $3, form = $4, serving_size = $5, cooked_weight = $6, updated_at = now()
+			WHERE id = $2 AND user_id = $1 RETURNING food_id`, userID, id, title, form, servingSize, cookedWeight).Scan(&foodID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -126,8 +126,8 @@ func (r *Repository) Delete(ctx context.Context, userID, id int) error {
 
 func (r *Repository) Get(ctx context.Context, userID, id int) (Recipe, error) {
 	var rec Recipe
-	err := r.pool.QueryRow(ctx, `SELECT id, title, form, food_id, serving_size FROM recipes WHERE id = $2 AND user_id = $1`,
-		userID, id).Scan(&rec.ID, &rec.Title, &rec.Form, &rec.FoodID, &rec.chosenServing)
+	err := r.pool.QueryRow(ctx, `SELECT id, title, form, food_id, serving_size, cooked_weight FROM recipes WHERE id = $2 AND user_id = $1`,
+		userID, id).Scan(&rec.ID, &rec.Title, &rec.Form, &rec.FoodID, &rec.chosenServing, &rec.CookedWeight)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Recipe{}, ErrNotFound
 	}
@@ -140,7 +140,7 @@ func (r *Repository) Get(ctx context.Context, userID, id int) (Recipe, error) {
 // List returns userID's recipes, newest first.
 func (r *Repository) List(ctx context.Context, userID int) ([]Recipe, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, title, form, food_id, serving_size FROM recipes WHERE user_id = $1 ORDER BY created_at DESC, id DESC`, userID)
+		SELECT id, title, form, food_id, serving_size, cooked_weight FROM recipes WHERE user_id = $1 ORDER BY created_at DESC, id DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +148,7 @@ func (r *Repository) List(ctx context.Context, userID int) ([]Recipe, error) {
 	list := []Recipe{}
 	for rows.Next() {
 		var rec Recipe
-		if err := rows.Scan(&rec.ID, &rec.Title, &rec.Form, &rec.FoodID, &rec.chosenServing); err != nil {
+		if err := rows.Scan(&rec.ID, &rec.Title, &rec.Form, &rec.FoodID, &rec.chosenServing, &rec.CookedWeight); err != nil {
 			return nil, err
 		}
 		list = append(list, rec)
@@ -245,7 +245,7 @@ func fill(ctx context.Context, q querier, rec Recipe) (Recipe, error) {
 	}
 	rec.Ingredients = ings
 	if len(ings) > 0 {
-		if rec.Per100, rec.BatchSize, err = Per100(ings); err != nil {
+		if rec.Per100, rec.BatchSize, err = Per100(ings, rec.CookedWeight); err != nil {
 			return Recipe{}, err
 		}
 	}
@@ -258,15 +258,15 @@ func fill(ctx context.Context, q querier, rec Recipe) (Recipe, error) {
 // serving in effect.
 func syncFood(ctx context.Context, q querier, recipeID int) error {
 	rec := Recipe{ID: recipeID}
-	if err := q.QueryRow(ctx, `SELECT form, food_id, serving_size FROM recipes WHERE id = $1`, recipeID).Scan(
-		&rec.Form, &rec.FoodID, &rec.chosenServing); err != nil {
+	if err := q.QueryRow(ctx, `SELECT form, food_id, serving_size, cooked_weight FROM recipes WHERE id = $1`, recipeID).Scan(
+		&rec.Form, &rec.FoodID, &rec.chosenServing, &rec.CookedWeight); err != nil {
 		return err
 	}
 	ings, err := loadIngredients(ctx, q, recipeID)
 	if err != nil {
 		return err
 	}
-	per100, size, err := Per100(ings)
+	per100, size, err := Per100(ings, rec.CookedWeight)
 	if err != nil {
 		return err
 	}

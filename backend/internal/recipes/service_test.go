@@ -108,14 +108,15 @@ type fakeStore struct {
 	created []IngredientRow
 	title   string
 	serving *float64
+	cooked  *float64
 }
 
-func (s *fakeStore) Create(_ context.Context, _ int, title, _ string, serving *float64, rows []IngredientRow) (int, error) {
-	s.title, s.serving, s.created = title, serving, rows
+func (s *fakeStore) Create(_ context.Context, _ int, title, _ string, serving, cooked *float64, rows []IngredientRow) (int, error) {
+	s.title, s.serving, s.cooked, s.created = title, serving, cooked, rows
 	return 1, nil
 }
-func (s *fakeStore) Update(_ context.Context, _, _ int, title, _ string, serving *float64, rows []IngredientRow) error {
-	s.title, s.serving, s.created = title, serving, rows
+func (s *fakeStore) Update(_ context.Context, _, _ int, title, _ string, serving, cooked *float64, rows []IngredientRow) error {
+	s.title, s.serving, s.cooked, s.created = title, serving, cooked, rows
 	return nil
 }
 func (s *fakeStore) Delete(context.Context, int, int) error { return nil }
@@ -534,5 +535,59 @@ func TestDraft_LabelBrandFromPhotoElsePromptItem(t *testing.T) {
 	}
 	if b := got.Ingredients[1].Draft.Brand; b == nil || *b != "Optimum Nutrition" {
 		t.Errorf("branded photo: brand = %v, want the photo's", b)
+	}
+}
+
+func TestDraft_CookedWeightSkipsRatios(t *testing.T) {
+	h := newHarness(ingItem("ground chicken", 500, true), ingItem("zucchini", 300, true), ingItem("olive oil", 15, false))
+	h.parser.out.CookedWeight = &ai.ParsedAmount{Quantity: 1.5, Unit: "lb"}
+	got, err := h.s.Draft(context.Background(), 1, DraftRequest{Text: "x", SkipQuestions: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ing := range got.Ingredients {
+		if ing.CookedYield != nil {
+			t.Errorf("%s ratio = %v, want none (batch was weighed)", ing.Name, *ing.CookedYield)
+		}
+	}
+	if h.yields.calls != 0 {
+		t.Errorf("estimator called %d times, want 0", h.yields.calls)
+	}
+	w := 1.5 * 453.592
+	if got.CookedWeight == nil || !close6(*got.CookedWeight, w) || !close6(got.BatchSize, w) {
+		t.Fatalf("cooked weight %v batch %v, want %v", got.CookedWeight, got.BatchSize, w)
+	}
+	// (700 + 51 + 132.6) kcal over the weighed batch.
+	if !close6(got.Per100.Calories, 883.6/w*100) {
+		t.Errorf("per100 kcal = %v", got.Per100.Calories)
+	}
+}
+
+func TestDraft_CookedWeightInWrongUnitFallsBackToRatios(t *testing.T) {
+	h := newHarness(ingItem("ground chicken", 500, true))
+	h.parser.out.CookedWeight = &ai.ParsedAmount{Quantity: 400, Unit: "ml"}
+	got, err := h.s.Draft(context.Background(), 1, DraftRequest{Text: "x", SkipQuestions: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CookedWeight != nil || got.Ingredients[0].CookedYield == nil {
+		t.Errorf("ml for a solid should be ignored: weight %v ratio %v", got.CookedWeight, got.Ingredients[0].CookedYield)
+	}
+}
+
+func TestSave_PassesCookedWeightAndValidatesIt(t *testing.T) {
+	h := newHarness()
+	h.foods.visible = map[int]nutrition.Food{11: solid(11, "Rice", 360)}
+	req := saveReq(SaveIngredient{FoodID: intp(11), Quantity: 185})
+	req.CookedWeight = ptr(520)
+	if _, err := h.s.Save(context.Background(), 1, req); err != nil {
+		t.Fatal(err)
+	}
+	if h.store.cooked == nil || *h.store.cooked != 520 {
+		t.Errorf("cooked weight = %v, want 520", h.store.cooked)
+	}
+	req.CookedWeight = ptr(0)
+	if _, err := h.s.Save(context.Background(), 1, req); !errors.Is(err, ErrInvalidRecipe) {
+		t.Errorf("zero cooked weight: err = %v, want ErrInvalidRecipe", err)
 	}
 }

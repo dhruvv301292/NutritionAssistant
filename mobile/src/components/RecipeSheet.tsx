@@ -19,6 +19,7 @@ import {
   pickRecipeCandidate,
   serverMessage,
   servingValue,
+  cookedWeightValue,
   setRowQuantity,
   skipRequest,
   type QuestionFlow,
@@ -137,7 +138,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
       if (message) photos.clear();
       if (next.pending && res.question) {
         setMessages((prev) => [...prev, { kind: 'question', text: res.question! }]);
-      } else if (res.ingredients?.length) {
+      } else if (res.ingredients?.length || (res.cooked_weight && cardRef.current)) {
         setCard(appendDraft(cardRef.current, res));
       } else {
         setNotice(NOTHING_ADDED);
@@ -260,7 +261,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
   function save() {
     const c = cardRef.current;
     if (!c || !canSaveRecipe(c.title, c.rows, servingValue(c))) return;
-    const req = recipeSaveRequest(c.title.trim(), c.form, c.rows, servingValue(c));
+    const req = recipeSaveRequest(c.title.trim(), c.form, c.rows, servingValue(c), cookedWeightValue(c));
     run(() => (recipe ? updateRecipe(recipe.id, req) : saveRecipe(req)), 'Could not save the recipe.');
   }
 
@@ -380,6 +381,7 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
                 onTitle={(title) => updateCard((c) => ({ ...c, title }))}
                 onForm={(form) => updateCard((c) => ({ ...c, form }))}
                 onServing={(serving) => updateCard((c) => ({ ...c, serving }))}
+                onCooked={(cooked) => updateCard((c) => ({ ...c, cooked }))}
                 onEditQuantity={(r) => setEditing({ key: r.key, kind: 'quantity' })}
                 onEditValues={(r) =>
                   r.food && isCookedVersion(r.food) ? cooked.editRawLabel(r.key, r) : setEditing({ key: r.key, kind: 'values' })

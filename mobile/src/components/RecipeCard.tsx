@@ -7,7 +7,7 @@ import { fonts, radius, useColors, makeStyles } from '../theme';
 import { foodPer100, scale } from '../nutritionMath';
 import { amountChipText, valuesChipText } from '../resultRows';
 import { brandedName, ratioText, recipeBatchSize, recipePer100, type RecipeRow } from '../recipeCard';
-import { batchText, canSaveRecipe, servingValue, type RecipeCardState } from '../recipeDraft';
+import { batchText, canSaveRecipe, cookedWeightValue, servingValue, type RecipeCardState } from '../recipeDraft';
 import type { Candidate, FoodForm, TrackedMacro } from '../types/api';
 import MinusButton from './MinusButton';
 import NutritionTags from './NutritionTags';
@@ -23,6 +23,7 @@ type Props = {
   onForm: (form: FoodForm) => void;
   // The serving field's text once edited (see RecipeCardState.serving).
   onServing: (text: string) => void;
+  onCooked: (text: string) => void;
   onEditQuantity: (row: RecipeRow) => void;
   onEditValues: (row: RecipeRow) => void;
   onEditRatio: (row: RecipeRow) => void;
@@ -46,6 +47,7 @@ export default function RecipeCard({
   onTitle,
   onForm,
   onServing,
+  onCooked,
   onEditQuantity,
   onEditValues,
   onEditRatio,
@@ -56,9 +58,13 @@ export default function RecipeCard({
   const colors = useColors();
   const styles = useStyles();
   const { rows, form } = card;
-  const size = recipeBatchSize(rows);
-  const per100 = recipePer100(rows);
+  // Weighed after cooking: that is the batch, and the cooking ratios are
+  // hidden (they no longer count).
+  const weighed = cookedWeightValue(card);
+  const size = recipeBatchSize(rows, weighed);
+  const per100 = recipePer100(rows, weighed);
   const cooks = rows.some((r) => r.food && r.quantity > 0 && r.cookedYield !== null);
+  const unit = form === 'liquid' ? 'ml' : 'g';
   const serving = servingValue(card);
   // Unedited, the field shows the default (rounded) as rows change.
   const servingText = card.serving ?? String(Math.round(serving * 10) / 10);
@@ -106,7 +112,7 @@ export default function RecipeCard({
       {rows.length === 0 && <Text style={styles.empty}>No ingredients. Describe what goes in.</Text>}
 
       {rows.map((row) => {
-        const ratio = row.food ? ratioText(row) : null;
+        const ratio = row.food && weighed === null ? ratioText(row) : null;
         return (
           <View key={row.key} style={styles.row}>
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -175,7 +181,23 @@ export default function RecipeCard({
       })}
 
       <View style={styles.footer}>
-        <Text style={styles.batch}>{batchText(size, form, cooks)}</Text>
+        <View style={styles.servingRow}>
+          <Text style={styles.servingLabel}>{form === 'liquid' ? 'Total made' : 'Weighed after cooking'}</Text>
+          <TextInput
+            style={styles.servingInput}
+            value={card.cooked ?? ''}
+            onChangeText={onCooked}
+            placeholder="—"
+            placeholderTextColor={colors.textFaint}
+            keyboardType="decimal-pad"
+            keyboardAppearance={colors.scheme}
+            selectTextOnFocus
+            accessibilityLabel={`Total weight after cooking in ${unit}`}
+            accessibilityHint="Optional. The whole batch weighed once cooked; makes every serving exact"
+          />
+          <Text style={styles.servingUnit}>{unit}</Text>
+        </View>
+        <Text style={styles.batch}>{batchText(size, form, cooks, weighed !== null)}</Text>
         <View style={styles.servingRow}>
           <Text style={styles.servingLabel}>1 serving =</Text>
           <TextInput

@@ -28,9 +28,14 @@ func IngredientNutrition(ing Ingredient) nutrition.Nutrition {
 	return n
 }
 
-// BatchSize is the finished batch weight: each Quantity scaled by its cooked
-// yield. Grams and millilitres count 1:1.
-func BatchSize(ings []Ingredient) float64 {
+// BatchSize is the finished batch weight. When the user weighed the batch
+// after cooking (cookedWeight, g or ml), that is it and no cooking ratios
+// apply; otherwise each Quantity scaled by its cooked yield. Grams and
+// millilitres count 1:1.
+func BatchSize(ings []Ingredient, cookedWeight *float64) float64 {
+	if cookedWeight != nil && *cookedWeight > 0 {
+		return *cookedWeight
+	}
 	var total float64
 	for _, ing := range ings {
 		y := 1.0
@@ -43,9 +48,10 @@ func BatchSize(ings []Ingredient) float64 {
 }
 
 // Per100 returns the recipe's nutrition per 100 g of finished batch, and the
-// batch size.
-func Per100(ings []Ingredient) (nutrition.Nutrition, float64, error) {
-	size := BatchSize(ings)
+// batch size (see BatchSize for cookedWeight). The ingredients' nutrition is
+// always their raw amounts; cooking only changes the weight it spreads over.
+func Per100(ings []Ingredient, cookedWeight *float64) (nutrition.Nutrition, float64, error) {
+	size := BatchSize(ings, cookedWeight)
 	if len(ings) == 0 || size <= 0 {
 		return nutrition.Nutrition{}, 0, ErrEmptyRecipe
 	}

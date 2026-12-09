@@ -18,15 +18,18 @@ export type RecipeRow = ResultRow & {
 // Rows without a food or an amount count 0.
 const counted = (row: RecipeRow) => !!row.food && row.quantity > 0;
 
-// Finished batch weight/volume: Σ quantity × cooked yield (g and ml 1:1).
-export function recipeBatchSize(rows: RecipeRow[]): number {
+// Finished batch weight/volume: what the user weighed after cooking when
+// given (no cooking ratios then), else Σ quantity × cooked yield (g and ml
+// 1:1).
+export function recipeBatchSize(rows: RecipeRow[], cookedWeight: number | null = null): number {
+  if (cookedWeight !== null && cookedWeight > 0) return cookedWeight;
   return rows.reduce((sum, row) => (counted(row) ? sum + row.quantity * (row.cookedYield ?? 1) : sum), 0);
 }
 
 // Nutrition per 100 g/ml of the finished batch.
-export function recipePer100(rows: RecipeRow[]): Nutrition {
+export function recipePer100(rows: RecipeRow[], cookedWeight: number | null = null): Nutrition {
   const total: Nutrition = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sodium: 0 };
-  const size = recipeBatchSize(rows);
+  const size = recipeBatchSize(rows, cookedWeight);
   if (!(size > 0)) return total;
   for (const row of rows) {
     if (!counted(row)) continue;
@@ -52,11 +55,18 @@ export function ratioText(row: RecipeRow): string | null {
   return `${Math.round(row.quantity)} ${row.unit} → ${Math.round(row.quantity * y)} ${row.unit} cooked ×${Math.round(y * 100) / 100}`;
 }
 
-export function recipeSaveRequest(title: string, form: FoodForm, rows: RecipeRow[], servingSize: number | null = null): RecipeSaveRequest {
+export function recipeSaveRequest(
+  title: string,
+  form: FoodForm,
+  rows: RecipeRow[],
+  servingSize: number | null = null,
+  cookedWeight: number | null = null
+): RecipeSaveRequest {
   return {
     title,
     form,
     serving_size: servingSize,
+    cooked_weight: cookedWeight,
     ingredients: rows
       .filter((row) => row.food)
       .map((row) => ({

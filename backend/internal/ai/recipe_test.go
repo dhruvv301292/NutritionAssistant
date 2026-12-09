@@ -42,3 +42,22 @@ func TestDecodeParsedRecipe_RejectsBatchUnit(t *testing.T) {
 		t.Fatal("want error for batch unit")
 	}
 }
+
+func TestDecodeParsedRecipe_CookedWeight(t *testing.T) {
+	got, err := decodeParsedRecipe([]byte(`{"title":"x","form":"solid","items":[],"cooked_weight":{"quantity":1.2,"unit":"kg"}}`), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CookedWeight == nil || got.CookedWeight.Quantity != 1.2 || got.CookedWeight.Unit != "kg" {
+		t.Errorf("cooked weight = %+v", got.CookedWeight)
+	}
+	for _, bad := range []string{`{"quantity":0,"unit":"g"}`, `{"quantity":500,"unit":"cup"}`, `null`} {
+		got, err := decodeParsedRecipe([]byte(`{"title":"x","form":"solid","items":[],"cooked_weight":`+bad+`}`), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CookedWeight != nil {
+			t.Errorf("%s should be dropped, got %+v", bad, got.CookedWeight)
+		}
+	}
+}

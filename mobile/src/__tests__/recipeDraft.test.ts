@@ -6,6 +6,7 @@ import {
   batchText,
   canSaveRecipe,
   cardFromRecipe,
+  cookedWeightValue,
   defaultServing,
   draftRequest,
   NEW_FLOW,
@@ -94,7 +95,7 @@ test('rows from a draft: matched food, unsaved draft, candidates and said amount
 
 test('rows from a saved recipe keep ratio and entered amounts', () => {
   const recipe: Recipe = {
-    id: 5, title: 'Bowl', form: 'solid', food_id: 9, batch_size: 990, serving_size: 100, per_100: food(0),
+    id: 5, title: 'Bowl', form: 'solid', food_id: 9, batch_size: 990, serving_size: 100, per_100: food(0), cooked_weight: null,
     ingredients: [{ food: food(1), quantity: 100, cooked_yield: 3, entered_quantity: 2, entered_unit: 'count' }],
   };
   const [row] = rowsFromRecipe(recipe);
@@ -177,7 +178,7 @@ test('an edited serving is kept through row and form changes', () => {
 
 test('a saved recipe opens on its serving; one equal to the default keeps following it', () => {
   const recipe: Recipe = {
-    id: 5, title: 'Latte', form: 'liquid', food_id: 9, batch_size: 300, serving_size: 300, per_100: food(0),
+    id: 5, title: 'Latte', form: 'liquid', food_id: 9, batch_size: 300, serving_size: 300, per_100: food(0), cooked_weight: null,
     ingredients: [{ food: food(1, { form: 'liquid', unit: 'ml' }), quantity: 300, cooked_yield: null, entered_quantity: null, entered_unit: null }],
   };
   const followed = cardFromRecipe(recipe);
@@ -201,4 +202,39 @@ test('server errors show their message', () => {
     'You already have a recipe with that name');
   assert.equal(serverMessage(new Error('request failed: 500'), 'Could not save.'), 'Could not save.');
   assert.equal(serverMessage('boom', 'Could not save.'), 'Could not save.');
+});
+
+// --- weighed after cooking ---
+
+test('the weighed field counts only as a positive number', () => {
+  const card = (cooked: string | null) => ({ title: 'x', form: 'solid' as const, rows: [], cooked });
+  assert.equal(cookedWeightValue(card('1100')), 1100);
+  assert.equal(cookedWeightValue(card(' 950.5 ')), 950.5);
+  for (const t of [null, '', '0', '-3', 'abc']) assert.equal(cookedWeightValue(card(t)), null);
+});
+
+test('a draft with a weighed batch fills the field; a later one without keeps it', () => {
+  const res: RecipeDraft = { title: 'Chili', form: 'solid', ingredients: [ing({ food: food(2) })], batch_size: 1100, per_100: food(0), cooked_weight: 1100 };
+  const card = appendDraft(null, res);
+  assert.equal(card.cooked, '1100');
+  const more = appendDraft(card, { ingredients: [ing({ food: food(3) })], batch_size: 0, per_100: food(0) });
+  assert.equal(more.cooked, '1100');
+  const reweighed = appendDraft(more, { ingredients: [], batch_size: 0, per_100: food(0), cooked_weight: 1250 });
+  assert.equal(reweighed.cooked, '1250');
+});
+
+test('a saved weighed recipe opens with its weight, and the default serving follows it', () => {
+  const recipe: Recipe = {
+    id: 5, title: 'Soup', form: 'liquid', food_id: 9, batch_size: 1400, serving_size: 1400, per_100: food(0), cooked_weight: 1400,
+    ingredients: [{ food: food(1), quantity: 1000, cooked_yield: null, entered_quantity: null, entered_unit: null }],
+  };
+  const card = cardFromRecipe(recipe);
+  assert.equal(card.cooked, '1400');
+  assert.equal(card.serving, null);
+  assert.equal(servingValue(card), 1400);
+});
+
+test('a weighed batch reads as exact', () => {
+  assert.equal(batchText(1100, 'solid', true, true), 'Batch = 1100 g');
+  assert.equal(batchText(990, 'solid', true), 'Batch ≈ 990 g cooked');
 });

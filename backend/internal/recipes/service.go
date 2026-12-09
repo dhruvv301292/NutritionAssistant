@@ -45,8 +45,8 @@ type (
 		SaveLabelFood(ctx context.Context, userID int, draft nutrition.Food) (nutrition.Food, error)
 	}
 	recipeStore interface {
-		Create(ctx context.Context, userID int, title, form string, servingSize *float64, rows []IngredientRow) (int, error)
-		Update(ctx context.Context, userID, id int, title, form string, servingSize *float64, rows []IngredientRow) error
+		Create(ctx context.Context, userID int, title, form string, servingSize, cookedWeight *float64, rows []IngredientRow) (int, error)
+		Update(ctx context.Context, userID, id int, title, form string, servingSize, cookedWeight *float64, rows []IngredientRow) error
 		Delete(ctx context.Context, userID, id int) error
 		Get(ctx context.Context, userID, id int) (Recipe, error)
 		List(ctx context.Context, userID int) ([]Recipe, error)
@@ -109,6 +109,9 @@ type DraftResponse struct {
 	BatchSize   float64             `json:"batch_size"`
 	ServingSize float64             `json:"serving_size"`
 	Per100      nutrition.Nutrition `json:"per_100"`
+	// CookedWeight is the finished batch the user weighed (g or ml); when
+	// set, no cooking ratios are worked out.
+	CookedWeight *float64 `json:"cooked_weight"`
 }
 
 // Draft parses a recipe description into a card without saving anything:
@@ -144,20 +147,39 @@ func (s *Service) Draft(ctx context.Context, userID int, req DraftRequest) (Draf
 		ings[lookupAt[j]] = fromItemResult(r)
 	}
 
-	g, gctx := errgroup.WithContext(ctx)
-	for i := range ings {
-		i := i
-		g.Go(func() error {
-			ings[i].CookedYield = s.ratio(gctx, userID, items[i], ings[i])
-			return nil
-		})
+	// A batch weighed after cooking already says how much the cooking
+	// changed: no per-ingredient ratios needed.
+	cookedWeight := batchWeight(parsed.CookedWeight, parsed.Form)
+	if cookedWeight == nil {
+		g, gctx := errgroup.WithContext(ctx)
+		for i := range ings {
+			i := i
+			g.Go(func() error {
+				ings[i].CookedYield = s.ratio(gctx, userID, items[i], ings[i])
+				return nil
+			})
+		}
+		_ = g.Wait() // ratio errors mean "no ratio", never fail the draft
 	}
-	_ = g.Wait() // ratio errors mean "no ratio", never fail the draft
 
-	resp := DraftResponse{Title: parsed.Title, Form: parsed.Form, Ingredients: ings}
-	resp.Per100, resp.BatchSize = totals(ings)
+	resp := DraftResponse{Title: parsed.Title, Form: parsed.Form, Ingredients: ings, CookedWeight: cookedWeight}
+	resp.Per100, resp.BatchSize = totals(ings, cookedWeight)
 	resp.ServingSize = DefaultServingSize(resp.Form, resp.BatchSize)
 	return resp, nil
+}
+
+// batchWeight is the weighed batch in the recipe's basis unit (g for
+// solids, ml for drinks), or nil when not given or in a unit that does not
+// fit (a weight for a drink).
+func batchWeight(a *ai.ParsedAmount, form string) *float64 {
+	if a == nil {
+		return nil
+	}
+	w, err := nutrition.ToBasis(a.Quantity, nutrition.NormalizeUnit(a.Unit), nutrition.Food{Unit: nutrition.UnitForForm(form)})
+	if err != nil || !(w > 0) {
+		return nil
+	}
+	return &w
 }
 
 // withUnassignedLabels returns items with every label photo claimed by
@@ -285,7 +307,7 @@ func validYield(y float64) bool { return y >= foods.MinCookedYield && y <= foods
 
 // totals is the card's per-100 values and batch size; rows without a
 // resolved food or amount count as zero.
-func totals(ings []DraftIngredient) (nutrition.Nutrition, float64) {
+func totals(ings []DraftIngredient, cookedWeight *float64) (nutrition.Nutrition, float64) {
 	var resolved []Ingredient
 	for _, ing := range ings {
 		food := ing.Food
@@ -297,7 +319,7 @@ func totals(ings []DraftIngredient) (nutrition.Nutrition, float64) {
 		}
 		resolved = append(resolved, Ingredient{Food: *food, Quantity: ing.Quantity, CookedYield: ing.CookedYield})
 	}
-	per100, size, err := Per100(resolved)
+	per100, size, err := Per100(resolved, cookedWeight)
 	if err != nil {
 		return nutrition.Nutrition{}, 0
 	}
@@ -319,12 +341,14 @@ type SaveIngredient struct {
 }
 
 // SaveRequest is a recipe being saved. ServingSize (g or ml) is the user's
-// serving; nil means DefaultServingSize.
+// serving; nil means DefaultServingSize. CookedWeight (g or ml) is the
+// finished batch as weighed; nil means estimate it from cooking ratios.
 type SaveRequest struct {
-	Title       string           `json:"title"`
-	Form        string           `json:"form"`
-	ServingSize *float64         `json:"serving_size"`
-	Ingredients []SaveIngredient `json:"ingredients"`
+	Title        string           `json:"title"`
+	Form         string           `json:"form"`
+	ServingSize  *float64         `json:"serving_size"`
+	CookedWeight *float64         `json:"cooked_weight"`
+	Ingredients  []SaveIngredient `json:"ingredients"`
 }
 
 // Save validates the recipe, saves its new ingredient foods and creates
@@ -334,7 +358,7 @@ func (s *Service) Save(ctx context.Context, userID int, req SaveRequest) (Recipe
 	if err != nil {
 		return Recipe{}, err
 	}
-	id, err := s.store.Create(ctx, userID, title, req.Form, req.ServingSize, rows)
+	id, err := s.store.Create(ctx, userID, title, req.Form, req.ServingSize, req.CookedWeight, rows)
 	if err != nil {
 		return Recipe{}, err
 	}
@@ -351,7 +375,7 @@ func (s *Service) Replace(ctx context.Context, userID, id int, req SaveRequest) 
 	if err != nil {
 		return Recipe{}, err
 	}
-	if err := s.store.Update(ctx, userID, id, title, req.Form, req.ServingSize, rows); err != nil {
+	if err := s.store.Update(ctx, userID, id, title, req.Form, req.ServingSize, req.CookedWeight, rows); err != nil {
 		return Recipe{}, err
 	}
 	return s.store.Get(ctx, userID, id)
@@ -382,6 +406,9 @@ func (s *Service) prepare(ctx context.Context, userID int, req SaveRequest) (str
 	}
 	if sz := req.ServingSize; sz != nil && (!(*sz > 0) || math.IsInf(*sz, 0) || *sz >= 1e7) {
 		return "", nil, fmt.Errorf("%w: serving size must be greater than 0", ErrInvalidRecipe)
+	}
+	if w := req.CookedWeight; w != nil && (!(*w > 0) || math.IsInf(*w, 0) || *w >= 1e7) {
+		return "", nil, fmt.Errorf("%w: cooked weight must be greater than 0", ErrInvalidRecipe)
 	}
 	if len(req.Ingredients) == 0 {
 		return "", nil, fmt.Errorf("%w: needs at least one ingredient", ErrInvalidRecipe)

@@ -191,6 +191,9 @@ export type Recipe = {
   // The serving in effect, g or ml (the user's, else the default).
   serving_size: number;
   per_100: Nutrition;
+  // The finished batch as weighed after cooking (g or ml); null = estimated
+  // from the cooking ratios.
+  cooked_weight: number | null;
 };
 
 // One card row from POST /recipes/draft. quantity/unit are in the food's
@@ -222,6 +225,8 @@ export type RecipeDraft = {
   // The default serving for the card's form and batch.
   serving_size?: number;
   per_100: Nutrition;
+  // Set when the user said what the batch weighed after cooking.
+  cooked_weight?: number | null;
 };
 
 // A label photo's values, named by the user, sent with a draft request.
@@ -251,6 +256,8 @@ export type RecipeSaveRequest = {
   title: string;
   form: FoodForm;
   serving_size: number | null;
+  // The batch as weighed after cooking; null = estimate from cooking ratios.
+  cooked_weight: number | null;
   ingredients: RecipeSaveIngredient[];
 };
 

@@ -22,11 +22,24 @@ type ParsedRecipeItem struct {
 	LabelIndex      *int `json:"label_index"`
 }
 
+// ParsedRecipe is the extracted recipe. CookedWeight is the whole finished
+// batch as the user weighed it after cooking, in the unit they said (nil =
+// not given).
 type ParsedRecipe struct {
-	Title string             `json:"title"`
-	Form  string             `json:"form"`
-	Items []ParsedRecipeItem `json:"items"`
+	Title        string             `json:"title"`
+	Form         string             `json:"form"`
+	Items        []ParsedRecipeItem `json:"items"`
+	CookedWeight *ParsedAmount      `json:"cooked_weight"`
 }
+
+// ParsedAmount is an amount in the unit the user said.
+type ParsedAmount struct {
+	Quantity float64 `json:"quantity"`
+	Unit     string  `json:"unit"`
+}
+
+// batchUnits are the units a finished batch's weight or volume may use.
+var batchUnits = []string{"g", "kg", "oz", "lb", "ml", "l"}
 
 // recipeUnits are the units an ingredient may use: everything except
 // "batch", which only makes sense when logging a saved recipe.
@@ -62,8 +75,17 @@ func (c *Client) ParseRecipe(ctx context.Context, text string, labels []string) 
 				"type":  "array",
 				"items": map[string]any{"type": "object", "properties": itemProps, "required": required},
 			},
+			"cooked_weight": map[string]any{
+				"type":        []string{"object", "null"},
+				"description": "the total weight (or volume) of the whole finished dish if the user says they weighed it after cooking, e.g. 'it came out to 1.2 kg' or 'total cooked weight 950g'; null if they did not give one. Not an ingredient.",
+				"properties": map[string]any{
+					"quantity": map[string]any{"type": "number"},
+					"unit":     map[string]any{"type": "string", "enum": batchUnits, "description": "the unit the user said (do not convert)"},
+				},
+				"required": []string{"quantity", "unit"},
+			},
 		},
-		Required: []string{"title", "form", "items"},
+		Required: []string{"title", "form", "items", "cooked_weight"},
 	}, parseRecipeToolName)
 	tool.OfTool.CacheControl = anthropic.NewCacheControlEphemeralParam()
 
@@ -71,6 +93,7 @@ func (c *Client) ParseRecipe(ctx context.Context, text string, labels []string) 
 		Text: "The user is describing a recipe they make. Extract its title, whether the " +
 			"finished dish is solid or liquid, and every ingredient with the amount, unit, " +
 			"preparation and brand they gave. Set the flags per the schema descriptions. " +
+			"If they say what the whole finished dish weighed after cooking, put that in cooked_weight (it is not an ingredient). " +
 			"Never compute nutrition and never guess a missing amount: set quantity_missing instead.",
 	}
 	system.CacheControl = anthropic.NewCacheControlEphemeralParam()
@@ -114,6 +137,9 @@ func decodeParsedRecipe(input []byte, labelCount int) (ParsedRecipe, error) {
 		r.Form = "solid"
 	default:
 		return ParsedRecipe{}, fmt.Errorf("invalid recipe form %q", r.Form)
+	}
+	if cw := r.CookedWeight; cw != nil && (!(cw.Quantity > 0) || !slices.Contains(batchUnits, cw.Unit)) {
+		r.CookedWeight = nil // unusable: fall back to the cooking ratios
 	}
 	units := recipeUnits()
 	used := map[int]bool{}

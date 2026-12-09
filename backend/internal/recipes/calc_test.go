@@ -30,11 +30,11 @@ func specIngredients() []Ingredient {
 }
 
 func TestBatchSize_SpecExample(t *testing.T) {
-	inDelta(t, 990, BatchSize(specIngredients()), 1e-9)
+	inDelta(t, 990, BatchSize(specIngredients(), nil), 1e-9)
 }
 
 func TestPer100_SpecExample(t *testing.T) {
-	n, size, err := Per100(specIngredients())
+	n, size, err := Per100(specIngredients(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,12 +47,25 @@ func TestBatchSize_MlCountsAsGrams(t *testing.T) {
 		{Food: f(50, nutrition.UnitML), Quantity: 300},
 		{Food: f(400, nutrition.UnitG), Quantity: 31},
 	}
-	inDelta(t, 331, BatchSize(ings), 1e-9)
+	inDelta(t, 331, BatchSize(ings, nil), 1e-9)
 }
 
 func TestPer100_Empty(t *testing.T) {
-	_, _, err := Per100(nil)
+	_, _, err := Per100(nil, nil)
 	if !errors.Is(err, ErrEmptyRecipe) {
 		t.Errorf("want ErrEmptyRecipe, got %v", err)
 	}
+}
+
+// Weighed after cooking: the batch is that weight and the cooking ratios
+// are ignored; the raw ingredients' nutrition spreads over it.
+func TestPer100_CookedWeightReplacesRatios(t *testing.T) {
+	w := 1100.0
+	n, size, err := Per100(specIngredients(), &w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inDelta(t, 1100, size, 1e-9)
+	// (710 + 720 + 120) kcal over 1100 g.
+	inDelta(t, 1550.0/1100*100, n.Calories, 1e-9)
 }

@@ -28,6 +28,9 @@ type Recipe struct {
 	BatchSize   float64             `json:"batch_size"`
 	ServingSize float64             `json:"serving_size"`
 	Per100      nutrition.Nutrition `json:"per_100"`
+	// CookedWeight is the batch as the user weighed it after cooking (g or
+	// ml); nil = estimated from the ingredients' cooking ratios.
+	CookedWeight *float64 `json:"cooked_weight"`
 
 	// chosenServing is recipes.serving_size (nil = default).
 	chosenServing *float64
