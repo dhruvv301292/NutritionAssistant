@@ -54,14 +54,9 @@ type Bottom = 'idle' | 'keyboard' | 'mic';
 type Message = { kind: 'user'; text: string; uris: string[] } | { kind: 'question'; text: string };
 type Editing = { key: string; kind: 'quantity' | 'values' | 'ratio' } | null;
 
-const PLACEHOLDER = 'e.g. 500g Kirkland ground chicken, 200g Lundberg jasmine rice, 1 tbsp olive oil';
-// Shown above the input while a new recipe is still empty.
-const INTRO_TITLE = "Tell me what goes into it and I'll work out the nutrition.";
-const INTRO_TIPS = [
-  'Mention brands and amounts for each ingredient.',
-  "Cooking it? Weigh all the food once it's done. That's what makes every serving you log accurate.",
-];
-const INTRO_FOOTER = "You'll only do this once. After that, just log it by name.";
+// Shown in the empty input: what to describe, and the one-time effort.
+const PLACEHOLDER =
+  "What's in it? Add brands and amounts, and if you cook it, weigh the finished batch. You'll only do this once.";
 const MORE_PLACEHOLDER = 'Add an ingredient';
 const NOTHING_ADDED = 'Nothing to add — try naming the ingredients';
 // An editor sheet slides out before the next one can be shown (iOS can't
@@ -408,18 +403,6 @@ export default function RecipeSheet({ visible, onClose, onSaved, recipe, tracked
           {sending && <MealCardSkeleton />}
           {notice && <Text style={styles.notice}>{notice}</Text>}
 
-          {!recipe && !card && messages.length === 0 && !sending && (
-            <View style={styles.intro}>
-              <Text style={styles.introTitle}>{INTRO_TITLE}</Text>
-              {INTRO_TIPS.map((t) => (
-                <View key={t} style={styles.introTip}>
-                  <Text style={styles.introBullet}>•</Text>
-                  <Text style={styles.introText}>{t}</Text>
-                </View>
-              ))}
-              <Text style={styles.introFooter}>{INTRO_FOOTER}</Text>
-            </View>
-          )}
           {!sending && (
             <LabelPhotoStrip
               photos={photos.photos}
@@ -573,12 +556,6 @@ const useStyles = makeStyles((colors) => ({
   big: { fontFamily: fonts.semiBold, fontSize: 26, lineHeight: 33, letterSpacing: -0.3, color: colors.text, padding: 0 },
   bigOld: { color: colors.textMuted },
   prompt: { color: colors.textFaint },
-  intro: { gap: 8, paddingBottom: 6 },
-  introTitle: { fontFamily: fonts.semiBold, fontSize: 16, lineHeight: 21, color: colors.text },
-  introTip: { flexDirection: 'row', gap: 8, paddingRight: 8 },
-  introBullet: { fontFamily: fonts.semiBold, fontSize: 15, lineHeight: 20, color: colors.textMuted },
-  introText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: colors.textMuted },
-  introFooter: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: colors.textMuted },
   message: { gap: 10 },
   thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   thumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: colors.surface },
