@@ -441,46 +441,6 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
         </View>
         </View>
 
-        {loggedForSlot.length > 0 && (
-          <View style={styles.usual}>
-            <Text style={styles.usualTitle}>Already logged for {SLOT_LABEL[slot].toLowerCase()}</Text>
-            {loggedForSlot.map((m, i) => (
-              <View key={i} style={styles.loggedRow}>
-                <Text style={[styles.loggedText, styles.loggedTitle]} numberOfLines={1}>
-                  {m.title}
-                </Text>
-                <Text style={styles.loggedKcal}>{m.calories} kcal</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {loggedForSlot.length > 0 && usualForSlot.length > 0 && <View style={styles.divider} />}
-
-        {usualForSlot.length > 0 && (
-          <View style={styles.usual}>
-            <Pressable
-              onPress={() => setUsualOpen((o) => !o)}
-              haptic="select"
-              accessibilityRole="button"
-              accessibilityState={{ expanded: usualOpen }}
-              hitSlop={8}
-              style={styles.usualHeader}
-            >
-              <Text style={styles.usualTitle}>Your usual {SLOT_LABEL[slot].toLowerCase()}</Text>
-              <Feather name={usualOpen ? 'chevron-up' : 'chevron-down'} size={15} color={colors.textMuted} />
-            </Pressable>
-            <Collapsible open={usualOpen}>
-              <UsualChips
-                items={usualForSlot}
-                isOn={(id) => isSuggested(activeRows, id)}
-                locked={usualLocked}
-                onToggle={toggleUsual}
-              />
-            </Collapsible>
-          </View>
-        )}
-
         <ScrollView
           ref={scrollRef}
           {...listProps}
@@ -493,6 +453,51 @@ export default function LogMealSheet({ visible, onClose, onMealSaved, trackedMac
             scrollRef.current?.scrollToEnd({ animated: true });
           }}
         >
+          {/* Inside the list so they scroll away: fixed above it, they
+              squeezed the card out of view once the keyboard opened. */}
+          {(loggedForSlot.length > 0 || usualForSlot.length > 0) && (
+            <View style={styles.above}>
+              {loggedForSlot.length > 0 && (
+                <View style={styles.usual}>
+                  <Text style={styles.usualTitle}>Already logged for {SLOT_LABEL[slot].toLowerCase()}</Text>
+                  {loggedForSlot.map((m, i) => (
+                    <View key={i} style={styles.loggedRow}>
+                      <Text style={[styles.loggedText, styles.loggedTitle]} numberOfLines={1}>
+                        {m.title}
+                      </Text>
+                      <Text style={styles.loggedKcal}>{m.calories} kcal</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {loggedForSlot.length > 0 && usualForSlot.length > 0 && <View style={styles.divider} />}
+
+              {usualForSlot.length > 0 && (
+                <View style={styles.usual}>
+                  <Pressable
+                    onPress={() => setUsualOpen((o) => !o)}
+                    haptic="select"
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: usualOpen }}
+                    hitSlop={8}
+                    style={styles.usualHeader}
+                  >
+                    <Text style={styles.usualTitle}>Your usual {SLOT_LABEL[slot].toLowerCase()}</Text>
+                    <Feather name={usualOpen ? 'chevron-up' : 'chevron-down'} size={15} color={colors.textMuted} />
+                  </Pressable>
+                  <Collapsible open={usualOpen}>
+                    <UsualChips
+                      items={usualForSlot}
+                      isOn={(id) => isSuggested(activeRows, id)}
+                      locked={usualLocked}
+                      onToggle={toggleUsual}
+                    />
+                  </Collapsible>
+                </View>
+              )}
+            </View>
+          )}
           {meals.map((meal, mi) => (
             <CardTransition
               key={mi}
@@ -709,6 +714,8 @@ const useStyles = makeStyles((colors) => ({
   headerSub: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.accent, marginTop: 2 },
   slotRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
   usual: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
+  // Undo the list's padding so the sections sit where they did above it.
+  above: { marginHorizontal: -20, marginTop: -10, marginBottom: -8 },
   usualHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   usualTitle: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.textMuted },
   loggedRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
